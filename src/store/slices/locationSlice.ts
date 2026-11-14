@@ -246,8 +246,8 @@ export const fetchAllSchoolData = createAsyncThunk(
       ]);
       
       // Update the district pages after loading all district data. A charter school's board isn't a
-      // district: the menu lists no district pages beside a charter school's
-      if (district.kind === 'charter') {
+      // district, nor is a private school's operator: the menu lists no district pages beside theirs
+      if (district.kind === 'charter' || district.kind === 'private') {
         dispatch(setDistrict({ id: null, name: '', availablePages: [] }));
       } else {
         dispatch(updateDistrictPages());

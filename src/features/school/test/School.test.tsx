@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { store } from '@/store/store';
+import { selectSchool, store } from '@/store/store';
 import { fetchData } from '@/services/api/utils/apiUtils';
 import { fetchAllSchoolData, fetchDistrictById } from '@/store/slices/locationSlice';
 import { fixtureFor } from '@/features/state/test/stateApiFixtures';
@@ -55,6 +55,15 @@ const NEW_CHARTER = {
   id: 41, name: 'Breakthrough Academy (H)', district_id: 751, town_id: 113, city: 'CONWAY', grades: HIGH, kind: 'charter',
   open_date: '2026-09-01', not_yet_reported: ['enrollment', 'test_scores', 'graduation', 'safety'],
 };
+// A private school: its "district" is its operator, which serves no town. Its page's figures are
+// hard-coded (privateProfiles), so it requests none.
+const K12 = grades('Kindergarten', ...Array.from({ length: 12 }, (_, n) => `Grade ${n + 1}`));
+const CCA_OPERATOR = { id: 1022, name: 'Concord Christian Academy', sau_id: 1021, is_public: false, kind: 'private', towns: [], grades: K12 };
+const CCA = {
+  id: 20290, name: 'Concord Christian Academy', district_id: 1022, town_id: 111, city: 'Concord', grades: K12, kind: 'private',
+  school_type: { id: 7, name: 'Christian School', code: 'CH' }, address1: '37 Regional Drive', state: 'NH', zip: '03301-8506',
+  phone: '603-228-8888', principal_first_name: 'Rob', principal_last_name: 'Starner', webpage: 'https://www.concordchristian.org',
+};
 
 // Responses by path under /api/v1/ and the school or district asked about; anything else is statewide
 const FIXTURES: Record<string, unknown> = {
@@ -81,6 +90,11 @@ const FIXTURES: Record<string, unknown> = {
   'location/school?district_id=751': [NEW_CHARTER],
   'location/town?district_id=751': [],
   'location/sau?district_id=751': [{ id: 451, name: 'Breakthrough Academy' }],
+  'location/school/20290': CCA,
+  'location/district?school_id=20290': [CCA_OPERATOR],
+  'location/school?district_id=1022': [CCA],
+  'location/town?district_id=1022': [],
+  'location/sau?district_id=1022': [{ id: 1021, name: 'Concord Christian Academy' }],
   'enrollment/school/41': [],
   'assessment/school?school_id=41': [],
   'outcome/outcome/graduation-cohort/school?school_id=41': [],
@@ -217,6 +231,39 @@ describe('School overview', () => {
     expect(await screen.findByText('27%', {}, TIMEOUT)).toBeInTheDocument();
     expect(linkTo('Proficient in Math')).toHaveTextContent('Statewide 44%');
     expect(linkTo('Proficient in Math')).not.toHaveTextContent('District');
+  });
+});
+
+describe('A private school', () => {
+  it('has one page of its own: its facts, its figures with their sources, and what the state collects, with no tabs', async () => {
+    await renderSchool(20290);
+    expect(screen.getByText('Concord Christian Academy', { selector: 'h1' })).toBeInTheDocument();
+    expect(screen.getByText('Located in Concord · Private Christian school · Grades K-12')).toBeInTheDocument();
+    // Its operator isn't a school district
+    expect(screen.queryByText(/Concord Christian Academy School District/)).not.toBeInTheDocument();
+    expect(selectSchool(store.getState()).availablePages).toEqual([]);
+    expect(nav('Concord Christian Academy pages')).toBeNull();
+
+    expect(screen.getByText('About Private Schools')).toBeInTheDocument();
+    expect(screen.getByText('Reported to the state').closest('.MuiCard-root')).toHaveTextContent(/336.*23\/24/);
+    expect(screen.getByText('Students Using an EFA').closest('.MuiCard-root')).toHaveTextContent('183');
+    expect(screen.getByText('Graduates to 4-Year College').closest('.MuiCard-root')).toHaveTextContent('73%');
+    expect(screen.getByText('Total Revenue').closest('.MuiCard-root')).toHaveTextContent('$4.45M');
+    expect(screen.getByText('Restraints').closest('.MuiCard-root')).toHaveTextContent('None reported since 18/19');
+    expect(screen.getByText('State test scores').closest('tr')).toHaveTextContent('No. Private schools may give the tests');
+    expect(screen.getByText('Its filings on ProPublica')).toHaveAttribute('href', 'https://projects.propublica.org/nonprofits/organizations/205009013');
+  });
+
+  it('links no district from its pages on phones', async () => {
+    await store.dispatch(fetchAllSchoolData(20290));
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/school/20290']}>
+          <BackToDistrict />
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });
 

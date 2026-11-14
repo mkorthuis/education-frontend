@@ -12,7 +12,7 @@ import { useHostDistricts } from '@/features/school/hooks/useHostDistricts';
  * School District" (wider screens have the section tabs, and the overview links the district in
  * the line under its title). Shown once the school and its own district are loaded, never a
  * district left over from an earlier page. A charter school has no district: it links the school
- * district serving its town, when there's one (see hostDistricts).
+ * district serving its town, when there's one (see hostDistricts). A private school links none.
  */
 const BackToDistrict = () => {
   const { pathname } = useLocation();
@@ -21,7 +21,8 @@ const BackToDistrict = () => {
   const district = useAppSelector(selectCurrentDistrict);
   const current = schoolId !== undefined && school?.id === schoolId ? school : null;
   const hosts = useHostDistricts(current);
-  if (!current) return null;
+  // A private school's "district" is its operator, not a school district
+  if (!current || current.kind === 'private') return null;
   const target = isCharterSchool(current)
     ? (hosts.length === 1 ? hosts[0] : null)
     : (district && current.district_id === district.id ? district : null);

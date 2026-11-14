@@ -29,7 +29,9 @@ import {
 } from '@/features/entity/overview/OverviewParts';
 import { useHostDistricts } from '../hooks/useHostDistricts';
 import { SchoolKeyFigures, useSchoolKeyFigures } from '../hooks/useSchoolKeyFigures';
+import PrivateSchoolProfile from '../components/PrivateSchoolProfile';
 import { isOnlineSchool } from '../utils/hostDistricts';
+import { isPrivateSchool } from '../utils/privateProfiles';
 import { schoolTileGroups } from '../utils/keyFigures';
 import { CHARTER_LAW_URL, CHARTER_SCHOOL_LABEL, newSchoolNotice, noDataYet, SCHOOL_PAGE_DESCRIPTIONS } from '../utils/labels';
 
@@ -223,7 +225,7 @@ const SchoolOverview: React.FC<SchoolOverviewProps> = ({ school, district, schoo
   );
 };
 
-/** The School page: its overview once the school's location data is loaded. */
+/** The School page: its overview once the school's location data is loaded; a private school's own page. */
 const School: React.FC = () => {
   const school = useAppSelector(selectCurrentSchool);
   const towns = useAppSelector(selectCurrentTowns);
@@ -253,6 +255,7 @@ const School: React.FC = () => {
       </Box>
     );
   }
+  if (isPrivateSchool(school)) return <PrivateSchoolProfile school={school} towns={towns} />;
   return <SchoolOverview school={school} district={district} schools={schools} towns={towns} />;
 };
 

@@ -181,8 +181,9 @@ export const updateSchoolPages = createAsyncThunk(
       district: currentDistrict || null
     };
     
-    // Convert registry entries to page info objects
-    const schoolPages: PageInfo[] = Object.values(PAGE_REGISTRY.school).map(entry => {
+    // Convert registry entries to page info objects. A private school has one page and no tabs: the
+    // state collects too little from private schools to fill a public school's pages.
+    const schoolPages: PageInfo[] = currentSchool.kind === 'private' ? [] : Object.values(PAGE_REGISTRY.school).map(entry => {
       const pageInfo = pageEntryToPageInfo(entry, currentSchool.id);
       
       // Handle conditional enabling with context
