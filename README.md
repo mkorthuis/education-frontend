@@ -69,6 +69,13 @@ six at a time), so the build needs the API to be up. It also writes `dist/serve.
 other address with a 404.
 To check it locally: `npm run build && npm start`.
 
+It also draws the picture a shared link shows (`og:image`) for each district, school and statewide
+topic, and one for the other pages, into `dist/share/` (about three minutes;
+`src/seo/shareImage.ts` says what each one shows). The photos are in `share-photos/`, cropped to
+1200 x 630: `schools/<school id>.jpg`, `town-halls/<district id>.jpg` and `generic.jpg`, with where
+each came from in `share-photos/sources.csv`. A district uses its largest school's photo; a school
+or district without one uses the generic photo. To add a photo, add the file and rebuild.
+
 ### Load test
 
 `node scripts/load-test.mjs` sends simulated visitors through the live site, in stages of 5, 15, 30

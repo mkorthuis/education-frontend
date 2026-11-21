@@ -1,6 +1,7 @@
 /**
  * After `vite build`: writes dist/<address>/index.html for every page on the site, the 404 page,
- * dist/sitemap.xml, and dist/serve.json with the rewrites that serve them (see src/seo/staticPages.ts).
+ * dist/sitemap.xml, and dist/serve.json with the rewrites that serve them (see src/seo/staticPages.ts),
+ * and the pictures shared links show, in dist/share/ (see src/seo/shareImage.ts).
  *
  * Run with `vite-node --mode production scripts/prerender.ts`, so it reads the production API: the
  * district, school and town lists, and the key figures of each district, each school and the state
@@ -16,6 +17,8 @@ import { StateFigureRows, stateKeyFigures, stateTileGroups } from '@/features/st
 import { normalizeAssessmentRows, StoredAssessmentRow } from '@/features/state/utils/stateMetrics';
 import type { TileGroupModel } from '@/features/entity/overview/tileModels';
 import { districtFigureScope, notFoundPage, paramRewrites, renderPage, schoolFigureScope, SiteIndex, sitemap, staticPages } from '@/seo/staticPages';
+import { shareImageAlt, shareImageKey, shareImages } from '@/seo/shareImage';
+import { renderShareImages, sharePhotos } from './shareImages';
 
 const DIST = path.resolve(process.cwd(), 'dist');
 const API = `${import.meta.env.VITE_API_BASE_URL}/api/v1`;
@@ -188,8 +191,19 @@ const main = async () => {
   const figures = { districts: districtResults.figures, schools: await schoolFigures(index, districtResults.rows, districtResults.state), state: await stateFigures() };
   console.log(`Read key figures for the state, ${figures.districts.size} districts and ${figures.schools.size} schools in ${Math.round((Date.now() - started) / 1000)} s`);
 
+  const drawing = Date.now();
+  const images = shareImages(index, figures, await sharePhotos());
+  const imageUrls = await renderShareImages(images, DIST);
+  const alts = new Map(images.map(image => [image.key, shareImageAlt(image)]));
+  console.log(`Drew ${imageUrls.size} share images in ${Math.round((Date.now() - drawing) / 1000)} s`);
+  // Every page of a district or school shows its overview's image; pages without their own, the default
+  const imageOf = (pagePath: string) => {
+    const key = imageUrls.has(shareImageKey(pagePath)) ? shareImageKey(pagePath) : 'default';
+    return { url: imageUrls.get(key)!, alt: alts.get(key)! };
+  };
+
   const template = await readFile(path.join(DIST, 'index.html'), 'utf8');
-  const pages = staticPages(index, figures);
+  const pages = staticPages(index, figures).map(page => ({ ...page, image: imageOf(page.path) }));
   for (const page of pages) {
     const file = path.join(DIST, page.path, 'index.html');
     await mkdir(path.dirname(file), { recursive: true });

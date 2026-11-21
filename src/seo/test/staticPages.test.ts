@@ -131,6 +131,19 @@ describe('rendering a page', () => {
     expect(html).not.toContain('New Hampshire Education Facts</title>');
   });
 
+  it('adds the share image with its size and description, and a large card, when the page has one', () => {
+    const page = staticPages(INDEX).find(p => p.path === '/district/8')!;
+    const withImage = renderPage(TEMPLATE, { ...page, image: { url: '/share/district/8-0123456789.jpg', alt: "Concord School District, New Hampshire. Students 3,901 (2025–26)." } });
+    expect(withImage).toContain('<meta property="og:image" content="https://www.nhfacts.com/share/district/8-0123456789.jpg" />');
+    expect(withImage).toContain('<meta property="og:image:width" content="1200" />');
+    expect(withImage).toContain('<meta property="og:image:height" content="630" />');
+    expect(withImage).toContain('<meta property="og:image:alt" content="Concord School District, New Hampshire. Students 3,901 (2025–26)." />');
+    expect(withImage).toContain('<meta name="twitter:card" content="summary_large_image" />');
+    const without = renderPage(TEMPLATE, page);
+    expect(without).not.toContain('og:image');
+    expect(without).toContain('<meta name="twitter:card" content="summary" />');
+  });
+
   it('hides the content from browsers that run scripts, before the body is drawn', () => {
     const html = renderPage(TEMPLATE, staticPages(INDEX).find(p => p.path === '/district/8')!);
     const head = html.slice(0, html.indexOf('</head>'));

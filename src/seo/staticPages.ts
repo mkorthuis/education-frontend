@@ -1,6 +1,7 @@
 import type { TileGroupModel, TileModel } from '@/features/entity/overview/tileModels';
 import { districtTitle, listNames } from '@/features/district/utils/labels';
 import { PAGE_REGISTRY, PageEntry } from '@/routes/pageRegistry';
+import { SHARE_IMAGE_SIZE } from './shareImage';
 
 /**
  * The HTML written for every address on the site at build time (scripts/prerender.ts), so search
@@ -108,6 +109,8 @@ export interface SiteSchool {
   /** A new school's topics with no data yet, whose pages it doesn't have */
   open_date?: string | null;
   not_yet_reported?: string[];
+  /** Its latest October enrollment, which picks a district's share image photo (its largest school's) */
+  latest_enrollment?: { total?: number } | null;
 }
 
 export interface SiteTown {
@@ -142,6 +145,8 @@ export interface StaticPage {
   figuresHeading?: string;
   /** Whether search engines should index it */
   index: boolean;
+  /** The picture a shared link shows (see shareImage.ts): its address on the site and what it says */
+  image?: { url: string; alt: string };
 }
 
 /** A page's address without its optional parts, e.g. /district/:id/financials/:tab? → /district/12/financials */
@@ -417,7 +422,16 @@ const headTags = (page: StaticPage): string[] => {
     `<meta property="og:description" content="${escaped(page.description)}" />`,
     `<meta property="og:url" content="${url}" />`,
     '<meta property="og:locale" content="en_US" />',
-    '<meta name="twitter:card" content="summary" />',
+    // With a picture, X shows it full width; the size lets Facebook show it the first time a link is shared
+    ...(page.image
+      ? [
+          `<meta property="og:image" content="${SITE_URL}${page.image.url}" />`,
+          `<meta property="og:image:width" content="${SHARE_IMAGE_SIZE.width}" />`,
+          `<meta property="og:image:height" content="${SHARE_IMAGE_SIZE.height}" />`,
+          `<meta property="og:image:alt" content="${escaped(page.image.alt)}" />`,
+          '<meta name="twitter:card" content="summary_large_image" />',
+        ]
+      : ['<meta name="twitter:card" content="summary" />']),
     ...(data ? [`<script type="application/ld+json">${scriptJson(data)}</script>`] : []),
   ];
 };
