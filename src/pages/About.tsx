@@ -13,7 +13,7 @@ const About: React.FC = () => {
       
       <Box sx={{ mb: 5 }}>
         <Typography variant="body1" sx={{ mb: 2 }}>
-          Welcome to NHFacts.com, your dedicated resource for easily accessing and understanding publicly available data about New Hampshire schools and districts from the Department of Education.
+          Welcome to NH Education Facts (www.nhfacts.com), your dedicated resource for easily accessing and understanding publicly available data about New Hampshire schools and districts from the Department of Education.
         </Typography>
         
         <Typography variant="body1" sx={{ mb: 2 }}>
@@ -24,7 +24,7 @@ const About: React.FC = () => {
           You can look up any district or school, explore statewide data, or ask a question in your own words.
         </Typography>
 
-        <SectionTitle displayName="The Story Behind NHFacts.com" sx={{ mt: 5 }} />
+        <SectionTitle displayName="The Story Behind NH Education Facts" sx={{ mt: 5 }} />
         
         <Typography variant="body1">
           While assisting the Jackson School Board in evaluating high school options for students, I discovered two significant challenges:
@@ -44,13 +44,13 @@ const About: React.FC = () => {
         </List>
         
         <Typography variant="body1">
-          Recognizing this gap, I started NHFacts.com as an act of community service – to make valuable data readily available and understandable for communities across New Hampshire.
+          Recognizing this gap, I started NH Education Facts as an act of community service – to make valuable data readily available and understandable for communities across New Hampshire.
         </Typography>
 
         <SectionTitle displayName="Who We Are" sx={{ mt: 5 }} />
         
         <Typography variant="body1">
-          Currently, NHFacts.com is developed by Michael Korthuis.
+          Currently, NH Education Facts is developed by Michael Korthuis.
         </Typography>
 
         <SectionTitle displayName="Data Available" sx={{ mt: 5 }} />
@@ -123,10 +123,10 @@ const About: React.FC = () => {
           Our approach is strictly fact-based and apolitical. We present data without opinion or bias, focusing on providing objective information that allows you to draw your own conclusions.
         </Typography>
 
-        <SectionTitle displayName="Contribute to NHFacts.com" sx={{ mt: 5 }} />
+        <SectionTitle displayName="Contribute to NH Education Facts" sx={{ mt: 5 }} />
         
         <Typography variant="body1">
-          NHFacts.com is growing, and we welcome your help:
+          NH Education Facts is growing, and we welcome your help:
         </Typography>
         
         <List sx={{ listStyleType: 'disc', pl: 4, '& .MuiListItem-root': { py: 0.1 }}}>
@@ -144,7 +144,7 @@ const About: React.FC = () => {
           </ListItem>
           <ListItem sx={{ display: 'list-item' }}>
             <Typography variant="body1">
-              <strong>Spread Awareness:</strong> Share NHFacts.com with others who could benefit from easily accessible school data.
+              <strong>Spread Awareness:</strong> Share NH Education Facts (www.nhfacts.com) with others who could benefit from easily accessible school data.
             </Typography>
           </ListItem>
         </List>
@@ -156,7 +156,7 @@ const About: React.FC = () => {
         <SectionTitle displayName="Future Plans" sx={{ mt: 5 }} />
         
         <Typography variant="body1">
-          We're continuously working to improve NHFacts.com and plan to add:
+          We're continuously working to improve NH Education Facts and plan to add:
         </Typography>
         
         <List sx={{ listStyleType: 'disc', pl: 4, '& .MuiListItem-root': { py: 0.1 }}}>
@@ -189,7 +189,7 @@ const About: React.FC = () => {
           </ListItem>
         </List>
 
-        <SectionTitle displayName="Explore NHFacts.com Today" sx={{ mt: 5 }} />
+        <SectionTitle displayName="Explore NH Education Facts Today" sx={{ mt: 5 }} />
         
         <Typography variant="body1">
           Start discovering the facts about New Hampshire schools now. If you have questions, feedback, or suggestions, please{' '}
