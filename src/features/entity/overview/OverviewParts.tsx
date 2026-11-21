@@ -2,16 +2,18 @@ import React from 'react';
 import { Box, GlobalStyles, Skeleton, Typography } from '@mui/material';
 import { MetricTile, NavCard, NavCardGrid, SectionHeading, TileGroup, visuallyHidden } from '@/components/ds';
 import SectionTitle from '@/components/ui/SectionTitle';
-import { PageEntry } from '@/routes/pageRegistry';
+import { isPageAvailable, PageEntry } from '@/routes/pageRegistry';
 import { selectCurrentSchools } from '@/store/slices/locationSlice';
 import { radius } from '@/theme/tokens';
 import { formatGradesDisplay } from '@/utils/formatting';
 import { SubjectFigures } from '@/features/state/utils/stateMetrics';
+import PlaceAsk from '@/features/ask/PlaceAsk';
+import { AskPlace } from '@/services/api/endpoints/ask';
 import { Comparison, subjectTileModel } from './tileModels';
 
 // The pieces the district and school overviews share: a title over a line of facts, cards to the
-// place's pages and to schools, sections laid out two across on wide screens, and the key-figure
-// tiles' notes, test-score tile and placeholders.
+// place's pages and to schools, a box to ask about the place, sections laid out two across on wide
+// screens, and the key-figure tiles' notes, test-score tile and placeholders.
 
 type School = ReturnType<typeof selectCurrentSchools>[number];
 
@@ -24,24 +26,32 @@ export const PHONE_SPACING = {
 // ---------------------------------------------------------------- Layout
 
 /**
- * The page title, and under it a line of facts ("SAU 8 · Serves Concord"), in 14px on phones, and
- * below that any notice about the place ("School Opened on ..."), in grey italics
+ * The page's header: the title, under it a line of facts ("SAU 8 · Serves Concord"), in 14px on
+ * phones, and any notice about the place ("School Opened on ..."), in grey italics, with one rule
+ * under them all from tablets up. Anything `aside` (the box to ask about the place, on wide screens)
+ * sits at the right, level with the facts line.
  */
-export const OverviewTitle: React.FC<{ title: string; facts?: React.ReactNode; notice?: string }> = ({ title, facts, notice }) => (
+export const OverviewTitle: React.FC<{ title: string; facts?: React.ReactNode; notice?: string; aside?: React.ReactNode }> = ({ title, facts, notice, aside }) => (
   <>
     {/* Keeps keyboard focus and in-page jumps clear of the fixed header and section tabs */}
     <GlobalStyles styles={{ html: { scrollPaddingTop: 128 } }} />
-    <SectionTitle
-      displayName={title}
-      entityName=""
-      pageTitle
-      showEntityOnPhone={false}
-      // The facts line sits right under the title, on phones too; without one (a school on a phone),
-      // the title keeps the facts line's space below it
-      sx={{ mb: facts ? 0.5 : { xs: 2, sm: 0.5 } }}
-    />
-    {facts && <Typography variant="body1" sx={{ fontSize: { xs: '0.875rem', sm: '1rem' }, mb: notice ? 0.5 : { xs: 2, sm: 3 } }}>{facts}</Typography>}
-    {notice && <Typography variant="body1" color="text.secondary" sx={{ fontSize: { xs: '0.875rem', sm: '1rem' }, fontStyle: 'italic', mb: { xs: 2, sm: 3 } }}>{notice}</Typography>}
+    {/* The rule is the theme's divider grey, as under the site's other titles */}
+    <Box sx={theme => ({ display: 'flex', alignItems: 'flex-end', columnGap: 5, mb: 2, [theme.breakpoints.up('sm')]: { pb: 2.5, borderBottom: `1px solid ${theme.palette.divider}` } })}>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <SectionTitle
+          displayName={title}
+          entityName=""
+          pageTitle
+          showEntityOnPhone={false}
+          withDivider={false}
+          sx={{ mb: facts || notice ? 0.5 : 0 }}
+        />
+        {facts && <Typography variant="body1" sx={{ fontSize: { xs: '0.875rem', sm: '1rem' }, mb: notice ? 0.5 : 0 }}>{facts}</Typography>}
+        {notice && <Typography variant="body1" color="text.secondary" sx={{ fontSize: { xs: '0.875rem', sm: '1rem' }, fontStyle: 'italic' }}>{notice}</Typography>}
+      </Box>
+      {/* At most about half the row */}
+      {aside && <Box sx={{ flex: '0 1 540px', minWidth: 320 }}>{aside}</Box>}
+    </Box>
   </>
 );
 
@@ -62,12 +72,36 @@ export const OverviewGrid: React.FC<{ twoColumns: boolean; children: React.React
   </Box>
 );
 
-/** A section of the grid under its heading; a wide one spans both columns */
-export const OverviewSection: React.FC<{ id: string; title: string; wide?: boolean; children: React.ReactNode }> = ({ id, title, wide = false, children }) => (
+interface OverviewSectionProps {
+  id: string;
+  title: string;
+  /** Spans both columns */
+  wide?: boolean;
+  /** False to keep the heading off phones, where the section speaks for itself; screen readers still get it */
+  titleOnPhones?: boolean;
+  children: React.ReactNode;
+}
+
+/** A section of the grid under its heading */
+export const OverviewSection: React.FC<OverviewSectionProps> = ({ id, title, wide = false, titleOnPhones = true, children }) => (
   <Box component="section" aria-labelledby={id} sx={{ minWidth: 0, ...(wide && { gridColumn: '1 / -1' }) }}>
-    <SectionHeading sx={PHONE_SPACING.heading} id={id}>{title}</SectionHeading>
+    <SectionHeading
+      sx={[PHONE_SPACING.heading, !titleOnPhones && (theme => ({ [theme.breakpoints.down('sm')]: visuallyHidden }))]}
+      id={id}
+    >
+      {title}
+    </SectionHeading>
     {children}
   </Box>
+);
+
+/** The question box under its heading ("Ask About Concord"), which asks the place's Ask page; on narrower screens, after the place's pages */
+export const AskSection: React.FC<{ place: AskPlace; title: string }> = ({ place, title }) => (
+  <OverviewSection id="ask-heading" title={`Ask About ${title}`}>
+    <Box sx={PHONE_SPACING.section}>
+      <PlaceAsk place={place} title={title} />
+    </Box>
+  </OverviewSection>
 );
 
 // ---------------------------------------------------------------- Page and school cards
@@ -75,10 +109,6 @@ export const OverviewSection: React.FC<{ id: string; title: string; wide?: boole
 /** A page's address for this place, without its optional parts: /district/111/academic */
 export const pagePath = (page: PageEntry, id: number) =>
   page.urlPatterns[0].replace(':id', String(id)).replace(/(\/:[^/]+\?)+$/, '');
-
-/** Whether the place has the page, as its tabs decide */
-export const isPageAvailable = (page: PageEntry, place: unknown) =>
-  typeof page.enabled === 'function' ? page.enabled(place) : page.enabled;
 
 interface PageCardsProps {
   /** The place's pages, without its overview */

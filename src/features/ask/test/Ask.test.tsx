@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { store } from '@/store/store';
 import { askQuestion, AskTurn, clearTurns, contextFrom, setMoreTime, setDraft } from '@/store/slices/askSlice';
-import { AskAnswer, askApi } from '@/services/api/endpoints/ask';
+import { AskAnswer, askApi, AskPlace } from '@/services/api/endpoints/ask';
 import Home from '@/pages/Home';
 import AskPage from '../AskPage';
+import PlaceAsk from '../PlaceAsk';
 
 vi.mock('@/services/api/endpoints/ask', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/services/api/endpoints/ask')>();
@@ -50,6 +51,7 @@ const renderAt = (entry: Entry = '/ask') =>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/ask" element={<AskPage />} />
+          <Route path="/district/:id/ask" element={<AskPage />} />
         </Routes>
       </MemoryRouter>
     </Provider>
@@ -74,12 +76,13 @@ describe('Ask page', { timeout: 15000 }, () => {
   beforeEach(() => {
     ask.mockReset();
     store.dispatch(clearTurns());
-    store.dispatch(setDraft(''));
     store.dispatch(setMoreTime(false));
   });
 
   it('asks nothing for an empty question and says why', async () => {
     renderAt();
+    // No tip under the field until there's something to say
+    expect(screen.queryByText(/personal details/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
     // On screen, and announced to screen readers a moment later
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Type a question first, or choose an example.'));
@@ -126,6 +129,7 @@ describe('Ask page', { timeout: 15000 }, () => {
       expect.anything(),
       false,
       expect.any(Function),
+      null,
     );
     // Both questions are on the page, in the order asked
     const questions = screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent);
@@ -151,13 +155,13 @@ describe('Ask page', { timeout: 15000 }, () => {
       { question: 'How did Bedford do in math?', answer: ['Bedford answer.'] },
       { question: 'How did Nashua do in math?', answer: ['Nashua answer.'] },
       { question: 'How did Keene do in math?', answer: ['Keene answer.'] },
-    ], expect.anything(), false, expect.any(Function));
+    ], expect.anything(), false, expect.any(Function), null);
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear All Questions' }));
     ask.mockResolvedValueOnce(answer({ answer: ['Statewide science answer.'], follow_ups: [] }));
     await fillAndAsk('What about science?');
     expect(await screen.findByText('Statewide science answer.')).toBeInTheDocument();
-    expect(ask).toHaveBeenLastCalledWith('What about science?', [], expect.anything(), false, expect.any(Function));
+    expect(ask).toHaveBeenLastCalledWith('What about science?', [], expect.anything(), false, expect.any(Function), null);
   }, 15000);
 
   it('asks the question it was opened with', async () => {
@@ -191,6 +195,28 @@ describe('Ask page', { timeout: 15000 }, () => {
     expect(within(row).getByText('87.5%')).toBeInTheDocument();
     expect(within(row).getByText('12,980')).toBeInTheDocument();
     expect(within(screen.getByText('Class of 2024').closest('tr')!).getByText('<10%')).toBeInTheDocument();
+  });
+
+  it('charts tax years as years and shows tax rates to the cent', async () => {
+    ask.mockResolvedValue(answer({
+      charts: [
+        { title: 'Total Tax Rate, Conway', kind: 'line', unit: 'rate', x_label: 'Tax year', series: ['Total'],
+          points: [{ label: '2024', values: [11.32] }, { label: '2025', values: [11.5] }] },
+      ],
+      tables: [{
+        title: 'Tax Rates, Conway', unit: 'rate', columns: ['Tax year', 'Local school', 'School share of the total'],
+        units: [null, 'rate', 'percent'], rows: [['2025', 7.12, 71.3], ['2023', -2.58, null]],
+      }],
+    }));
+    renderAt();
+    await typeAndAsk('Tax rate?');
+
+    const line = (await screen.findByText('Total Tax Rate, Conway')).closest('figure')!;
+    expect(within(line).getByText(/^Line chart\./)).toHaveTextContent('Total: $11.32 in 2024 and $11.50 in 2025');
+    const row = screen.getByText('$7.12').closest('tr')!;
+    expect(within(row).getByText('2025')).toBeInTheDocument();
+    expect(within(row).getByText('71.3%')).toBeInTheDocument();
+    expect(within(screen.getByText('-$2.58').closest('tr')!).getByText('2023')).toBeInTheDocument();
   });
 
   it('says when the daily limit is reached and offers the place search instead', async () => {
@@ -279,26 +305,26 @@ describe('Ask page', { timeout: 15000 }, () => {
     expect(screen.getByRole('button', { name: 'About Take More Time' })).toHaveAccessibleDescription(/takes more time to reason/);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Take More Time' }));
     await typeAndAsk('How does New Hampshire compare with Massachusetts on NAEP math?');
-    await waitFor(() => expect(ask).toHaveBeenLastCalledWith('How does New Hampshire compare with Massachusetts on NAEP math?', [], expect.anything(), true, expect.any(Function)));
+    await waitFor(() => expect(ask).toHaveBeenLastCalledWith('How does New Hampshire compare with Massachusetts on NAEP math?', [], expect.anything(), true, expect.any(Function), null));
     expect(await screen.findByText('You asked, taking more time')).toBeInTheDocument();
     // Off again, the next question is asked the usual way
     await userEvent.click(screen.getByRole('checkbox', { name: 'Take More Time' }));
     await fillAndAsk('How much does Concord spend per student?');
-    await waitFor(() => expect(ask).toHaveBeenLastCalledWith('How much does Concord spend per student?', expect.anything(), expect.anything(), false, expect.any(Function)));
+    await waitFor(() => expect(ask).toHaveBeenLastCalledWith('How much does Concord spend per student?', expect.anything(), expect.anything(), false, expect.any(Function), null));
   });
 
   it('asks an example question in one tap', async () => {
     ask.mockResolvedValue(answer());
     renderAt();
     await userEvent.click(screen.getByRole('button', { name: 'How much does Concord spend per student?' }));
-    await waitFor(() => expect(ask).toHaveBeenCalledWith('How much does Concord spend per student?', [], expect.anything(), false, expect.any(Function)));
+    await waitFor(() => expect(ask).toHaveBeenCalledWith('How much does Concord spend per student?', [], expect.anything(), false, expect.any(Function), null));
     expect(await screen.findByRole('heading', { name: 'How much does Concord spend per student?' })).toBeInTheDocument();
   });
 });
 
 describe('Follow-up context', () => {
   const turn = (n: number, overrides: Partial<AskTurn> = {}): AskTurn => ({
-    id: String(n), question: `Question ${n}?`, context: [], deep: false, status: 'succeeded', partial: [], response: answer({ answer: [`Answer ${n}.`] }), error: null, ...overrides,
+    id: String(n), question: `Question ${n}?`, context: [], deep: false, place: null, status: 'succeeded', partial: [], response: answer({ answer: [`Answer ${n}.`] }), error: null, ...overrides,
   });
 
   it('keeps the last ten answered questions, skipping declined and failed ones', () => {
@@ -320,7 +346,6 @@ describe('Home page', () => {
   beforeEach(() => {
     ask.mockReset();
     store.dispatch(clearTurns());
-    store.dispatch(setDraft(''));
     store.dispatch(setMoreTime(false));
   });
 
@@ -338,7 +363,7 @@ describe('Home page', () => {
     renderAt('/');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Take More Time' }));
     await typeAndAsk('How does New Hampshire compare with Massachusetts on NAEP math?');
-    await waitFor(() => expect(ask).toHaveBeenCalledWith('How does New Hampshire compare with Massachusetts on NAEP math?', [], expect.anything(), true, expect.any(Function)), { timeout: 5000 });
+    await waitFor(() => expect(ask).toHaveBeenCalledWith('How does New Hampshire compare with Massachusetts on NAEP math?', [], expect.anything(), true, expect.any(Function), null), { timeout: 5000 });
     expect(await screen.findByText('You asked, taking more time', {}, { timeout: 5000 })).toBeInTheDocument();
     // The switch stays on for the Ask page's next question
     expect(screen.getByRole('checkbox', { name: 'Take More Time' })).toBeChecked();
@@ -365,6 +390,86 @@ describe('Home page', () => {
     expect(screen.queryByText('What is the average class size in Claremont?')).not.toBeInTheDocument();
     expect(screen.queryByText('Earlier answer.')).not.toBeInTheDocument();
     // Asked on its own, not as a follow-up
-    expect(ask).toHaveBeenLastCalledWith('How much does Concord spend per student?', [], expect.anything(), false, expect.any(Function));
+    expect(ask).toHaveBeenLastCalledWith('How much does Concord spend per student?', [], expect.anything(), false, expect.any(Function), null);
+  }, PAGE_CHANGE_MS);
+});
+
+const CONCORD: AskPlace = { kind: 'district', id: 111 };
+
+describe('Asking from a district or school page', () => {
+  beforeEach(() => {
+    ask.mockReset();
+    store.dispatch(clearTurns());
+    store.dispatch(setMoreTime(false));
+  });
+
+  it("asks its own page's questions about the district, follow-ups too, and keeps them to that page", async () => {
+    ask.mockResolvedValueOnce(answer({ answer: ['Concord graduated 73%.'], follow_ups: [] }));
+    const { unmount } = renderAt({ pathname: '/district/111/ask', state: { question: "What's the graduation rate?", context: [], deep: false } });
+    expect(await screen.findByText('Concord graduated 73%.')).toBeInTheDocument();
+    expect(ask).toHaveBeenLastCalledWith("What's the graduation rate?", [], expect.anything(), false, expect.any(Function), CONCORD);
+    // Opened with a question: no examples to try
+    expect(screen.queryByText('Or try one of these:')).not.toBeInTheDocument();
+
+    ask.mockResolvedValueOnce(answer({ answer: ['Concord science answer.'], follow_ups: [] }));
+    await fillAndAsk('What about science?');
+    expect(await screen.findByText('Concord science answer.')).toBeInTheDocument();
+    expect(ask).toHaveBeenLastCalledWith('What about science?', [{ question: "What's the graduation rate?", answer: ['Concord graduated 73%.'] }],
+      expect.anything(), false, expect.any(Function), CONCORD);
+    unmount();
+
+    // The Ask page for any place doesn't show them, and its questions are about no place
+    renderAt('/ask');
+    expect(screen.getByRole('heading', { level: 1, name: 'Ask About New Hampshire Schools' })).toBeInTheDocument();
+    expect(screen.getByText(/^Ask about any district or school, or the whole state\./)).toBeInTheDocument();
+    expect(screen.queryByText('Concord science answer.')).not.toBeInTheDocument();
+    ask.mockResolvedValueOnce(answer({ answer: ['Statewide answer.'], follow_ups: [] }));
+    await fillAndAsk("What's the graduation rate?");
+    expect(await screen.findByText('Statewide answer.')).toBeInTheDocument();
+    expect(ask).toHaveBeenLastCalledWith("What's the graduation rate?", [], expect.anything(), false, expect.any(Function), null);
+  }, PAGE_CHANGE_MS);
+
+  it("opens the place's own Ask page from its overview, starting a new discussion", async () => {
+    ask.mockResolvedValue(answer({ answer: ['Earlier answer.'] }));
+    await store.dispatch(askQuestion({ question: 'What is the average class size in Claremont?', context: [] }));
+    ask.mockResolvedValue(answer());
+    const AskAt = () => <><AskPage /><p>At {useLocation().pathname}</p></>;
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/district/111']}>
+          <Routes>
+            <Route path="/district/:id" element={<PlaceAsk place={CONCORD} title="Concord" />} />
+            <Route path="/district/:id/ask" element={<AskAt />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    // The field, with an example in it (the general one, until the district's own have loaded), and its button alone: no tip under it
+    expect(screen.getByLabelText('Your question about Concord')).toHaveAttribute('placeholder', 'Try: How has enrollment changed?');
+    expect(screen.queryByText(/personal details/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Your question about Concord'), "What is Concord's school tax rate?");
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(await screen.findByRole('heading', { name: "What is Concord's school tax rate?" }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText('At /district/111/ask')).toBeInTheDocument();
+    expect(ask).toHaveBeenLastCalledWith("What is Concord's school tax rate?", [], expect.anything(), false, expect.any(Function), CONCORD);
+    expect(store.getState().ask.turns.map(turn => turn.question)).toEqual(["What is Concord's school tax rate?"]);
+  }, PAGE_CHANGE_MS);
+
+  it('asks the example in the field when Ask is pressed with nothing typed', async () => {
+    ask.mockResolvedValue(answer());
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/district/111']}>
+          <Routes>
+            <Route path="/district/:id" element={<PlaceAsk place={CONCORD} title="Concord" inline />} />
+            <Route path="/district/:id/ask" element={<AskPage />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    expect(screen.getByLabelText('Ask a question about Concord')).toHaveAttribute('placeholder', 'Try: How has enrollment changed?');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(await screen.findByRole('heading', { name: 'How has enrollment changed?' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(ask).toHaveBeenLastCalledWith('How has enrollment changed?', [], expect.anything(), false, expect.any(Function), CONCORD);
   }, PAGE_CHANGE_MS);
 });

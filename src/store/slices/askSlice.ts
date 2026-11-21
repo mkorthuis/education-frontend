@@ -1,7 +1,7 @@
 import { createAction, createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { RootState } from '@/store/store';
-import { AskAnswer, askApi, AskEarlierTurn } from '@/services/api/endpoints/ask';
+import { AskAnswer, askApi, AskEarlierTurn, AskPlace } from '@/services/api/endpoints/ask';
 import { trackEvent } from '@/utils/analytics';
 
 // The Ask page's questions and answers, oldest first. Kept in memory only (never in browser storage,
@@ -19,6 +19,8 @@ export interface AskTurn {
   context: AskEarlierTurn[];
   /** Asked taking more time, which a retry keeps */
   deep: boolean;
+  /** The district or school whose Ask page it was asked on, which a retry keeps; that page shows only its own questions */
+  place: AskPlace | null;
   status: 'loading' | 'succeeded' | 'failed';
   /** The answer's paragraphs written so far, while it's loading */
   partial: string[];
@@ -47,11 +49,12 @@ export const contextFrom = (turns: AskTurn[]): AskEarlierTurn[] =>
     .slice(-MAX_CONTEXT)
     .map(turn => ({ question: turn.question, answer: turn.response!.answer }));
 
-/** A question, the earlier ones it follows, and whether it's asked taking more time */
+/** A question, the earlier ones it follows, whether it's asked taking more time, and the page it's about */
 export interface AskRequest {
   question: string;
   context: AskEarlierTurn[];
   deep?: boolean;
+  place?: AskPlace | null;
 }
 
 const initialState: AskState = { draft: '', turns: [], moreTime: false };
@@ -71,7 +74,7 @@ export const showPartial = createAction<{ id: string; paragraphs: string[] }>('a
 
 export const askQuestion = createAsyncThunk<AskAnswer, AskRequest, { rejectValue: AskErrorKind }>(
   'ask/askQuestion',
-  async ({ question, context, deep = false }, { signal, rejectWithValue, dispatch, requestId }) => {
+  async ({ question, context, deep = false, place = null }, { signal, rejectWithValue, dispatch, requestId }) => {
     // How Ask is used and how it does, never what was asked
     const asked = { follow_up: context.length > 0, more_time: deep };
     trackEvent('ask_question', asked);
@@ -80,7 +83,7 @@ export const askQuestion = createAsyncThunk<AskAnswer, AskRequest, { rejectValue
       return rejectWithValue(kind);
     };
     try {
-      const answer = await askApi.ask(question, context, signal, deep, paragraphs => dispatch(showPartial({ id: requestId, paragraphs })));
+      const answer = await askApi.ask(question, context, signal, deep, paragraphs => dispatch(showPartial({ id: requestId, paragraphs })), place);
       // An answer with no text is no answer
       if (!answer || !Array.isArray(answer.answer) || answer.answer.length === 0) return failed('server');
       trackEvent('ask_answer', { ...asked, status: answer.status, cached: answer.cached });
@@ -114,8 +117,8 @@ const askSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(askQuestion.pending, (state, action) => {
-        const { question, context, deep = false } = action.meta.arg;
-        state.turns.push({ id: action.meta.requestId, question, context, deep, status: 'loading', partial: [], response: null, error: null });
+        const { question, context, deep = false, place = null } = action.meta.arg;
+        state.turns.push({ id: action.meta.requestId, question, context, deep, place, status: 'loading', partial: [], response: null, error: null });
         state.turns = state.turns.slice(-MAX_TURNS);
         // The question moves into the thread; the field is ready for the next one
         state.draft = '';

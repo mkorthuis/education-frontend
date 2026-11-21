@@ -48,6 +48,8 @@ const EntityWhatIsNextChart: React.FC<{ kind: EntityKind }> = ({ kind }) => {
       shortTitle="Graduates' Plans"
       subtitle="Percentage of Graduates"
       control={<ChartSelect value={plan} options={options} onChange={setChosen} label="Plan to show" />}
+      // Phones show the chart alone
+      viewToggleOnPhones={false}
       data={rows}
       series={RATE_SERIES[kind]}
       format={value => formatPercent(value, 1)}

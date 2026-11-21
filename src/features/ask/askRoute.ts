@@ -1,8 +1,17 @@
-import { AskEarlierTurn } from '@/services/api/endpoints/ask';
+import { AskEarlierTurn, AskPlace } from '@/services/api/endpoints/ask';
 
 // How a question reaches the Ask page
 
 export const ASK_PATH = '/ask';
+
+/** The Ask page for a district's or school's questions (/district/111/ask), or for any place's (/ask) */
+export const askPathFor = (place: AskPlace | null) => (place ? `/${place.kind}/${place.id}/ask` : ASK_PATH);
+
+/** The district or school an Ask page is for, from its address; none for /ask */
+export const placeAt = (pathname: string): AskPlace | null => {
+  const match = pathname.match(/^\/(district|school)\/(\d+)\/ask\/?$/);
+  return match ? { kind: match[1] as AskPlace['kind'], id: Number(match[2]) } : null;
+};
 
 /**
  * How a question opens the Ask page: in the history entry's state, not the address, so questions
@@ -11,6 +20,9 @@ export const ASK_PATH = '/ask';
  * kept with it so a reload asks it the same way.
  */
 export const askState = (question: string, context: AskEarlierTurn[] = [], deep = false) => ({ state: { question, context, deep } });
+
+/** Whether two places are the same, or both none */
+export const samePlace = (a: AskPlace | null, b: AskPlace | null) => a?.kind === b?.kind && a?.id === b?.id;
 
 /** Whether a history entry's question is asked taking more time */
 export const deepIn = (state: unknown): boolean => (state as { deep?: unknown } | null)?.deep === true;

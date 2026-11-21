@@ -7,7 +7,7 @@ import { BASE_API_URL } from '../config/constants';
 export interface AskChart {
   title: string;
   kind: 'line' | 'bar';
-  /** percent, dollars, count or number */
+  /** percent, dollars, count, number, or rate (a tax rate: dollars per $1,000 of property value) */
   unit: string;
   /** What the points are, e.g. "School year", "Class" or "Student group" */
   x_label: string;
@@ -21,7 +21,7 @@ export interface AskTable {
   title: string;
   unit: string;
   columns: string[];
-  /** Each column's unit (percent, dollars, count or number); the first, the label column, is null */
+  /** Each column's unit (percent, dollars, count, number or rate); the first, the label column, is null */
   units: (string | null)[];
   rows: (number | string | null)[][];
   note?: string | null;
@@ -66,6 +66,12 @@ export const ASK_DEEP_TIMEOUT_MS = 100000;
 export interface AskEarlierTurn {
   question: string;
   answer: string[];
+}
+
+/** The district or school page a question was asked from: a question that names no place is about it */
+export interface AskPlace {
+  kind: 'district' | 'school';
+  id: number;
 }
 
 /**
@@ -125,7 +131,7 @@ export const askApi = {
   /**
    * `history` is the page's earlier questions, oldest first, so "What about science?" knows what came
    * before. `deep` is Take More Time: Claude thinks longer, for complex questions. `onPartial` is given the
-   * answer's paragraphs as they're written.
+   * answer's paragraphs as they're written. `place` is the district or school page it was asked from.
    */
   ask: async (
     question: string,
@@ -133,11 +139,12 @@ export const askApi = {
     signal?: AbortSignal,
     deep = false,
     onPartial: (paragraphs: string[]) => void = () => {},
+    place: AskPlace | null = null,
   ): Promise<AskAnswer> => {
     // Fetch, which can hand over the answer as it arrives; the timeout runs until the last of it
     const response = await axiosInstance.post(
       `${BASE_API_URL}ask`,
-      { question, history, stream: true, ...(deep && { deep: true }) },
+      { question, history, stream: true, ...(deep && { deep: true }), ...(place && { place }) },
       { timeout: deep ? ASK_DEEP_TIMEOUT_MS : ASK_TIMEOUT_MS, skipCache: true, signal, adapter: 'fetch', responseType: 'stream' },
     );
     return readAnswer(response.data, onPartial, signal);

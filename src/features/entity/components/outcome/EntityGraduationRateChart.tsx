@@ -44,15 +44,19 @@ const EntityGraduationRateChart: React.FC<{ kind: EntityKind }> = ({ kind }) => 
     <TrendChart
       title={`${picked.label} By Class`}
       shortTitle={picked.label}
-      // As on the State Graduation page
+      // As on the State Graduation page, shorter on phones
       subtitle="Percentage of Each Class That Started Grade 9 Together"
-      shortSubtitle="% of Each Class That Started Grade 9"
+      shortSubtitle="% That Started Grade 9"
       control={<ChartSelect value={outcome} options={OUTCOMES} onChange={setOutcome} label="Rate to show" />}
+      // Phones show the chart alone
+      viewToggleOnPhones={false}
       data={rows}
       series={RATE_SERIES[kind]}
       format={value => formatPercent(value, 1)}
       axisFormat={value => formatPercent(value)}
       axis={picked.axis}
+      // Its axis labels say where it starts
+      showAxisNote={false}
       yearLabel={classYear}
       yearHeader="Class of"
       note={picked.note}

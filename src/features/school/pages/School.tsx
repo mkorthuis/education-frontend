@@ -3,7 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Alert, Box, CircularProgress, Link, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { GroupLabel, MetricTile, NavCard, NavCardGrid, Note, TileGroup } from '@/components/ds';
 import LoadErrorAlert from '@/components/ui/LoadErrorAlert';
-import { PAGE_REGISTRY } from '@/routes/pageRegistry';
+import { isPageAvailable, PAGE_REGISTRY } from '@/routes/pageRegistry';
 import { useAppSelector } from '@/store/hooks';
 import {
   isCharterSchool,
@@ -17,7 +17,7 @@ import { RootState } from '@/store/store';
 import { formatGradesDisplay, schoolTown } from '@/utils/formatting';
 import { districtTitle, DISTRICT_PAGE_DESCRIPTIONS } from '@/features/district/utils/labels';
 import {
-  isPageAvailable,
+  AskSection,
   KeyFiguresLoading,
   OverviewGrid,
   OverviewSection,
@@ -27,6 +27,7 @@ import {
   PHONE_SPACING,
   SchoolCards,
 } from '@/features/entity/overview/OverviewParts';
+import PlaceAsk from '@/features/ask/PlaceAsk';
 import { useHostDistricts } from '../hooks/useHostDistricts';
 import { SchoolKeyFigures, useSchoolKeyFigures } from '../hooks/useSchoolKeyFigures';
 import PrivateSchoolProfile from '../components/PrivateSchoolProfile';
@@ -36,9 +37,10 @@ import { schoolTileGroups } from '../utils/keyFigures';
 import { CHARTER_LAW_URL, CHARTER_SCHOOL_LABEL, newSchoolNotice, noDataYet, SCHOOL_PAGE_DESCRIPTIONS } from '../utils/labels';
 
 // A school's overview, on the pattern of the district overview: its name, its district and grades,
-// cards to its pages and to the district's other schools, and key figures with the district's and
-// the state's beside them. A public charter school belongs to no district: it says what a charter
-// school is instead, and compares its figures with the state's only.
+// with a box to ask about it beside the title on wide screens; cards to its pages and to the district's
+// other schools, the box to ask under its pages on narrower screens; and key figures with the
+// district's and the state's beside them. A public charter school belongs to no district: it says
+// what a charter school is instead, and compares its figures with the state's only.
 
 const SCHOOL_PAGES = PAGE_REGISTRY.school;
 // The district's pages with data reported for the whole district, not each school
@@ -154,6 +156,8 @@ interface SchoolOverviewProps {
 const SchoolOverview: React.FC<SchoolOverviewProps> = ({ school, district, schools, towns }) => {
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
+  // Where the page goes two across, the box to ask sits beside the title
+  const isWide = useMediaQuery(theme.breakpoints.up('lg'));
   const otherSchools = schools.filter(other => other.id !== school.id);
   const hasOthers = otherSchools.length > 0;
   // A charter school's "district" is its own board, which may run other schools under the charter;
@@ -161,7 +165,11 @@ const SchoolOverview: React.FC<SchoolOverviewProps> = ({ school, district, schoo
   const charter = isCharterSchool(school);
   const hosts = useHostDistricts(school);
 
-  const pages = Object.values(SCHOOL_PAGES).filter(page => page.id !== SCHOOL_PAGES.overview.id);
+  // The cards to its other pages: the box to ask about it is its own
+  const pages = Object.values(SCHOOL_PAGES).filter(page => page.id !== SCHOOL_PAGES.overview.id && page.id !== SCHOOL_PAGES.ask.id);
+  // As its Ask tab: not for a school no longer in the state's list, which the Ask has no data on
+  const canAsk = isPageAvailable(SCHOOL_PAGES.ask, school);
+  const askPlace = { kind: 'school', id: school.id } as const;
   const hasGraduation = isPageAvailable(SCHOOL_PAGES.outcomes, school);
   // The district's figures are compared only where they aren't just this school's: its test scores
   // when it has other schools, its graduation when it has another high school. A charter school's
@@ -172,7 +180,12 @@ const SchoolOverview: React.FC<SchoolOverviewProps> = ({ school, district, schoo
 
   return (
     <>
-      <OverviewTitle title={school.name} facts={schoolFacts(school, district, towns, hosts, isPhone)} notice={newSchoolNotice(school)} />
+      <OverviewTitle
+        title={school.name}
+        facts={schoolFacts(school, district, towns, hosts, isPhone)}
+        notice={newSchoolNotice(school)}
+        aside={isWide && canAsk && <PlaceAsk place={askPlace} title={school.name} inline />}
+      />
       <OverviewGrid twoColumns={hasOthers}>
         <OverviewSection id="pages-heading" title="Explore School Data">
           {/* Two across beside the other schools; four across when there are none beside them */}
@@ -204,6 +217,9 @@ const SchoolOverview: React.FC<SchoolOverviewProps> = ({ school, district, schoo
             </>
           )}
         </OverviewSection>
+
+        {/* Narrower screens, one column: the box to ask comes after the school's pages */}
+        {!isWide && canAsk && <AskSection place={askPlace} title={school.name} />}
 
         {hasOthers && district && (
           <OverviewSection id="schools-heading" title={charter ? 'Other Schools Under This Charter' : 'Other Schools in the District'}>

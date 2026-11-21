@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert, Box, CircularProgress, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { GroupLabel, MetricTile, TileGroup } from '@/components/ds';
 import LoadErrorAlert from '@/components/ui/LoadErrorAlert';
-import { PAGE_REGISTRY } from '@/routes/pageRegistry';
+import { isPageAvailable, PAGE_REGISTRY } from '@/routes/pageRegistry';
 import { useAppSelector } from '@/store/hooks';
 import {
   selectCurrentDistrict,
@@ -13,7 +13,7 @@ import {
 } from '@/store/slices/locationSlice';
 import { RootState } from '@/store/store';
 import {
-  isPageAvailable,
+  AskSection,
   KeyFiguresLoading,
   OverviewGrid,
   OverviewSection,
@@ -23,14 +23,16 @@ import {
   PHONE_SPACING,
   SchoolCards,
 } from '@/features/entity/overview/OverviewParts';
+import PlaceAsk from '@/features/ask/PlaceAsk';
 import { useCharterSchoolsIn } from '../hooks/useCharterSchoolsIn';
 import { DistrictKeyFigures, useDistrictKeyFigures } from '../hooks/useDistrictKeyFigures';
 import { DISTRICT_TILE_GROUPS, districtTileGroups } from '../utils/keyFigures';
 import { districtFacts, districtPhoneTitle, districtTitle, DISTRICT_PAGE_DESCRIPTIONS, listNames } from '../utils/labels';
 
-// A district's overview, on the pattern of the statewide overview: its name and what it is, cards to
-// its pages and its schools (and any public charter schools in its towns), and key figures with the
-// state's beside them.
+// A district's overview, on the pattern of the statewide overview: its name and what it is, with a box
+// to ask about it beside the title on wide screens; cards to its pages and its schools (and any public
+// charter schools in its towns), the box to ask under its pages on narrower screens; and key figures
+// with the state's beside them.
 
 const DISTRICT_PAGES = PAGE_REGISTRY.district;
 const GROUPS = DISTRICT_TILE_GROUPS;
@@ -89,20 +91,29 @@ const DistrictOverview: React.FC<{ district: District; towns: Town[]; schools: S
   // the SAU, towns, grades and schools
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
+  // Where the page goes two across, the box to ask sits beside the title
+  const isWide = useMediaQuery(theme.breakpoints.up('lg'));
   const facts = districtFacts({ sauId, towns, grades: district.grades, schoolCount: schools.length, phone: isPhone });
+  const askPlace = { kind: 'district', id: district.id } as const;
 
   // The registry's rules for the district's pages look at its schools
   const withSchools = { ...district, schools };
-  const pages = Object.values(DISTRICT_PAGES).filter(page => page.id !== DISTRICT_PAGES.overview.id);
+  // The cards to its other pages: the box to ask about it is its own
+  const pages = Object.values(DISTRICT_PAGES).filter(page => page.id !== DISTRICT_PAGES.overview.id && page.id !== DISTRICT_PAGES.ask.id);
   const hasGraduation = isPageAvailable(DISTRICT_PAGES.outcomes, withSchools);
 
   const { status, retry, figures } = useDistrictKeyFigures(district.id, { hasSchools, hasGraduation });
 
   return (
     <>
-      <OverviewTitle title={isPhone ? districtPhoneTitle(district.name, sauId) : title} facts={facts.length > 0 ? facts.join(' · ') : undefined} />
+      <OverviewTitle
+        title={isPhone ? districtPhoneTitle(district.name, sauId) : title}
+        facts={facts.length > 0 ? facts.join(' · ') : undefined}
+        aside={isWide && <PlaceAsk place={askPlace} title={district.name} inline />}
+      />
       <OverviewGrid twoColumns={showSchools}>
-        <OverviewSection id="pages-heading" title="Explore District Data">
+        {/* Phones go straight from the title to the cards */}
+        <OverviewSection id="pages-heading" title="Explore District Data" titleOnPhones={false}>
           {/* Two across beside the schools; four across when there are no schools beside them */}
           <PageCards
             pages={pages}
@@ -114,6 +125,9 @@ const DistrictOverview: React.FC<{ district: District; towns: Town[]; schools: S
             wideColumns={showSchools ? 2 : 4}
           />
         </OverviewSection>
+
+        {/* Narrower screens, one column: the box to ask comes after the district's pages */}
+        {!isWide && <AskSection place={askPlace} title={district.name} />}
 
         {showSchools && (
           <OverviewSection id="schools-heading" title="Schools">
