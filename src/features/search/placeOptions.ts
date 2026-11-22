@@ -1,7 +1,5 @@
-import { privateProfile } from '@/features/school/utils/privateProfiles';
-
 // One search over the places the site has pages for: public school districts and public schools,
-// public charter schools among them, and the private schools with a page of figures. A district
+// public charter schools among them, and private schools. A district
 // named for its town is found by the town's name; a school is also found by its town.
 
 export type PlaceKind = 'district' | 'school' | 'charter' | 'private';
@@ -42,16 +40,16 @@ export const gradeSpan = (grades?: GradeRow[] | null): string => {
 const townName = (city?: string | null) =>
   !city ? '' : city === city.toUpperCase() ? city.toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase()) : city;
 
-/** The kind of result a school is, or null for one without a page: a private school with no figures */
+/** The kind of result a school is, or null for one without a page */
 const schoolKind = (school: SchoolRow, publicDistricts: Map<number, DistrictRow>): PlaceKind | null => {
   if (school.kind === 'charter') return 'charter';
-  if (school.kind === 'private') return privateProfile(school.id) ? 'private' : null;
+  if (school.kind === 'private') return 'private';
   return school.district_id != null && publicDistricts.has(school.district_id) ? 'school' : null;
 };
 
 /**
  * Every place the search can find. Schools count with a public district, as charter schools, or as
- * private schools with a page of figures.
+ * private schools.
  */
 export const buildPlaceOptions = (districts: DistrictRow[], schools: SchoolRow[]): PlaceOption[] => {
   const byId = new Map(districts.map(district => [district.id, district]));

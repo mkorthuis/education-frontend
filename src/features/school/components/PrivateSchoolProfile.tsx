@@ -1,133 +1,111 @@
-import React from 'react';
-import { Box, Link, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useMediaQuery, useTheme } from '@mui/material';
+import React, { useState } from 'react';
+import { Box, CircularProgress, Link, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { MetricTile, Note, TileGroup, TileGroupPair } from '@/components/ds';
+import LoadErrorAlert from '@/components/ui/LoadErrorAlert';
 import SharedEnrollmentDetails from '@/components/ui/enrollment/SharedEnrollmentDetails';
+import type { TileGroupModel } from '@/features/entity/overview/tileModels';
+import StateTable, { StateTableColumn } from '@/features/state/components/StateTable';
 import TrendChart from '@/features/state/components/TrendChart';
-import { formatDollarsShort, shortYear, tileDelta } from '@/features/state/utils/phrases';
-import { changeSince, formatCompact, formatCount, formatSchoolYear, mergeSeries, REMOTE_BAND, tileChange, tileTrend } from '@/features/state/utils/stateMetrics';
-import { OverviewGrid, OverviewSection, OverviewTitle, PHONE_SPACING } from '@/features/entity/overview/OverviewParts';
-import type { School, Town } from '@/store/slices/locationSlice';
-import { color, READING_WIDTH } from '@/theme/tokens';
+import { shortYear } from '@/features/state/utils/phrases';
+import { formatCompact, formatCount, formatDollars, mergeSeries, REMOTE_BAND, YearValue } from '@/features/state/utils/stateMetrics';
+import { OverviewSection, OverviewTitle, PHONE_SPACING } from '@/features/entity/overview/OverviewParts';
+import { entityFileName } from '@/features/entity/excel';
+import { privateSchoolWorkbook } from '@/features/entity/workbooks/privateSchoolWorkbook';
+import { downloadWorkbook } from '@/features/state/utils/excel';
+import type { PrivateSchoolEnrollment, PrivateSchoolTuition, PrivateSchoolTuitionRate } from '@/services/api/endpoints/privateSchools';
+import type { District, School, Town } from '@/store/slices/locationSlice';
 import { formatGradesDisplay, schoolTown } from '@/utils/formatting';
-import { PrivateSchoolProfile as Profile, privateProfile, privateSchoolLabel } from '../utils/privateProfiles';
+import { useHostDistricts } from '../hooks/useHostDistricts';
+import { usePrivateSchoolData } from '../hooks/usePrivateSchoolData';
+import { hostedLocation } from './hostedLocation';
+import { enrollmentYears, privateSchoolTileGroups, studentsByYear } from '../utils/privateKeyFigures';
+import { latestTuition, longDate, privateSchoolLabel, rateCost, rateKind } from '../utils/privateSchool';
 
 // A private school's page: one page, not the public school's overview and its tabs, since the state
 // collects so little from private schools that most tabs would be empty. Its facts from the state's
-// school list, then the figures that exist for it (see privateProfiles), what the state does and
-// doesn't collect from private schools, how to reach it, and where each figure comes from.
+// school list; its figures from each source that has them (its reports to the state, the NCES Private
+// School Survey, its Form 990, its own website's tuition and the EFA program's reports), each tile or
+// section left out where the school has none; and how to reach it.
 
-const NHED_RESTRAINT_URL = 'https://www.education.nh.gov/who-we-are/division-of-educator-and-analytic-resources/bureau-of-education-statistics/restraint-and-seclusion';
-const CSF_SERVED_URL = 'https://nh.scholarshipfund.org/wp-content/uploads/2026/01/calendar_year_number_served_2025.pdf';
-const PSS_URL = 'https://nces.ed.gov/surveys/pss/pssdata.asp';
-
-const GRADE_NAMES = ['Preschool', 'Kindergarten', ...Array.from({ length: 12 }, (_, n) => `Grade ${n + 1}`)];
-
-/** The line under the title: its town, what kind of private school it is and, from tablets up, its grades */
-const privateFacts = (school: School, towns: Town[], phone: boolean): React.ReactNode => {
-  const town = schoolTown(school, towns);
+/**
+ * The line under the title: its town, linking the school districts serving it (see hostedLocation),
+ * what kind of private school it is and, from tablets up, its grades
+ */
+const privateFacts = (school: School, towns: Town[], hosts: NonNullable<District>[], phone: boolean): React.ReactNode => {
   const grades = formatGradesDisplay(school);
-  return [town && `Located in ${town}`, privateSchoolLabel(school), !phone && grades && `Grades ${grades}`].filter(Boolean).join(' · ');
+  const facts = [hostedLocation(school, schoolTown(school, towns), hosts, phone), privateSchoolLabel(school), !phone && grades && `Grades ${grades}`]
+    .filter(Boolean);
+  return facts.map((fact, index) => <React.Fragment key={index}>{index > 0 && ' · '}{fact}</React.Fragment>);
 };
 
 const PrivateSchoolNote: React.FC = () => (
   <Box sx={PHONE_SPACING.section}>
     <Note title="About Private Schools">
-      Private schools charge tuition and are run by their own boards, churches or companies, not by a school district.
-      New Hampshire requires them to report their enrollment and any restraint or seclusion of a student, but not test
-      scores, graduation, discipline or finances, so this page has fewer figures than a public school&apos;s. Eligible
-      families can use an Education Freedom Account (EFA) to pay tuition.
+      Data about private schools is limited. New Hampshire requires enrollment and limited safety data. It does not
+      require test scores, finances or graduation metrics. Please contact the private school for more information.
     </Note>
   </Box>
 );
 
 // ---------------------------------------------------------------- Key figures
 
-const KeyFigures: React.FC<{ profile: Profile }> = ({ profile }) => {
-  const { enrollment, efaStudents, survey, finances, restraintSeclusion } = profile;
-  const students = enrollment.map(({ year, students: value }) => ({ year, value }));
-  const latest = students[students.length - 1];
-  const fiscalYear = Number(finances.yearEnd.slice(0, 4));
-  // The change on the 990's two years, as the public tiles show theirs: "↑ 8% since 23/24"
-  const sincePrior = (now: number, then: number) =>
-    tileDelta(changeSince([{ year: fiscalYear - 1, value: then }, { year: fiscalYear, value: now }], 1), { unit: 'percent' });
-  const share = (part: number, whole: number) => `${Math.round((part / whole) * 100)}%`;
-  const safety = restraintSeclusion[restraintSeclusion.length - 1];
-  const since = shortYear(restraintSeclusion[0].year);
-  const noneSince = (key: 'restraints' | 'seclusions') => restraintSeclusion.every(row => row[key] === 0) ? `None reported since ${since}` : undefined;
+const TileGroupView: React.FC<{ group: TileGroupModel }> = ({ group }) => (
+  <TileGroup title={group.title} half={group.half} sx={PHONE_SPACING.section}>
+    {group.tiles.map(({ key, page, ...tile }) => <MetricTile key={key} {...tile} />)}
+  </TileGroup>
+);
 
+/** The tile groups (see privateSchoolTileGroups), half-width groups two to a row */
+const KeyFigures: React.FC<{ groups: TileGroupModel[] }> = ({ groups }) => {
+  const rows: React.ReactNode[] = [];
+  for (let i = 0; i < groups.length; i++) {
+    const group = groups[i];
+    if (!group.half) {
+      rows.push(<TileGroupView key={i} group={group} />);
+      continue;
+    }
+    const pair = groups[i + 1]?.half ? [group, groups[++i]] : [group];
+    rows.push(<TileGroupPair key={i}>{pair.map(half => <TileGroupView key={half.title} group={half} />)}</TileGroupPair>);
+  }
+  return <>{rows}</>;
+};
+
+// ---------------------------------------------------------------- Tuition
+
+/** Every rate the school publishes for the year, as it groups them, with its fees and the page they're from */
+const Tuition: React.FC<{ school: School; tuition: PrivateSchoolTuition }> = ({ school, tuition }) => {
+  if (tuition.status === 'not_published') {
+    return (
+      <Typography variant="body1" sx={{ mb: { xs: 2.5, sm: 4 } }}>
+        {school.name} doesn't publish its tuition on its website. Please contact the school for its rates.
+      </Typography>
+    );
+  }
+  const { rates } = tuition;
+  const hasFees = rates.some(rate => rate.required_fee !== 0);
+  const columns: StateTableColumn<PrivateSchoolTuitionRate>[] = [
+    { key: 'band', label: 'Grades' },
+    ...(rates.some(rate => rateKind(rate)) ? [{ key: 'kind', label: 'Rate', value: rateKind, hideOnPhone: true }] : []),
+    { key: 'tuition', label: 'Tuition', align: 'right' as const, format: rate => formatDollars(rate.tuition) },
+    ...(hasFees ? [
+      { key: 'required_fee', label: 'Required Fees', shortLabel: 'Fees', align: 'right' as const, hideOnPhone: true,
+        format: (rate: PrivateSchoolTuitionRate) => (rate.required_fee === null ? 'Not listed' : formatDollars(rate.required_fee)) },
+      { key: 'total', label: 'Total', align: 'right' as const, value: rateCost,
+        format: (rate: PrivateSchoolTuitionRate) => (rate.required_fee === null ? `${formatDollars(rate.tuition)} + fees` : formatDollars(rateCost(rate))) },
+    ] : []),
+  ];
   return (
-    <>
-      <TileGroup title="Students" sx={PHONE_SPACING.section}>
-        <MetricTile
-          label="Students"
-          value={formatCount(latest.value)}
-          period={shortYear(latest.year)}
-          delta={tileDelta(tileChange(students), { unit: 'percent' })}
-          trend={tileTrend(students)}
-          detail="Reported to the state"
-        />
-        <MetricTile
-          label="Students Using an EFA"
-          shortLabel="EFA Students"
-          value={formatCount(efaStudents.students)}
-          period={String(efaStudents.calendarYear)}
-          detail={['Calendar year', 'From the EFA program (draft)']}
-          shortDetail="EFA program (draft)"
-        />
-        <MetricTile
-          label="Students per Teacher"
-          value={survey.studentsPerTeacher.toFixed(1)}
-          period={shortYear(survey.year)}
-          detail={[`${survey.teachers} full-time teachers`, 'Reported by the school']}
-          shortDetail="Reported by the school"
-        />
-        <MetricTile
-          label="Graduates to 4-Year College"
-          shortLabel="To 4-Year College"
-          value={`${survey.toFourYearCollege}%`}
-          period={shortYear(survey.year - 1)}
-          detail={[`${survey.seniors} seniors that year`, 'Reported by the school']}
-          shortDetail="Reported by the school"
-        />
-      </TileGroup>
-      <TileGroup title="Finances (IRS Form 990)" sx={PHONE_SPACING.section}>
-        <MetricTile
-          label="Total Revenue"
-          shortLabel="Revenue"
-          value={formatDollarsShort(finances.totalRevenue, 2)}
-          period={shortYear(fiscalYear)}
-          delta={sincePrior(finances.totalRevenue, finances.priorTotalRevenue)}
-          detail={[`${share(finances.tuitionAndFees, finances.totalRevenue)} tuition and fees`, `${share(finances.contributions, finances.totalRevenue)} gifts`]}
-        />
-        <MetricTile
-          label="Total Spending"
-          shortLabel="Spending"
-          value={formatDollarsShort(finances.totalExpenses, 2)}
-          period={shortYear(fiscalYear)}
-          delta={sincePrior(finances.totalExpenses, finances.priorTotalExpenses)}
-          detail={`Surplus of ${formatCompact(finances.totalRevenue - finances.totalExpenses, '$')}`}
-        />
-        <MetricTile
-          label="Staff Pay and Benefits"
-          shortLabel="Staff Pay"
-          value={formatDollarsShort(finances.salariesAndBenefits, 2)}
-          period={shortYear(fiscalYear)}
-          detail={[`${share(finances.salariesAndBenefits, finances.totalExpenses)} of spending`, `${finances.employees} employees`]}
-        />
-        <MetricTile
-          label="Net Assets"
-          value={formatDollarsShort(finances.netAssets, 2)}
-          period={shortYear(fiscalYear)}
-          detail={[`Assets ${formatCompact(finances.totalAssets, '$')}`, `Liabilities ${formatCompact(finances.totalLiabilities, '$')}`]}
-        />
-      </TileGroup>
-      <TileGroupPair>
-        <TileGroup title="Safety" half sx={PHONE_SPACING.section}>
-          <MetricTile label="Restraints" value={formatCount(safety.restraints)} period={shortYear(safety.year)} detail={noneSince('restraints')} />
-          <MetricTile label="Seclusions" value={formatCount(safety.seclusions)} period={shortYear(safety.year)} detail={noneSince('seclusions')} />
-        </TileGroup>
-      </TileGroupPair>
-    </>
+    <Box sx={{ mb: { xs: 2.5, sm: 4 } }}>
+      <StateTable
+        title={`${hasFees ? 'Tuition and Fees' : 'Tuition'} in ${shortYear(tuition.year)}`}
+        columns={columns}
+        rows={rates}
+        maxWidth={900}
+        note={tuition.source_url && (
+          <>From <Link href={tuition.source_url} target="_blank" rel="noopener noreferrer">the school's website</Link>, read {longDate(tuition.retrieved_on)}.</>
+        )}
+      />
+    </Box>
   );
 };
 
@@ -135,19 +113,27 @@ const KeyFigures: React.FC<{ profile: Profile }> = ({ profile }) => {
 
 const ENROLLMENT_SERIES = [{ key: 'students', name: 'Students' }];
 
-/** Students each year, as reported to the state, beside the latest year's students by grade */
-const Enrollment: React.FC<{ profile: Profile }> = ({ profile }) => {
-  const rows = mergeSeries({ students: profile.enrollment.map(({ year, students }) => ({ year, value: students })) });
-  const { year, source, students } = profile.enrollmentByGrade;
-  const gradeRows = Object.entries(students)
-    .map(([gradeId, studentCount]) => ({ gradeId: Number(gradeId), gradeName: GRADE_NAMES[Number(gradeId) - 1], studentCount }))
-    .sort((a, b) => a.gradeId - b.gradeId);
+/** Students each year, as reported to the state, beside a year's students by grade where the enrollment report has them */
+const Enrollment: React.FC<{ students: YearValue[]; enrollment: PrivateSchoolEnrollment[] }> = ({ students, enrollment }) => {
+  const rows = mergeSeries({ students });
+  const latest = enrollment[enrollment.length - 1];
+  const [selectedYear, setSelectedYear] = useState(latest?.year);
+  const selected = enrollment.find(row => row.year === selectedYear) ?? latest;
+  const gradeRows = selected
+    ? [
+      ...selected.grades.map(grade => ({ gradeId: grade.grade_id, gradeName: grade.grade_name, studentCount: grade.enrollment })),
+      ...(selected.ungraded_elementary ? [{ gradeId: 100, gradeName: 'Ungraded elementary', studentCount: selected.ungraded_elementary }] : []),
+      ...(selected.ungraded_secondary ? [{ gradeId: 101, gradeName: 'Ungraded secondary', studentCount: selected.ungraded_secondary }] : []),
+    ]
+    : [];
+  // Grade id 1 is preschool
+  const preschool = latest?.grades.some(grade => grade.grade_id === 1);
   return (
     <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 2, mb: { xs: 2.5, sm: 4 } }}>
       <Box sx={{ flex: { md: 1 }, width: '100%' }}>
         <TrendChart
           title="Students"
-          subtitle="# of students on October 1, preschool included"
+          subtitle={`# of students on October 1${preschool ? ', preschool included' : ''}`}
           data={rows}
           series={ENROLLMENT_SERIES}
           format={formatCount}
@@ -155,58 +141,28 @@ const Enrollment: React.FC<{ profile: Profile }> = ({ profile }) => {
           axis="fit"
           bands={REMOTE_BAND}
           note="As reported to the state."
+          // As the public schools' enrollment charts: its axis labels say where it starts, and phones show the chart alone
+          showAxisNote={false}
+          viewToggleOnPhones={false}
         />
       </Box>
-      <Box sx={{ flex: { md: 1 }, width: '100%' }}>
-        <SharedEnrollmentDetails
-          title="Students By Grade"
-          subtitle={`From the ${source}, which adds up to the state's count`}
-          enrollmentRows={gradeRows}
-          availableYears={[year]}
-          selectedYear={year}
-          onYearChange={() => undefined}
-        />
-      </Box>
+      {selected && (
+        <Box sx={{ flex: { md: 1 }, width: '100%' }}>
+          <SharedEnrollmentDetails
+            title="Students By Grade"
+            subtitle="As reported to the state"
+            enrollmentRows={gradeRows}
+            availableYears={enrollment.map(row => row.year).reverse()}
+            selectedYear={selected.year}
+            onYearChange={setSelectedYear}
+          />
+        </Box>
+      )}
     </Box>
   );
 };
 
-// ---------------------------------------------------------------- What the state collects
-
-// What New Hampshire collects from public and private schools, with the law for the private side
-const COLLECTED: { topic: string; publicSchools: string; privateSchools: string }[] = [
-  { topic: 'Enrollment each October', publicSchools: 'Yes', privateSchools: 'Yes (Ed 402.01)' },
-  { topic: 'Restraint and seclusion', publicSchools: 'Yes', privateSchools: 'Yes (RSA 126-U)' },
-  { topic: 'State test scores', publicSchools: 'Yes', privateSchools: 'No. Private schools may give the tests; no results are published (RSA 193-C:6)' },
-  { topic: 'Graduation and dropouts', publicSchools: 'Yes', privateSchools: 'No' },
-  { topic: 'Bullying, discipline and attendance', publicSchools: 'Yes', privateSchools: 'No (RSA 193-F, RSA 193:13)' },
-  { topic: 'Spending and staff pay', publicSchools: 'Yes', privateSchools: 'No. Nonprofit schools file an IRS Form 990; church schools don\'t have to' },
-];
-
-const WhatTheStateCollects: React.FC = () => (
-  <TableContainer sx={{ maxWidth: READING_WIDTH, mb: { xs: 2.5, sm: 4 } }}>
-    <Table size="small" aria-label="What New Hampshire collects from public and private schools">
-      <TableHead>
-        <TableRow>
-          <TableCell sx={{ fontWeight: 600 }}>The state collects</TableCell>
-          <TableCell sx={{ fontWeight: 600 }}>Public schools</TableCell>
-          <TableCell sx={{ fontWeight: 600 }}>Private schools</TableCell>
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {COLLECTED.map(row => (
-          <TableRow key={row.topic}>
-            <TableCell component="th" scope="row">{row.topic}</TableCell>
-            <TableCell>{row.publicSchools}</TableCell>
-            <TableCell>{row.privateSchools}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  </TableContainer>
-);
-
-// ---------------------------------------------------------------- Contact and sources
+// ---------------------------------------------------------------- Contact
 
 const Contact: React.FC<{ school: School }> = ({ school }) => {
   const principal = [school.principal_first_name, school.principal_last_name].filter(Boolean).join(' ');
@@ -231,72 +187,50 @@ const Contact: React.FC<{ school: School }> = ({ school }) => {
   );
 };
 
-const Sources: React.FC<{ profile: Profile }> = ({ profile }) => {
-  const { finances, efaStudents, survey } = profile;
-  const fiscalYear = Number(finances.yearEnd.slice(0, 4));
-  const sources: { figures: string; source: React.ReactNode }[] = [
-    {
-      figures: 'Students and safety',
-      source: <>New Hampshire Department of Education: nonpublic school enrollment by grade, and the <Link href={NHED_RESTRAINT_URL} target="_blank" rel="noopener noreferrer">nonpublic school restraint and seclusion reports</Link>, {formatSchoolYear(profile.enrollment[0].year)} to {formatSchoolYear(profile.enrollment[profile.enrollment.length - 1].year)}.</>,
-    },
-    {
-      figures: 'Students using an EFA',
-      source: <>Children&apos;s Scholarship Fund NH, which runs the EFA program: <Link href={CSF_SERVED_URL} target="_blank" rel="noopener noreferrer">students served in {efaStudents.calendarYear}</Link>, marked draft. It lists schools with 10 or more.</>,
-    },
-    {
-      figures: 'Students by grade, teachers and college',
-      source: <>The school&apos;s answers to the <Link href={PSS_URL} target="_blank" rel="noopener noreferrer">NCES Private School Survey</Link>, {formatSchoolYear(survey.year)}.</>,
-    },
-    {
-      figures: 'Finances',
-      source: <>The school&apos;s IRS Form 990 for July {fiscalYear - 1} to June {fiscalYear} (EIN {finances.ein}). <Link href={finances.filingsUrl} target="_blank" rel="noopener noreferrer">Its filings on ProPublica</Link>.</>,
-    },
-  ];
-  return (
-    <Box component="dl" sx={{ maxWidth: READING_WIDTH, m: 0, mb: { xs: 2.5, sm: 4 } }}>
-      {sources.map(({ figures, source }) => (
-        <Box key={figures} sx={{ mb: 1.5 }}>
-          <Typography component="dt" variant="body2" sx={{ fontWeight: 600 }}>{figures}</Typography>
-          <Typography component="dd" variant="body2" sx={{ m: 0, color: color.textMuted }}>{source}</Typography>
-        </Box>
-      ))}
-    </Box>
-  );
-};
-
 // ---------------------------------------------------------------- The page
 
 const PrivateSchoolProfile: React.FC<{ school: School; towns: Town[] }> = ({ school, towns }) => {
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
-  const profile = privateProfile(school.id);
+  const { data, status, retry } = usePrivateSchoolData(school.id);
+  const hosts = useHostDistricts(school);
+  const tuition = data && latestTuition(data.tuition);
+  const students = data ? studentsByYear(data.enrollment, data.reports) : [];
+  const groups = data ? privateSchoolTileGroups(data) : [];
   return (
     <>
-      <OverviewTitle title={school.name} facts={privateFacts(school, towns, isPhone)} />
+      <OverviewTitle
+        title={school.name}
+        facts={privateFacts(school, towns, hosts, isPhone)}
+        // Everything on the page, and every year of it, once its figures have loaded
+        onDownload={data ? () => downloadWorkbook(entityFileName('school', school.name, 'data'), privateSchoolWorkbook(school.name, data)) : undefined}
+        downloadReady={status === 'loaded'}
+      />
       <PrivateSchoolNote />
-      {profile && (
+      {status === 'loading' && <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}><CircularProgress /></Box>}
+      {status === 'failed' && <LoadErrorAlert message="This school's figures could not be loaded." onRetry={retry} />}
+      {data && (
         <>
-          <OverviewSection id="key-figures-heading" title="Key School Figures" wide>
-            <KeyFigures profile={profile} />
-          </OverviewSection>
-          <OverviewSection id="enrollment-heading" title="Enrollment" wide>
-            <Enrollment profile={profile} />
-          </OverviewSection>
+          {groups.length > 0 && (
+            <OverviewSection id="key-figures-heading" title="Key School Figures" wide>
+              <KeyFigures groups={groups} />
+            </OverviewSection>
+          )}
+          {students.length > 0 && (
+            <OverviewSection id="enrollment-heading" title="Enrollment" wide>
+              <Enrollment students={students} enrollment={enrollmentYears(data.enrollment)} />
+            </OverviewSection>
+          )}
+          {tuition && (
+            <OverviewSection id="tuition-heading" title="Tuition" wide>
+              <Tuition school={school} tuition={tuition} />
+            </OverviewSection>
+          )}
         </>
       )}
-      <OverviewGrid twoColumns>
-        <OverviewSection id="collected-heading" title="What the State Collects">
-          <WhatTheStateCollects />
-        </OverviewSection>
-        <OverviewSection id="contact-heading" title="Contact">
-          <Contact school={school} />
-        </OverviewSection>
-      </OverviewGrid>
-      {profile && (
-        <OverviewSection id="sources-heading" title="Sources" wide>
-          <Sources profile={profile} />
-        </OverviewSection>
-      )}
+      <OverviewSection id="contact-heading" title="Contact">
+        <Contact school={school} />
+      </OverviewSection>
     </>
   );
 };

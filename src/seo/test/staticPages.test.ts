@@ -45,8 +45,8 @@ describe('static pages', () => {
     expect(paths).toContain('/district/2');
     expect(paths).not.toContain('/district/2/academic');
     expect(paths).not.toContain('/school/81/outcomes');
-    // Private schools aren't on the site; charter schools are
-    expect(paths.some(path => path.startsWith('/school/99'))).toBe(false);
+    // A private school has its overview alone; a charter school has a public school's pages
+    expect(paths.filter(path => path.startsWith('/school/99'))).toEqual(['/school/99']);
     expect(paths).toEqual(expect.arrayContaining(['/school/90', '/school/90/academic', '/school/90/outcomes']));
     expect(new Set(paths).size).toBe(paths.length);
   });
@@ -106,6 +106,42 @@ describe('static pages', () => {
       heading: 'Public Charter Schools in Concord', links: [{ href: '/school/90', text: 'Concord Charter Academy, Concord' }],
     });
     expect(page('/district/2')?.sections.map(section => section.heading)).not.toContain('Public Charter Schools in Concord');
+  });
+
+  it('writes a private school as one page, saying what its figures cover, apart from the public schools', () => {
+    const tile = (key: string): TileModel => ({ key, page: 'overview', label: key, value: '1', period: '25/26' });
+    const groups: TileGroupModel[] = [
+      { title: 'Students', tiles: [tile('students'), tile('efa-students')] },
+      { title: 'Tuition', half: true, tiles: [tile('tuition')] },
+      { title: 'Safety', half: true, tiles: [tile('restraints'), tile('seclusions')] },
+    ];
+    const withFigures = staticPages(INDEX, { schools: new Map([[99, groups]]) }).find(p => p.path === '/school/99')!;
+    expect(withFigures).toEqual(expect.objectContaining({
+      title: "St. Paul's School, Concord | NH Education Facts",
+      heading: "St. Paul's School, Concord",
+      description: "Enrollment, tuition, Education Freedom Accounts and safety for St. Paul's School, Concord, a private school, from state reports and other public records.",
+      breadcrumbs: [{ href: '/', text: 'NH Education Facts' }, { href: '/school/99', text: "St. Paul's School, Concord" }],
+      figures: groups,
+      index: true,
+    }));
+    expect(page('/school/99')?.description).toBe("St. Paul's School, Concord is a private school. Its address, phone and website, from the state's list of schools.");
+    // The schools page lists it apart from the public schools; the districts serving its town after their charter schools
+    expect(page('/schools')?.sections.map(section => section.heading)).toEqual(['Public Schools', 'Private Schools', 'On this site']);
+    expect(page('/schools')?.sections[1].links).toEqual([{ href: '/school/99', text: "St. Paul's School, Concord" }]);
+    expect(page('/district/8')?.sections.map(section => section.heading)).toEqual([
+      'Concord School District', 'Schools', 'Public Charter Schools in Concord', 'Private Schools in Concord', 'On this site',
+    ]);
+    expect(page('/district/8')?.sections[3].links).toEqual([{ href: '/school/99', text: "St. Paul's School, Concord" }]);
+    expect(page('/district/2')?.sections.map(section => section.heading)).not.toContain('Private Schools in Concord');
+  });
+
+  it('lists a private special-education school apart from the other private schools on its district\'s page', () => {
+    const special = { id: 98, name: 'Spaulding Academy', district_id: 501, town_id: 1, grades: grades('Grade 4', 'Grade 12'), kind: 'private', school_type: { code: 'IO' } };
+    const district = staticPages({ ...INDEX, schools: [...INDEX.schools, special] }).find(p => p.path === '/district/8')!;
+    expect(district.sections.slice(3, 5)).toEqual([
+      { heading: 'Private Schools in Concord', links: [{ href: '/school/99', text: "St. Paul's School, Concord" }] },
+      { heading: 'Private Special-Education Schools in Concord', links: [{ href: '/school/98', text: 'Spaulding Academy, Concord' }] },
+    ]);
   });
 
   it('keeps signed-in pages out of search results', () => {
@@ -273,6 +309,7 @@ describe('the sitemap', () => {
     expect(xml).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/);
     expect(xml).toContain('  <url><loc>https://www.nhfacts.com/</loc></url>');
     expect(xml).toContain('  <url><loc>https://www.nhfacts.com/district/2/financials</loc></url>');
+    expect(xml).toContain('  <url><loc>https://www.nhfacts.com/school/99</loc></url>');
     expect(xml).not.toContain('/admin');
     expect(xml.match(/<url>/g)).toHaveLength(pages.filter(page => page.index).length);
   });

@@ -13,24 +13,32 @@ interface School {
 }
 
 // Which schools the list shows, kept in the address (/schools?type=charter) so a link can open it
-// filtered: every public school, the school districts' or the public charter schools
-type Filter = 'all' | 'district' | 'charter';
-// Phones get the short labels, so the three fit on one line
+// filtered: every school, the school districts', the public charter schools or the private schools
+type Filter = 'all' | 'district' | 'charter' | 'private';
+// Phones get the short labels, so the four fit on one line
 const FILTERS: { value: Filter; label: string; shortLabel: string }[] = [
   { value: 'all', label: 'All', shortLabel: 'All' },
   { value: 'district', label: 'District Schools', shortLabel: 'District' },
   { value: 'charter', label: 'Charter Schools', shortLabel: 'Charter' },
+  { value: 'private', label: 'Private Schools', shortLabel: 'Private' },
 ];
-const filterFrom = (type: string | null): Filter => (type === 'district' || type === 'charter' ? type : 'all');
+const filterFrom = (type: string | null): Filter =>
+  type === 'district' || type === 'charter' || type === 'private' ? type : 'all';
 
 const isCharter = (school: School) => school.kind === 'charter';
+const isPrivate = (school: School) => school.kind === 'private';
+/** Which filter a school is listed under, besides All */
+const kindOf = (school: School): Exclude<Filter, 'all'> => (isCharter(school) ? 'charter' : isPrivate(school) ? 'private' : 'district');
+// Each kind but the district schools is marked in the full list
+const MARKS: Partial<Record<Filter, string>> = { charter: 'Charter', private: 'Private' };
 
 /** "BEDFORD" as "Bedford"; towns come from the state's list in mixed case. */
 const townName = (city: string) => city.toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase());
 
 /**
- * Schools page that lists every public school in a simple 3-column list, like the districts page:
- * the school districts' schools and the public charter schools, each marked, with a filter for either
+ * Schools page that lists every school with a page in a simple 3-column list, like the districts
+ * page: the school districts' schools, the public charter schools and the private schools, the last
+ * two marked, with a filter for each
  */
 const SchoolList: React.FC = () => {
   const [schools, setSchools] = useState<School[]>([]);
@@ -47,10 +55,10 @@ const SchoolList: React.FC = () => {
       try {
         setLoading(true);
         const [schoolsData, districtsData] = await Promise.all([locationApi.getSchools(), locationApi.getDistricts()]);
-        // Public schools only, like the districts page: schools in a public school district, and charter schools
+        // Schools in a public school district, charter schools and private schools
         const publicDistricts = new Set((districtsData as { id: number }[]).map(district => district.id));
         const sortedSchools = (schoolsData as School[])
-          .filter(school => publicDistricts.has(school.district_id) || isCharter(school))
+          .filter(school => publicDistricts.has(school.district_id) || isCharter(school) || isPrivate(school))
           .sort((a, b) => a.name.localeCompare(b.name));
         setSchools(sortedSchools);
       } catch (error) {
@@ -84,21 +92,19 @@ const SchoolList: React.FC = () => {
   const nameCounts = new Map<string, number>();
   schools.forEach(school => nameCounts.set(school.name, (nameCounts.get(school.name) ?? 0) + 1));
 
-  const counts: Record<Filter, number> = {
-    all: schools.length,
-    district: schools.filter(school => !isCharter(school)).length,
-    charter: schools.filter(isCharter).length,
-  };
-  const shown = filter === 'all' ? schools : schools.filter(school => isCharter(school) === (filter === 'charter'));
+  const counts = Object.fromEntries(FILTERS.map(({ value }) => [
+    value, value === 'all' ? schools.length : schools.filter(school => kindOf(school) === value).length,
+  ])) as Record<Filter, number>;
+  const shown = filter === 'all' ? schools : schools.filter(school => kindOf(school) === filter);
 
   return (
     <Container maxWidth="xl">
-      <SectionTitle displayName="NH Public Schools" />
+      <SectionTitle displayName="NH Schools" />
 
       <Box sx={{ mb: 2 }}>
         <Typography variant="body1">
-          Explore all public schools in New Hampshire, including public charter schools, which are run by their own
-          boards rather than a school district. Click on any school to view detailed information.
+          Explore New Hampshire's public schools, including public charter schools, which are run by their own boards
+          rather than a school district, and its private schools. Click on any school to view detailed information.
         </Typography>
       </Box>
 
@@ -132,10 +138,10 @@ const SchoolList: React.FC = () => {
               {school.name}
               {(nameCounts.get(school.name) ?? 0) > 1 && school.city ? ` (${townName(school.city)})` : ''}
             </Link>
-            {/* Marked in the full list; the charter list needs no mark */}
-            {isCharter(school) && filter !== 'charter' && (
+            {/* Marked in the full list; a kind's own list needs no mark */}
+            {filter === 'all' && MARKS[kindOf(school)] && (
               <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 0.75, fontSize: '0.8125rem' }}>
-                Charter
+                {MARKS[kindOf(school)]}
               </Typography>
             )}
           </Grid>

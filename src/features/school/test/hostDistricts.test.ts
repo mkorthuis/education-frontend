@@ -46,4 +46,8 @@ describe('the school districts serving a charter school\'s town', () => {
     expect(hostDistricts(charter(undefined, span(11, 14)), DISTRICTS)).toEqual([]);
     expect(hostDistricts({ ...charter(113, span(11, 14)), kind: 'district' }, DISTRICTS)).toEqual([]);
   });
+
+  it('is the same for a private school, which no school district runs either', () => {
+    expect(ids(hostDistricts({ ...charter(173, span(11, 14)), kind: 'private' }, DISTRICTS))).toEqual([172]);
+  });
 });

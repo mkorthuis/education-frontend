@@ -12,6 +12,8 @@ export type TileModel = Omit<MetricTileProps, 'to'> & { key: string; page: strin
 export interface TileGroupModel {
   title?: string;
   tiles: TileModel[];
+  /** Drawn at half width, beside the next half-width group, where four tiles fit across */
+  half?: boolean;
 }
 
 // From this share of graduates with unknown plans (6% statewide in 2025), the college tile says so:
