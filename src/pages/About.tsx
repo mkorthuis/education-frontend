@@ -2,202 +2,178 @@ import React from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Box, Typography, Container, List, ListItem, Link } from '@mui/material';
 import SectionTitle from '@/components/ui/SectionTitle';
+import { ASK_PATH } from '@/features/ask/askRoute';
+
+const EMAIL = 'webmaster@nhfacts.com';
+
+const Section: React.FC<{ title: string }> = ({ title }) => (
+  // Headings under the page's own: the look of the other pages' titles, as h2s for screen readers and search engines
+  <SectionTitle displayName={title} component="h2" sx={{ mt: 5 }} />
+);
+
+// The ways to use the site, under What's on the Site
+const SubHeading: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600, mt: 3, mb: 1 }}>{children}</Typography>
+);
+
+const Bullets: React.FC<{ items: React.ReactNode[]; ordered?: boolean }> = ({ items, ordered = false }) => (
+  <List component={ordered ? 'ol' : 'ul'} sx={{ listStyleType: ordered ? 'decimal' : 'disc', pl: 4, '& .MuiListItem-root': { display: 'list-item', py: ordered ? 0.5 : 0.25 } }}>
+    {items.map((item, index) => <ListItem key={index}><Typography variant="body1">{item}</Typography></ListItem>)}
+  </List>
+);
+
+// What the site's figures cover
+const DATA: { topic: string; what: string }[] = [
+  { topic: 'Academics', what: 'Test results in math, reading and science, by grade and student group' },
+  { topic: 'Graduation and college', what: "Graduation rates, dropouts and graduates' plans after high school" },
+  { topic: 'Financials', what: 'Cost per pupil, spending and revenue, assets and liabilities, and state aid' },
+  { topic: 'Staff', what: "Teacher salaries, staff by role, teachers' education and average class size" },
+  { topic: 'Enrollment', what: 'Students by grade and year, English learners and low-income students, and projections' },
+  { topic: 'Safety', what: 'Bullying, harassment, suspensions and expulsions, restraints and seclusions, and truancy' },
+  { topic: 'Education Freedom Accounts', what: 'EFA students by year and town, and their estimated state cost' },
+];
 
 /**
- * About Us page component
+ * About Us: what the site is for; why it was started and by whom; what you can do on it, the Ask
+ * first; where its data comes from; and how to help or get in touch
  */
 const About: React.FC = () => {
+  const link = (to: string, text: string) => <Link component={RouterLink} to={to} color="primary">{text}</Link>;
+  const email = <Link href={`mailto:${EMAIL}`} color="primary">{EMAIL}</Link>;
   return (
     <Container maxWidth="lg">
-      <SectionTitle displayName="Hello" />
-      
+      <SectionTitle displayName="About NH Education Facts" component="h1" />
+
       <Box sx={{ mb: 5 }}>
         <Typography variant="body1" sx={{ mb: 2 }}>
-          Welcome to NH Education Facts (www.nhfacts.com), your dedicated resource for easily accessing and understanding publicly available data about New Hampshire schools and districts from the Department of Education.
+          NH Education Facts (www.nhfacts.com) brings public data about New Hampshire&apos;s schools together in one
+          place and makes it easy to understand. You&apos;ll find figures for every school district and school,
+          including charter and private schools, and for the state as a whole. Most of the data comes from
+          the New Hampshire Department of Education.
         </Typography>
-        
-        <Typography variant="body1" sx={{ mb: 2 }}>
-          We cut through complexity to present information about New Hampshire schools and districts in a clear, digestible format. We believe that informed parents, educators, and taxpayers are essential for strong communities and effective schools.
-        </Typography>
-
-        <Typography variant="body1">
-          You can look up any district or school, explore statewide data, or ask a question in your own words.
-        </Typography>
-
-        <SectionTitle displayName="The Story Behind NH Education Facts" sx={{ mt: 5 }} />
-        
-        <Typography variant="body1">
-          While assisting the Jackson School Board in evaluating high school options for students, I discovered two significant challenges:
-        </Typography>
-        
-        <List sx={{ listStyleType: 'decimal', pl: 4, '& .MuiListItem-root': { py: 0.5 } }}>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              A considerable amount of misinformation existed regarding the status and performance of our schools.
-            </Typography>
-          </ListItem>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              Vital data needed to inform discussions and decisions, primarily from the NH Department of Education, was extensive but difficult to find, access, and interpret.
-            </Typography>
-          </ListItem>
-        </List>
-        
-        <Typography variant="body1">
-          Recognizing this gap, I started NH Education Facts as an act of community service – to make valuable data readily available and understandable for communities across New Hampshire.
-        </Typography>
-
-        <SectionTitle displayName="Who We Are" sx={{ mt: 5 }} />
-        
-        <Typography variant="body1">
-          Currently, NH Education Facts is developed by Michael Korthuis.
-        </Typography>
-
-        <SectionTitle displayName="Data Available" sx={{ mt: 5 }} />
-        
-        <Typography variant="body1">
-          We deliver the following data, for the state as a whole and for each district and school where the state reports it:
-        </Typography>
-        
-        <List sx={{ listStyleType: 'disc', pl: 4, '& .MuiListItem-root': { py: 0.1 }}}>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              <strong>Academics:</strong> (State, District and School Level) Performance in math, reading, and science, by grade and student group
-            </Typography>
-          </ListItem>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              <strong>Graduation:</strong> (State, District and School Level) Graduation rates, dropouts, post-secondary plans of graduates
-            </Typography>
-          </ListItem>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              <strong>Financials:</strong> (State and District Level) Cost per pupil, detailed expenditure and revenue breakdowns, assets/liabilities
-            </Typography>
-          </ListItem>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              <strong>Staff:</strong> (State and District Level) Teacher salaries, staff composition (teachers vs administrators), teacher education levels, average class size
-            </Typography>
-          </ListItem>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              <strong>Enrollment:</strong> (State, District and School Level) Enrollment by town, school and grade, English learners and low-income students, future projections
-            </Typography>
-          </ListItem>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              <strong>Safety:</strong> (State, District and School Level) Data on bullying, harassment, suspensions/expulsions, restraints/seclusions, and truancy
-            </Typography>
-          </ListItem>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              <strong>Education Freedom Accounts (EFAs):</strong> (State and District Level) EFA students by year and town, and their estimated state cost
-            </Typography>
-          </ListItem>
-        </List>
-
-        <SectionTitle displayName="Ask a Question" sx={{ mt: 5 }} />
 
         <Typography variant="body1" sx={{ mb: 2 }}>
-          On the Ask a Question page, you can ask about any public school district, school or the whole state in your own words, and follow up on the answer. Answers are written by AI using this site's data, with charts, tables and links to the pages and sources they draw on.
+          It&apos;s here as a resource to help parents, taxpayers, school board members and educators understand how
+          their schools are doing and make informed decisions, whether they&apos;re choosing a school, weighing a
+          school budget at town meeting, or checking a claim they&apos;ve heard.
         </Typography>
+
+        <Section title="The Story Behind NH Education Facts" />
 
         <Typography variant="body1">
-          AI can make mistakes, so check the numbers on the linked pages before relying on them.
+          While helping the Jackson School Board evaluate high school options for its students, I found two problems:
         </Typography>
 
-        <SectionTitle displayName="Our Commitment to Accuracy and Transparency" sx={{ mt: 5 }} />
-        
+        <Bullets
+          ordered
+          items={[
+            'A considerable amount of misinformation existed about the status and performance of our schools.',
+            'The data needed to inform those discussions and decisions, mostly from the NH Department of Education, was extensive but hard to find, access and interpret.',
+          ]}
+        />
+
+        <Typography variant="body1">
+          So I started NH Education Facts as community service: to make that data easy to find and understand for
+          communities across New Hampshire.
+        </Typography>
+
+        <Section title="Who We Are" />
+
+        <Typography variant="body1">NH Education Facts is built and run by Michael Korthuis.</Typography>
+
+        <Section title="What's on the Site" />
+
+        <SubHeading>Ask a question</SubHeading>
+
+        <Typography variant="body1">
+          Ask about any school district, school or the state in your own words through the{' '}
+          {link(ASK_PATH, 'Ask a Question')} feature. Answers are written by AI, with charts, tables and links to their sources, so check the numbers on the
+          linked pages before relying on them.
+        </Typography>
+
+        <SubHeading>Look up a district or school</SubHeading>
+
+        <Typography variant="body1">
+          Every {link('/districts', 'school district')} and {link('/schools', 'school')} has an overview of its key
+          figures beside the state&apos;s, and a page for each topic the state reports for it. Each private school has a
+          page of what&apos;s known about it, from enrollment to tuition. Or search for any of them at the top of the page.
+        </Typography>
+
+        <SubHeading>Explore statewide data</SubHeading>
+
+        <Typography variant="body1">
+          The {link('/state', 'statewide pages')} show New Hampshire as a whole on each topic, and how it has changed
+          over time.
+        </Typography>
+
+        <SubHeading>What the figures cover</SubHeading>
+
+        <Typography variant="body1">For the state, each district and each school, where the state reports it:</Typography>
+
+        <Bullets
+          items={DATA.map(({ topic, what }) => <><strong>{topic}:</strong> {what}</>)}
+        />
+
+        <Section title="Our Commitment to Accuracy and Transparency" />
+
         <Typography variant="body1" sx={{ mb: 2 }}>
-          Accuracy is paramount. All data comes from publicly available sources provided by the New Hampshire Department of Education or other government entities, such as the U.S. Census Bureau and the National Center for Education Statistics. You can find a detailed list of all data sources used here:{' '}
-          <Link component={RouterLink} to="/datasources" color="primary">Data Sources</Link>.
+          Accuracy comes first. Most figures come from the New Hampshire Department of Education. Others come from
+          federal sources (the U.S. Census Bureau, the National Center for Education Statistics and IRS Form 990
+          filings) and other public records, such as the Children&apos;s Scholarship Fund&apos;s Education Freedom
+          Account reports and private schools&apos; own websites for their tuition. The{' '}
+          {link('/datasources', 'Data Sources')} page lists every source and how it&apos;s loaded.
         </Typography>
-        
+
         <Typography variant="body1" sx={{ mb: 2 }}>
-          Our code is open source, allowing anyone to see exactly how data is processed and presented. If you find any issues or discrepancies, please contact us at{' '}
-          <Link href="mailto:webmaster@nhfacts.com" color="primary">webmaster@nhfacts.com</Link>.
-        </Typography>
-        
-        <Typography variant="body1">
-          Our approach is strictly fact-based and apolitical. We present data without opinion or bias, focusing on providing objective information that allows you to draw your own conclusions.
+          The site&apos;s code is open source, so anyone can see exactly how the data is processed and presented: the{' '}
+          <Link href="https://github.com/mkorthuis/education-backend" color="primary">backend</Link> and{' '}
+          <Link href="https://github.com/mkorthuis/education-frontend" color="primary">frontend</Link> are on GitHub.
         </Typography>
 
-        <SectionTitle displayName="Contribute to NH Education Facts" sx={{ mt: 5 }} />
-        
-        <Typography variant="body1">
-          NH Education Facts is growing, and we welcome your help:
-        </Typography>
-        
-        <List sx={{ listStyleType: 'disc', pl: 4, '& .MuiListItem-root': { py: 0.1 }}}>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              <strong>Developers:</strong> Help add features and improve the platform. Explore our{' '}
-              <Link href="https://github.com/mkorthuis/education-backend" color="primary">backend</Link> and{' '}
-              <Link href="https://github.com/mkorthuis/education-frontend" color="primary">frontend</Link> code on GitHub.
-            </Typography>
-          </ListItem>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              <strong>Users & Data Enthusiasts:</strong> Report bugs, suggest new features, identify data discrepancies, or help with data verification.
-            </Typography>
-          </ListItem>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              <strong>Spread Awareness:</strong> Share NH Education Facts (www.nhfacts.com) with others who could benefit from easily accessible school data.
-            </Typography>
-          </ListItem>
-        </List>
-        
-        <Typography variant="body1">
-          Contact us at <Link href="mailto:webmaster@nhfacts.com" color="primary">webmaster@nhfacts.com</Link>. Your support, in any form, is greatly appreciated.
+        <Typography variant="body1" sx={{ mb: 2 }}>
+          Our approach is strictly fact-based and apolitical. We present the data without opinion, so you can draw your
+          own conclusions.
         </Typography>
 
-        <SectionTitle displayName="Future Plans" sx={{ mt: 5 }} />
-        
         <Typography variant="body1">
-          We're continuously working to improve NH Education Facts and plan to add:
+          If you find a mistake, or a figure that doesn&apos;t match its source, please email {email}.
         </Typography>
-        
-        <List sx={{ listStyleType: 'disc', pl: 4, '& .MuiListItem-root': { py: 0.1 }}}>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              National and state-by-state comparisons of test results and school funding
-            </Typography>
-          </ListItem>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              District/School level comparison tools
-            </Typography>
-          </ListItem>
-        </List>
-        
-        <Typography variant="body1">
-          Longer term, if there's interest, we hope to:
-        </Typography>
-        
-        <List sx={{ listStyleType: 'disc', pl: 4, '& .MuiListItem-root': { py: 0.1 }}}>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              Incorporate user-generated content to provide additional context from parents, administrators, and taxpayers
-            </Typography>
-          </ListItem>
-          <ListItem sx={{ display: 'list-item' }}>
-            <Typography variant="body1">
-              Expand our scope to cover data from other New Hampshire public services
-            </Typography>
-          </ListItem>
-        </List>
 
-        <SectionTitle displayName="Explore NH Education Facts Today" sx={{ mt: 5 }} />
-        
+        <Section title="Help Improve NH Education Facts" />
+
+        <Typography variant="body1">NH Education Facts is growing, and we welcome your help:</Typography>
+
+        <Bullets
+          items={[
+            <><strong>Developers:</strong> Add features or fix bugs in the backend and frontend code on GitHub.</>,
+            <><strong>Users and data enthusiasts:</strong> Report bugs, suggest features, point out data discrepancies or help check figures.</>,
+            <><strong>Spread the word:</strong> Share www.nhfacts.com with others who could use easy access to school data.</>,
+          ]}
+        />
+
+        <Section title="Future Plans" />
+
+        <Typography variant="body1">We&apos;re continuously working to improve NH Education Facts. Next, we plan to add:</Typography>
+
+        <Bullets
+          items={[
+            <>Curated side-by-side comparisons of districts and schools on the site&apos;s pages (not just through the {link(ASK_PATH, 'Ask a Question')} feature)</>,
+            "National and state-by-state comparisons of test results and school funding on the site's pages",
+          ]}
+        />
+
+        <Typography variant="body1">Longer term, if there&apos;s interest, we hope to:</Typography>
+
+        <Bullets items={['Add context from parents, administrators and taxpayers', 'Cover data from other New Hampshire public services']} />
+
+        <Section title="Contact Us" />
+
         <Typography variant="body1">
-          Start discovering the facts about New Hampshire schools now. If you have questions, feedback, or suggestions, please{' '}
-          <Link href="mailto:webmaster@nhfacts.com" color="primary">contact us</Link>.
+          Questions, feedback or suggestions? Email {email}, or see the {link('/faq', 'FAQ')}.
         </Typography>
       </Box>
     </Container>
   );
 };
 
-export default About; 
+export default About;

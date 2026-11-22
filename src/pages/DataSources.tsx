@@ -2,6 +2,27 @@ import React from 'react';
 import { Box, Typography, Container, Link, Divider } from '@mui/material';
 import SectionTitle from '@/components/ui/SectionTitle';
 
+// The example in How to Cite: a real page, viewed today
+const citationDate = () => new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+
+/** How to cite the site: the page the figures come from */
+const HowToCite: React.FC = () => (
+  <Box sx={{ mb: 6 }}>
+    <SectionTitle displayName="How to Cite" component="h2" />
+    <Typography variant="body1" sx={{ mb: 2 }}>
+      When you use figures from NH Education Facts, please cite the page they come from.
+    </Typography>
+    <Typography variant="body1" sx={{ mb: 1 }}>Cite a page as:</Typography>
+    <Box sx={{ bgcolor: 'grey.100', border: 1, borderColor: 'grey.300', borderRadius: 1, px: 2, py: 1.5 }}>
+      <Typography variant="body1">NH Education Facts. &ldquo;[Page title].&rdquo; [Page address]. Accessed [date].</Typography>
+      <Typography variant="body1" sx={{ mt: 1, color: 'text.secondary' }}>
+        For example: NH Education Facts. &ldquo;Financials – Concord School District.&rdquo;
+        https://www.nhfacts.com/district/111/financials. Accessed {citationDate()}.
+      </Typography>
+    </Box>
+  </Box>
+);
+
 /**
  * Data Sources page component
  */
@@ -18,6 +39,10 @@ const DataSources: React.FC = () => {
         <Typography variant="body1" sx={{ fontSize: '1.1rem', mb: 6 }}>
           To simplify processing, each report has been saved as a CSV, XLS or JSON file in our GitHub repository.
         </Typography>
+
+        <HowToCite />
+
+        <SectionTitle displayName="Sources" component="h2" />
         
         <DataSourceItem
           title="Assessment Data"
