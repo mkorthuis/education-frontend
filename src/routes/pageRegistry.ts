@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import { matchPath } from 'react-router-dom';
 import { noDataYet, noDataYetReason } from '@/features/school/utils/labels';
 
 // Define the types for the page registry
@@ -113,7 +114,8 @@ export const PAGE_REGISTRY: PageRegistry = {
     ask: {
       id: 'general.ask',
       component: AskPage,
-      urlPatterns: ['/ask'],
+      // A shared conversation's link carries its last answer's id: /ask/k3J9xQ2mWb (see askRoute)
+      urlPatterns: ['/ask', '/ask/:chat'],
       displayName: 'Ask a Question',
       order: 5,
       enabled: true,
@@ -394,7 +396,7 @@ export const PAGE_REGISTRY: PageRegistry = {
     ask: {
       id: 'district.ask',
       component: AskPage,
-      urlPatterns: ['/district/:id/ask'],
+      urlPatterns: ['/district/:id/ask/:chat?'],
       displayName: 'Ask a Question',
       shortName: 'Ask',
       order: 10,
@@ -531,7 +533,7 @@ export const PAGE_REGISTRY: PageRegistry = {
     ask: {
       id: 'school.ask',
       component: AskPage,
-      urlPatterns: ['/school/:id/ask'],
+      urlPatterns: ['/school/:id/ask/:chat?'],
       displayName: 'Ask a Question',
       shortName: 'Ask',
       order: 8,
@@ -669,4 +671,4 @@ export const isHomePath = (pathname: string): boolean => pathname === '/' || pat
 /** Whether a path is one of the general pages (About, the lists, Ask and the like), which, like the
  * home page, have no secondary navigation bar */
 export const isGeneralPath = (pathname: string): boolean =>
-  Object.values(PAGE_REGISTRY.general).some(page => page.urlPatterns[0] !== '/' && page.urlPatterns.includes(pathname));
+  Object.values(PAGE_REGISTRY.general).some(page => page.urlPatterns[0] !== '/' && page.urlPatterns.some(pattern => matchPath(pattern, pathname)));

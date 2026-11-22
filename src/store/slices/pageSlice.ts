@@ -113,7 +113,8 @@ export const {
 
 // Helper function to convert a PageEntry to PageInfo with an entity ID
 const pageEntryToPageInfo = (entry: PageEntry, entityId: number): PageInfo => {
-  const path = replacePathParams(entry.urlPatterns[0], { id: entityId });
+  // The page itself, without its optional parts: /district/111/financials, not .../financials/:tab?
+  const path = replacePathParams(entry.urlPatterns[0].replace(/\/:[A-Za-z]+\?/g, ''), { id: entityId });
   return {
     name: entry.displayName,
     path,

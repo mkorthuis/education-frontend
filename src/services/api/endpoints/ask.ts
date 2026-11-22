@@ -54,6 +54,19 @@ export interface AskAnswer {
   /** Missing from answers saved before outside sources existed */
   sources?: AskSource[];
   cached: boolean;
+  /** Its conversation's link (/ask/<share_id>); none if it couldn't be saved */
+  share_id?: string | null;
+}
+
+/** A turn of a shared conversation, as it was answered on the day it was asked */
+export interface AskSharedTurn {
+  share_id: string;
+  question: string;
+  deep: boolean;
+  place: AskPlace | null;
+  /** YYYY-MM-DD */
+  asked_on: string;
+  answer: AskAnswer;
 }
 
 export const ASK_MAX_LENGTH = 500;
@@ -132,6 +145,7 @@ export const askApi = {
    * `history` is the page's earlier questions, oldest first, so "What about science?" knows what came
    * before. `deep` is Take More Time: Claude thinks longer, for complex questions. `onPartial` is given the
    * answer's paragraphs as they're written. `place` is the district or school page it was asked from.
+   * `parent` is the share_id of the answer it follows: the server continues that saved conversation.
    */
   ask: async (
     question: string,
@@ -140,13 +154,20 @@ export const askApi = {
     deep = false,
     onPartial: (paragraphs: string[]) => void = () => {},
     place: AskPlace | null = null,
+    parent: string | null = null,
   ): Promise<AskAnswer> => {
     // Fetch, which can hand over the answer as it arrives; the timeout runs until the last of it
     const response = await axiosInstance.post(
       `${BASE_API_URL}ask`,
-      { question, history, stream: true, ...(deep && { deep: true }), ...(place && { place }) },
+      { question, history, stream: true, ...(deep && { deep: true }), ...(place && { place }), ...(parent && { parent }) },
       { timeout: deep ? ASK_DEEP_TIMEOUT_MS : ASK_TIMEOUT_MS, skipCache: true, signal, adapter: 'fetch', responseType: 'stream' },
     );
     return readAnswer(response.data, onPartial, signal);
+  },
+
+  /** A shared conversation, oldest first: the linked answer and the questions it followed */
+  conversation: async (shareId: string): Promise<AskSharedTurn[]> => {
+    const response = await axiosInstance.get(`${BASE_API_URL}ask/conversation/${encodeURIComponent(shareId)}`, { skipCache: true });
+    return response.data.turns;
   },
 };

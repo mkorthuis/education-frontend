@@ -1,12 +1,13 @@
 import { createAction, createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { RootState } from '@/store/store';
-import { AskAnswer, askApi, AskEarlierTurn, AskPlace } from '@/services/api/endpoints/ask';
+import { AskAnswer, askApi, AskEarlierTurn, AskPlace, AskSharedTurn } from '@/services/api/endpoints/ask';
 import { trackEvent } from '@/utils/analytics';
 
 // The Ask page's questions and answers, oldest first. Kept in memory only (never in browser storage,
 // since family devices are shared), so Back from a linked page brings the answers back without asking
-// again. A reload clears them, and the page asks the latest question again.
+// again. Each answer's conversation is saved on the server with a link (its share_id), so a reload,
+// or anyone with the link, loads it from there (loadConversation).
 
 /** What went wrong, which picks the message the page shows */
 export type AskErrorKind = 'limit' | 'unavailable' | 'tooLong' | 'network' | 'timeout' | 'server';
@@ -21,11 +22,23 @@ export interface AskTurn {
   deep: boolean;
   /** The district or school whose Ask page it was asked on, which a retry keeps; that page shows only its own questions */
   place: AskPlace | null;
+  /** The answer it followed up, by its share_id, which a retry keeps; the server continues that conversation */
+  parent: string | null;
   status: 'loading' | 'succeeded' | 'failed';
   /** The answer's paragraphs written so far, while it's loading */
   partial: string[];
   response: AskAnswer | null;
   error: AskErrorKind | null;
+  /** Its conversation's link, once it's answered and saved */
+  shareId: string | null;
+  /** The day it was answered (YYYY-MM-DD), for a turn loaded from a link: the answer is as it was then */
+  askedOn: string | null;
+}
+
+/** A shared conversation being loaded from its link, or one that couldn't be */
+export interface AskSharedLoad {
+  shareId: string;
+  status: 'loading' | 'missing' | 'failed';
 }
 
 export interface AskState {
@@ -34,6 +47,8 @@ export interface AskState {
   turns: AskTurn[];
   /** Whether the next question is asked taking more time */
   moreTime: boolean;
+  /** A shared conversation being loaded, or that couldn't be; none once it's on the page */
+  shared: AskSharedLoad | null;
 }
 
 // The page keeps the latest questions; older ones drop off the top
@@ -49,15 +64,35 @@ export const contextFrom = (turns: AskTurn[]): AskEarlierTurn[] =>
     .slice(-MAX_CONTEXT)
     .map(turn => ({ question: turn.question, answer: turn.response!.answer }));
 
-/** A question, the earlier ones it follows, whether it's asked taking more time, and the page it's about */
+/** A question, the earlier ones it follows, whether it's asked taking more time, the page it's about and the answer it follows */
 export interface AskRequest {
   question: string;
   context: AskEarlierTurn[];
   deep?: boolean;
   place?: AskPlace | null;
+  parent?: string | null;
 }
 
-const initialState: AskState = { draft: '', turns: [], moreTime: false };
+const initialState: AskState = { draft: '', turns: [], moreTime: false, shared: null };
+
+const samePlace = (a: AskPlace | null, b: AskPlace | null) => a?.kind === b?.kind && a?.id === b?.id;
+
+/** A shared conversation's turns as the page keeps them: answered, each after the ones before it */
+const sharedTurns = (shared: AskSharedTurn[]): AskTurn[] =>
+  shared.reduce<AskTurn[]>((turns, turn) => [...turns, {
+    id: `shared-${turn.share_id}`,
+    question: turn.question,
+    context: contextFrom(turns),
+    deep: turn.deep,
+    place: turn.place,
+    parent: turns.length ? turns[turns.length - 1].shareId : null,
+    status: 'succeeded',
+    partial: [],
+    response: turn.answer,
+    error: null,
+    shareId: turn.share_id,
+    askedOn: turn.asked_on,
+  }], []);
 
 const errorKind = (error: unknown): AskErrorKind => {
   if (!axios.isAxiosError(error)) return 'server';
@@ -74,7 +109,7 @@ export const showPartial = createAction<{ id: string; paragraphs: string[] }>('a
 
 export const askQuestion = createAsyncThunk<AskAnswer, AskRequest, { rejectValue: AskErrorKind }>(
   'ask/askQuestion',
-  async ({ question, context, deep = false, place = null }, { signal, rejectWithValue, dispatch, requestId }) => {
+  async ({ question, context, deep = false, place = null, parent = null }, { signal, rejectWithValue, dispatch, requestId }) => {
     // How Ask is used and how it does, never what was asked
     const asked = { follow_up: context.length > 0, more_time: deep };
     trackEvent('ask_question', asked);
@@ -83,13 +118,27 @@ export const askQuestion = createAsyncThunk<AskAnswer, AskRequest, { rejectValue
       return rejectWithValue(kind);
     };
     try {
-      const answer = await askApi.ask(question, context, signal, deep, paragraphs => dispatch(showPartial({ id: requestId, paragraphs })), place);
+      const answer = await askApi.ask(question, context, signal, deep, paragraphs => dispatch(showPartial({ id: requestId, paragraphs })), place, parent);
       // An answer with no text is no answer
       if (!answer || !Array.isArray(answer.answer) || answer.answer.length === 0) return failed('server');
       trackEvent('ask_answer', { ...asked, status: answer.status, cached: answer.cached });
       return answer;
     } catch (error) {
       return failed(errorKind(error));
+    }
+  }
+);
+
+/** A shared conversation from its link; 'missing' if there's none (or it's past a year), 'failed' if it couldn't be loaded */
+export const loadConversation = createAsyncThunk<AskSharedTurn[], string, { rejectValue: AskSharedLoad['status'] }>(
+  'ask/loadConversation',
+  async (shareId, { rejectWithValue }) => {
+    try {
+      const turns = await askApi.conversation(shareId);
+      if (!Array.isArray(turns) || turns.length === 0) return rejectWithValue('missing');
+      return turns;
+    } catch (error) {
+      return rejectWithValue(axios.isAxiosError(error) && (error.response?.status === 404 || error.response?.status === 422) ? 'missing' : 'failed');
     }
   }
 );
@@ -112,13 +161,14 @@ const askSlice = createSlice({
     clearTurns: (state) => {
       state.turns = [];
       state.draft = '';
+      state.shared = null;
     },
   },
   extraReducers: (builder) => {
     builder
       .addCase(askQuestion.pending, (state, action) => {
-        const { question, context, deep = false, place = null } = action.meta.arg;
-        state.turns.push({ id: action.meta.requestId, question, context, deep, place, status: 'loading', partial: [], response: null, error: null });
+        const { question, context, deep = false, place = null, parent = null } = action.meta.arg;
+        state.turns.push({ id: action.meta.requestId, question, context, deep, place, parent, status: 'loading', partial: [], response: null, error: null, shareId: null, askedOn: null });
         state.turns = state.turns.slice(-MAX_TURNS);
         // The question moves into the thread; the field is ready for the next one
         state.draft = '';
@@ -133,6 +183,7 @@ const askSlice = createSlice({
         turn.status = 'succeeded';
         turn.partial = [];
         turn.response = action.payload;
+        turn.shareId = action.payload.share_id ?? null;
       })
       .addCase(askQuestion.rejected, (state, action) => {
         const turn = state.turns.find(item => item.id === action.meta.requestId);
@@ -146,6 +197,19 @@ const askSlice = createSlice({
         turn.status = 'failed';
         turn.partial = [];
         turn.error = action.payload ?? 'server';
+      })
+      .addCase(loadConversation.pending, (state, action) => {
+        state.shared = { shareId: action.meta.arg, status: 'loading' };
+      })
+      .addCase(loadConversation.fulfilled, (state, action) => {
+        // The link's conversation takes the place of its page's questions
+        const loaded = sharedTurns(action.payload);
+        const place = loaded[0].place;
+        state.turns = [...state.turns.filter(turn => !samePlace(turn.place, place)), ...loaded].slice(-MAX_TURNS);
+        state.shared = null;
+      })
+      .addCase(loadConversation.rejected, (state, action) => {
+        state.shared = { shareId: action.meta.arg, status: action.payload ?? 'failed' };
       });
   },
 });

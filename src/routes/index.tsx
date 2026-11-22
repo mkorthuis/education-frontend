@@ -24,11 +24,11 @@ const router = createBrowserRouter(
       element: <PublicLayout />,
       errorElement: <RouteError />,
       children: [
-        // Map general routes (like home)
-        ...Object.values(PAGE_REGISTRY.general).map(page => ({
-          path: page.urlPatterns[0],
+        // Map general routes (like home), every form of each page's address (e.g. Ask with a shared conversation)
+        ...Object.values(PAGE_REGISTRY.general).flatMap(page => page.urlPatterns.map(path => ({
+          path,
           element: <page.component />,
-        })),
+        }))),
         
         // Map state routes, every form of each page's address (e.g. the academics page with a test)
         ...Object.values(PAGE_REGISTRY.state).flatMap(page => page.urlPatterns.map(path => ({

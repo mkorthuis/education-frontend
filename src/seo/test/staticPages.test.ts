@@ -341,11 +341,20 @@ describe('rewrites', () => {
     expect(rewrites.some(rewrite => rewrite.source === '/district/:id' || rewrite.source === '/')).toBe(false);
   });
 
+  it("serves a shared conversation's link the Ask page", () => {
+    expect(paramRewrites()).toEqual(expect.arrayContaining([{ source: '/ask/:chat', destination: '/ask/index.html' }]));
+  });
+
   it("serves a place's Ask page its overview's page, writing none of its own", () => {
     expect(paramRewrites()).toEqual(expect.arrayContaining([
       { source: '/district/:id/ask', destination: '/district/:id/index.html' },
       { source: '/school/:id/ask', destination: '/school/:id/index.html' },
+      // A shared conversation there, too
+      { source: '/district/:id/ask/:chat', destination: '/district/:id/index.html' },
+      { source: '/school/:id/ask/:chat', destination: '/school/:id/index.html' },
     ]));
+    // Nothing points at an Ask page that isn't written
+    expect(paramRewrites().some(rewrite => /\/(district|school)\/:id\/ask\/index\.html$/.test(rewrite.destination))).toBe(false);
     vi.stubEnv('VITE_GRADUATION_GRADE', 'Grade 12');
     const pages = staticPages(INDEX);
     expect(pages.some(page => page.path.endsWith('/ask') && page.path !== '/ask')).toBe(false);

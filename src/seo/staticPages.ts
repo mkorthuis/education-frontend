@@ -420,21 +420,24 @@ export const notFoundPage = (): StaticPage => ({
 /**
  * The server's rewrites for addresses with optional parts, e.g. /district/12/financials/revenue is
  * served the page written for /district/12/financials, and for pages not written at build time:
- * /district/12/ask is served /district/12's, and the app shows the Ask page.
+ * /district/12/ask, and a conversation there (/district/12/ask/k3J9xQ2mWb), are served /district/12's,
+ * and the app shows the Ask page. /ask/k3J9xQ2mWb is served /ask's.
  * An id the site doesn't have finds no file, so it gets the 404 page.
  */
-export const paramRewrites = (): { source: string; destination: string }[] => {
-  const pages = Object.values(PAGE_REGISTRY).flatMap(category => Object.values(category));
-  const optionalParts = pages
-    .flatMap(page => page.urlPatterns)
-    .map(pattern => pattern.replace(/\?$/, ''))
-    .filter(pattern => /\/:(?!id$)[A-Za-z]+$/.test(pattern))
-    .map(pattern => ({ source: pattern, destination: `${pattern.replace(/\/:[A-Za-z]+$/, '')}/index.html` }));
-  const notWritten = pages
-    .filter(page => page.prerender === false)
-    .map(page => ({ source: page.urlPatterns[0], destination: `${page.urlPatterns[0].replace(/\/[^/]+$/, '')}/index.html` }));
-  return [...optionalParts, ...notWritten];
-};
+export const paramRewrites = (): { source: string; destination: string }[] =>
+  Object.values(PAGE_REGISTRY).flatMap(category => Object.values(category)).flatMap(page => {
+    // The page's address without its optional parts, and the file it's served: its own, or for a page
+    // not written at build time, the page above it's (a place's Ask page, its overview's)
+    const base = page.urlPatterns[0].replace(/\/:[A-Za-z]+\?/g, '');
+    const destination = `${page.prerender === false ? base.replace(/\/[^/]+$/, '') : base}/index.html`;
+    // Each form of its address ending in a part, like a tab (/district/:id/financials/:tab) or a
+    // shared conversation (/ask/:chat)
+    const withParts = page.urlPatterns
+      .map(pattern => pattern.replace(/\?/g, ''))
+      .filter(pattern => /\/:(?!id$)[A-Za-z]+$/.test(pattern))
+      .map(source => ({ source, destination }));
+    return page.prerender === false ? [...withParts, { source: base, destination }] : withParts;
+  });
 
 // -------------------- HTML --------------------
 
