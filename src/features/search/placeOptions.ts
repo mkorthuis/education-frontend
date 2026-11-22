@@ -1,8 +1,8 @@
 // One search over the places the site has pages for: public school districts and public schools,
-// public charter schools among them. A district named for its town is found by the town's name; a
-// school is also found by its town.
+// public charter schools among them, and private schools. A district
+// named for its town is found by the town's name; a school is also found by its town.
 
-export type PlaceKind = 'district' | 'school' | 'charter';
+export type PlaceKind = 'district' | 'school' | 'charter' | 'private';
 
 export interface PlaceOption {
   key: string;
@@ -21,8 +21,8 @@ export interface SchoolRow { id: number; name: string; district_id?: number | nu
 export const LOOK_UP_HASH = '#look-up';
 
 // What each result is, shown beside its name
-export const PLACE_KINDS: Record<PlaceKind, string> = { district: 'District', school: 'School', charter: 'Charter School' };
-const KIND_ORDER: Record<PlaceKind, number> = { district: 0, school: 1, charter: 2 };
+export const PLACE_KINDS: Record<PlaceKind, string> = { district: 'District', school: 'School', charter: 'Charter School', private: 'Private School' };
+const KIND_ORDER: Record<PlaceKind, number> = { district: 0, school: 1, charter: 2, private: 3 };
 export const MAX_RESULTS = 15;
 
 /** "Grades 9 to 12", "Preschool to Grade 8", "Kindergarten" */
@@ -40,7 +40,17 @@ export const gradeSpan = (grades?: GradeRow[] | null): string => {
 const townName = (city?: string | null) =>
   !city ? '' : city === city.toUpperCase() ? city.toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase()) : city;
 
-/** Every place the search can find. Schools count with a public district, or as charter schools. */
+/** The kind of result a school is, or null for one without a page */
+const schoolKind = (school: SchoolRow, publicDistricts: Map<number, DistrictRow>): PlaceKind | null => {
+  if (school.kind === 'charter') return 'charter';
+  if (school.kind === 'private') return 'private';
+  return school.district_id != null && publicDistricts.has(school.district_id) ? 'school' : null;
+};
+
+/**
+ * Every place the search can find. Schools count with a public district, as charter schools, or as
+ * private schools.
+ */
 export const buildPlaceOptions = (districts: DistrictRow[], schools: SchoolRow[]): PlaceOption[] => {
   const byId = new Map(districts.map(district => [district.id, district]));
   const options: PlaceOption[] = districts.map(district => ({
@@ -51,11 +61,11 @@ export const buildPlaceOptions = (districts: DistrictRow[], schools: SchoolRow[]
     path: `/district/${district.id}`,
   }));
   schools.forEach(school => {
-    const charter = school.kind === 'charter';
-    if (!charter && (school.district_id == null || !byId.has(school.district_id))) return;
+    const kind = schoolKind(school, byId);
+    if (!kind) return;
     options.push({
       key: `school-${school.id}`,
-      kind: charter ? 'charter' : 'school',
+      kind,
       name: school.name,
       detail: [townName(school.city), gradeSpan(school.grades)].filter(Boolean).join(' · '),
       path: `/school/${school.id}`,
@@ -80,8 +90,8 @@ const matchScore = (option: PlaceOption, query: string): number | null => {
 
 /**
  * The best matches for what's typed, best first. Among equal matches districts come before schools,
- * and district schools before charter schools, so "Hampton" lists the Hampton district, then Hampton
- * Falls, then the schools in Hampton.
+ * district schools before charter schools, and charter schools before private schools, so "Hampton"
+ * lists the Hampton district, then Hampton Falls, then the schools in Hampton.
  */
 export const searchPlaces = (options: PlaceOption[], text: string, limit = MAX_RESULTS): PlaceOption[] => {
   const query = normalize(text);

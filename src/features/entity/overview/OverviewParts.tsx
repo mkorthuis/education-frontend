@@ -29,9 +29,17 @@ export const PHONE_SPACING = {
  * The page's header: the title, under it a line of facts ("SAU 8 · Serves Concord"), in 14px on
  * phones, and any notice about the place ("School Opened on ..."), in grey italics, with one rule
  * under them all from tablets up. Anything `aside` (the box to ask about the place, on wide screens)
- * sits at the right, level with the facts line.
+ * sits at the right, level with the facts line. `onDownload` adds the Download Excel button beside the
+ * title, as on the topic pages, once `downloadReady`.
  */
-export const OverviewTitle: React.FC<{ title: string; facts?: React.ReactNode; notice?: string; aside?: React.ReactNode }> = ({ title, facts, notice, aside }) => (
+export const OverviewTitle: React.FC<{
+  title: string;
+  facts?: React.ReactNode;
+  notice?: string;
+  aside?: React.ReactNode;
+  onDownload?: () => Promise<void> | void;
+  downloadReady?: boolean;
+}> = ({ title, facts, notice, aside, onDownload, downloadReady }) => (
   <>
     {/* Keeps keyboard focus and in-page jumps clear of the fixed header and section tabs */}
     <GlobalStyles styles={{ html: { scrollPaddingTop: 128 } }} />
@@ -44,6 +52,8 @@ export const OverviewTitle: React.FC<{ title: string; facts?: React.ReactNode; n
           pageTitle
           showEntityOnPhone={false}
           withDivider={false}
+          onDownload={onDownload}
+          downloadReady={downloadReady}
           sx={{ mb: facts || notice ? 0.5 : 0 }}
         />
         {facts && <Typography variant="body1" sx={{ fontSize: { xs: '0.875rem', sm: '1rem' }, mb: notice ? 0.5 : 0 }}>{facts}</Typography>}

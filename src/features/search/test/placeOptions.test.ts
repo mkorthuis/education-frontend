@@ -11,7 +11,9 @@ const districts = [
 const schools = [
   { id: 1, name: 'Souhegan High School', district_id: 493, city: 'AMHERST', grades: grades('Grade 9', 'Grade 12') },
   { id: 2, name: 'Concord High School', district_id: 111, city: 'Concord' },
+  // Private schools, each with a page of its own
   { id: 3, name: 'Private Academy', district_id: 1777, city: 'Concord', kind: 'private' },
+  { id: 20290, name: 'Concord Christian Academy', district_id: 1022, city: 'Concord', kind: 'private' },
   { id: 4, name: 'Concord Charter Academy', district_id: 777, city: 'CONCORD', kind: 'charter' },
 ];
 const options = buildPlaceOptions(districts, schools);
@@ -25,15 +27,19 @@ describe('place search', () => {
   });
 
   it('lists districts and schools, not towns', () => {
-    expect(new Set(options.map(option => option.kind))).toEqual(new Set(['district', 'school', 'charter']));
+    expect(new Set(options.map(option => option.kind))).toEqual(new Set(['district', 'school', 'charter', 'private']));
     expect(options.find(option => option.name === 'Amherst')).toEqual(expect.objectContaining({ kind: 'district', path: '/district/17' }));
   });
 
-  it('lists schools in public districts and charter schools, with their town, but not private schools', () => {
+  it('lists schools in public districts, charter schools and private schools, with their town', () => {
     expect(options.filter(option => option.kind === 'school').map(option => option.name)).toEqual(['Souhegan High School', 'Concord High School']);
     expect(options.find(option => option.name === 'Souhegan High School')?.detail).toBe('Amherst · Grades 9 to 12');
     expect(options.filter(option => option.kind === 'charter')).toEqual([
       expect.objectContaining({ name: 'Concord Charter Academy', detail: 'Concord', path: '/school/4' }),
+    ]);
+    expect(options.filter(option => option.kind === 'private')).toEqual([
+      expect.objectContaining({ name: 'Private Academy', detail: 'Concord', path: '/school/3' }),
+      expect.objectContaining({ name: 'Concord Christian Academy', detail: 'Concord', path: '/school/20290' }),
     ]);
   });
 
@@ -43,9 +49,10 @@ describe('place search', () => {
       'district:Amherst', 'school:Souhegan High School',
     ]);
     expect(searchPlaces(options, 'high').map(option => option.name)).toEqual(['Concord High School', 'Souhegan High School']);
-    // District schools before charter schools, and a charter school is found by its town too
+    // District schools before charter schools, then private schools, and a charter school is found by its town too
     expect(searchPlaces(options, 'concord').map(option => `${option.kind}:${option.name}`)).toEqual([
-      'district:Concord', 'school:Concord High School', 'charter:Concord Charter Academy',
+      'district:Concord', 'school:Concord High School', 'charter:Concord Charter Academy', 'private:Concord Christian Academy',
+      'private:Private Academy',
     ]);
     expect(searchPlaces(options, '  ')).toEqual([]);
   });

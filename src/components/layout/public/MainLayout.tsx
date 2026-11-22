@@ -1,8 +1,8 @@
-import { Box, Container, useTheme, useMediaQuery } from "@mui/material";
-import { Outlet, useLocation } from "react-router-dom";
+import { Box, Container } from "@mui/material";
+import { Outlet } from "react-router-dom";
 import Footer from "./Footer/index";
-import { isGeneralPath, isHomePath } from "@/routes/pageRegistry";
 import BackToDistrict from "./BackToDistrict";
+import { useHasSectionTabs } from "./useSectionTabs";
 
 interface MainLayoutProps {
   children?: React.ReactNode;
@@ -12,14 +12,8 @@ interface MainLayoutProps {
  * Main content layout that includes page content and footer
  */
 const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
-  const theme = useTheme();
-  const location = useLocation();
-  const isMediumOrLarger = useMediaQuery(theme.breakpoints.up('md'));
-  
-  // Determine if we're on a page that needs secondary nav
-  const isHomePage = isHomePath(location.pathname);
-  const isGeneralPage = isGeneralPath(location.pathname);
-  const needsSecondaryNav = isMediumOrLarger && !isHomePage && !isGeneralPage;
+  // Room for the section tabs only where the page has them
+  const needsSecondaryNav = useHasSectionTabs();
   
   // Calculate padding based on whether secondary nav is needed
   const topPadding = needsSecondaryNav ? 104 : 56; // 56px AppBar + 48px SecondaryNav if needed

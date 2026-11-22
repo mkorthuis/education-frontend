@@ -24,14 +24,15 @@ import {
   SchoolCards,
 } from '@/features/entity/overview/OverviewParts';
 import PlaceAsk from '@/features/ask/PlaceAsk';
-import { useCharterSchoolsIn } from '../hooks/useCharterSchoolsIn';
+import { useSchoolsIn } from '../hooks/useSchoolsIn';
+import { isSpecialEducationSchool } from '@/features/school/utils/privateSchool';
 import { DistrictKeyFigures, useDistrictKeyFigures } from '../hooks/useDistrictKeyFigures';
 import { DISTRICT_TILE_GROUPS, districtTileGroups } from '../utils/keyFigures';
-import { districtFacts, districtPhoneTitle, districtTitle, DISTRICT_PAGE_DESCRIPTIONS, listNames } from '../utils/labels';
+import { districtFacts, districtPhoneTitle, districtTitle, DISTRICT_PAGE_DESCRIPTIONS, listNames, TOWN_SCHOOLS } from '../utils/labels';
 
 // A district's overview, on the pattern of the statewide overview: its name and what it is, with a box
 // to ask about it beside the title on wide screens; cards to its pages and its schools (and any public
-// charter schools in its towns), the box to ask under its pages on narrower screens; and key figures
+// charter and private schools in its towns), the box to ask under its pages on narrower screens; and key figures
 // with the state's beside them.
 
 const DISTRICT_PAGES = PAGE_REGISTRY.district;
@@ -65,18 +66,17 @@ const KeyFigures: React.FC<{ figures: DistrictKeyFigures; districtId: number; to
 };
 
 /**
- * The public charter schools in the district's towns, after its own schools: not the district's, so
- * under their own label, saying whose they are.
+ * Schools in the district's towns that it doesn't run, after its own schools: public charter schools
+ * or private schools, under their own label saying what they are and the towns they're in.
  */
-const CharterSchools: React.FC<{ schools: School[]; towns: Town[] }> = ({ schools, towns }) => {
+const TownSchools: React.FC<{ kind: keyof typeof TOWN_SCHOOLS; schools: School[]; towns: Town[] }> = ({ kind, schools, towns }) => {
+  const { label, note } = TOWN_SCHOOLS[kind];
   const places = listNames(towns.filter(town => schools.some(school => school.town_id === town.id)).map(town => town.name));
   return (
     <>
-      <GroupLabel>Public Charter Schools in {places}</GroupLabel>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-        Free public schools run by their own boards, not by the district. Any New Hampshire student can apply.
-      </Typography>
-      <SchoolCards schools={schools} label={`Public charter schools in ${places}`} />
+      <GroupLabel>{label} in {places}</GroupLabel>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{note}</Typography>
+      <SchoolCards schools={schools} label={`${label} in ${places}`} />
     </>
   );
 };
@@ -84,9 +84,12 @@ const CharterSchools: React.FC<{ schools: School[]; towns: Town[] }> = ({ school
 const DistrictOverview: React.FC<{ district: District; towns: Town[]; schools: School[]; sauId: number }> = ({ district, towns, schools, sauId }) => {
   const title = districtTitle(district.name);
   const hasSchools = schools.length > 0;
-  const charters = useCharterSchoolsIn(towns);
-  // The schools column: the district's schools, the charter schools in its towns, or both
-  const showSchools = hasSchools || charters.length > 0;
+  const charters = useSchoolsIn('charter', towns);
+  const privateSchools = useSchoolsIn('private', towns);
+  const specialEducation = privateSchools.filter(isSpecialEducationSchool);
+  const otherPrivate = privateSchools.filter(school => !isSpecialEducationSchool(school));
+  // The schools column: the district's schools and the charter and private schools in its towns
+  const showSchools = hasSchools || charters.length > 0 || privateSchools.length > 0;
   // Phones: "Concord (SAU 8)" over the towns served; wider screens: "Concord School District" over
   // the SAU, towns, grades and schools
   const theme = useTheme();
@@ -132,7 +135,9 @@ const DistrictOverview: React.FC<{ district: District; towns: Town[]; schools: S
         {showSchools && (
           <OverviewSection id="schools-heading" title="Schools">
             {hasSchools && <SchoolCards schools={schools} label={`Schools in ${title}`} />}
-            {charters.length > 0 && <CharterSchools schools={charters} towns={towns} />}
+            {charters.length > 0 && <TownSchools kind="charter" schools={charters} towns={towns} />}
+            {otherPrivate.length > 0 && <TownSchools kind="private" schools={otherPrivate} towns={towns} />}
+            {specialEducation.length > 0 && <TownSchools kind="specialEducation" schools={specialEducation} towns={towns} />}
           </OverviewSection>
         )}
 

@@ -1,5 +1,6 @@
 import type { TileGroupModel, TileModel } from '@/features/entity/overview/tileModels';
-import { districtTitle, listNames } from '@/features/district/utils/labels';
+import { districtTitle, listNames, TOWN_SCHOOLS } from '@/features/district/utils/labels';
+import { isSpecialEducationSchool } from '@/features/school/utils/privateSchool';
 import { PAGE_REGISTRY, PageEntry } from '@/routes/pageRegistry';
 import { SHARE_IMAGE_SIZE } from './shareImage';
 
@@ -66,7 +67,7 @@ const GENERAL_DESCRIPTIONS: Record<string, string> = {
   home: `Facts about New Hampshire's public schools: enrollment, test results, graduation, spending, staff and safety for every district and school, ${SOURCE}. Or ask a question in your own words.`,
   about: 'Who runs NH Education Facts, why it was started, what data it covers and how it keeps the data accurate and fact-based.',
   districts: "All of New Hampshire's public school districts, with each one's enrollment, test results, graduation, spending, staff and safety.",
-  schools: "All of New Hampshire's public schools, public charter schools among them, with each one's enrollment, test results, graduation and safety.",
+  schools: "All of New Hampshire's public schools, public charter schools among them, and its private schools, with each one's enrollment, safety and other figures.",
   ask: "Ask a question about New Hampshire's public schools in your own words. Answers use this site's data, with charts and links to the sources.",
   datasources: 'Where every figure on NH Education Facts comes from: New Hampshire Department of Education reports and federal sources.',
   privacy: 'How NH Education Facts collects and uses information about visitors.',
@@ -86,6 +87,15 @@ const TOPICS: Record<string, string> = {
   efa: 'Education Freedom Accounts',
 };
 
+// What a private school's page sums up, by its tiles (see privateSchoolTileGroups)
+const PRIVATE_TOPICS: { topic: string; tiles: string[] }[] = [
+  { topic: 'enrollment', tiles: ['students'] },
+  { topic: 'tuition', tiles: ['tuition'] },
+  { topic: 'Education Freedom Accounts', tiles: ['efa-students', 'efa-payments'] },
+  { topic: 'finances', tiles: ['revenue', 'spending', 'staff-pay', 'net-assets'] },
+  { topic: 'safety', tiles: ['restraints', 'seclusions'] },
+];
+
 const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 // -------------------- The site's pages --------------------
@@ -104,8 +114,10 @@ export interface SiteSchool {
   district_id: number;
   town_id: number;
   grades: { name: string }[];
-  /** 'charter' for a public charter school, which belongs to no district */
+  /** 'charter' for a public charter school, which belongs to no district; 'private' for a private school */
   kind?: string | null;
+  /** The state's type, whose code tells a private special-education school (see isSpecialEducationSchool) */
+  school_type?: { code?: string | null } | null;
   /** A new school's topics with no data yet, whose pages it doesn't have */
   open_date?: string | null;
   not_yet_reported?: string[];
@@ -160,7 +172,8 @@ const byName = <T extends { name: string }>(a: T, b: T): number => a.name.locale
 
 /**
  * Key figures written into the pages: by district id (from districtTileGroups), by school id
- * (schoolTileGroups), and the state's (stateTileGroups) for the statewide pages and the home page
+ * (schoolTileGroups, or privateSchoolTileGroups for a private school), and the state's
+ * (stateTileGroups) for the statewide pages and the home page
  */
 export interface PageFigures {
   districts?: Map<number, TileGroupModel[]>;
@@ -191,6 +204,9 @@ export const districtFigureScope = (index: SiteIndex): { id: number; hasSchools:
 
 /** A public charter school: run by its own board, not a school district */
 const isCharter = (school: SiteSchool): boolean => school.kind === 'charter';
+
+/** A private school: run by its own board, a church or a company; one page, its overview */
+const isPrivate = (school: SiteSchool): boolean => school.kind === 'private';
 
 /** The schools the site has pages for: schools in a public school district, and public charter schools */
 const publicSchools = (index: SiteIndex): SiteSchool[] => {
@@ -224,12 +240,23 @@ export const staticPages = (index: SiteIndex, figures: PageFigures = {}): Static
   const townName = new Map(index.towns.map(town => [town.id, town.name]));
   const districts = [...index.districts].sort(byName);
   const districtById = new Map(districts.map(district => [district.id, district]));
-  // Public schools only, like the schools page: schools in a public school district, and charter schools
-  const schools = publicSchools(index)
-    .sort((a, b) => byName(a, b) || (townName.get(a.town_id) ?? '').localeCompare(townName.get(b.town_id) ?? ''));
+  // Public schools: schools in a public school district, and charter schools; private schools are written apart
+  const byNameAndTown = (a: SiteSchool, b: SiteSchool) => byName(a, b) || (townName.get(a.town_id) ?? '').localeCompare(townName.get(b.town_id) ?? '');
+  const schools = publicSchools(index).sort(byNameAndTown);
+  const privateSchools = index.schools.filter(isPrivate).sort(byNameAndTown);
   const schoolsOf = (districtId: number) => schools.filter(school => school.district_id === districtId);
-  // The charter schools in a district's towns, which its overview lists after its own schools
-  const chartersIn = (towns: number[]) => schools.filter(school => isCharter(school) && towns.includes(school.town_id));
+  // The schools in a district's towns that it doesn't run, which its overview lists after its own:
+  // charter schools, private schools and private special-education schools, each under its label
+  const townSchools = [
+    { ...TOWN_SCHOOLS.charter, schools: schools.filter(isCharter) },
+    { ...TOWN_SCHOOLS.private, schools: privateSchools.filter(school => !isSpecialEducationSchool(school)) },
+    { ...TOWN_SCHOOLS.specialEducation, schools: privateSchools.filter(isSpecialEducationSchool) },
+  ];
+  const townSchoolSections = (towns: number[]) => townSchools.flatMap(({ label, schools: kind }) => {
+    const here = kind.filter(school => towns.includes(school.town_id));
+    const places = listNames(towns.filter(town => here.some(school => school.town_id === town)).map(town => townName.get(town) ?? ''));
+    return here.length ? [{ heading: `${label} in ${places}`, links: here.map(schoolLink) }] : [];
+  });
 
   const districtLink = (district: SiteDistrict): PageLink => ({ href: basePath(PAGE_REGISTRY.district.overview.urlPatterns[0], district.id), text: districtTitle(district.name) });
   const schoolLink = (school: SiteSchool): PageLink => ({ href: basePath(PAGE_REGISTRY.school.overview.urlPatterns[0], school.id), text: schoolName(school, townName.get(school.town_id)) });
@@ -245,7 +272,12 @@ export const staticPages = (index: SiteIndex, figures: PageFigures = {}): Static
     const key = pageKey(page);
     const sections = [{ heading: 'On this site', links: mainLinks.filter(link => link.href !== page.urlPatterns[0]) }];
     if (key === 'districts') sections.unshift({ heading: 'Districts', links: districts.map(districtLink) });
-    if (key === 'schools') sections.unshift({ heading: 'Schools', links: schools.map(schoolLink) });
+    if (key === 'schools') {
+      sections.unshift(
+        { heading: 'Public Schools', links: schools.map(schoolLink) },
+        { heading: 'Private Schools', links: privateSchools.map(schoolLink) },
+      );
+    }
     pages.push({
       path: page.urlPatterns[0],
       title: pageTitle(page),
@@ -287,12 +319,10 @@ export const staticPages = (index: SiteIndex, figures: PageFigures = {}): Static
     const where = !towns.length || (towns.length === 1 && towns[0] === district.name) ? '' : ` (${listNames(towns)})`;
     const enabled = Object.values(PAGE_REGISTRY.district).filter(page => page.prerender !== false && isEnabled(page, entity));
     const topics = enabled.map(page => TOPICS[pageKey(page)]).filter(Boolean);
-    const charters = chartersIn(district.towns);
-    const charterTowns = listNames(district.towns.filter(town => charters.some(school => school.town_id === town)).map(town => townName.get(town) ?? ''));
     const sections = [
       { heading: name, links: enabled.map(page => pageLink(page, district.id)) },
       ...(ownSchools.length ? [{ heading: 'Schools', links: ownSchools.map(schoolLink) }] : []),
-      ...(charters.length ? [{ heading: `Public Charter Schools in ${charterTowns}`, links: charters.map(schoolLink) }] : []),
+      ...townSchoolSections(district.towns),
       { heading: 'On this site', links: mainLinks },
     ];
     for (const page of enabled) {
@@ -343,6 +373,28 @@ export const staticPages = (index: SiteIndex, figures: PageFigures = {}): Static
         index: true,
       });
     }
+  }
+
+  // A private school has its overview alone, which draws on the state's reports and other public records:
+  // the NCES Private School Survey, its IRS Form 990, its own website's tuition and the EFA program's reports
+  const overview = PAGE_REGISTRY.school.overview;
+  for (const school of privateSchools) {
+    const name = schoolName(school, townName.get(school.town_id));
+    const groups = figures.schools?.get(school.id) ?? [];
+    const shown = new Set(groups.flatMap(group => group.tiles.map(tile => tile.key)));
+    const topics = PRIVATE_TOPICS.filter(({ tiles }) => tiles.some(key => shown.has(key))).map(({ topic }) => topic);
+    pages.push({
+      path: basePath(overview.urlPatterns[0], school.id),
+      title: pageTitle(overview, name),
+      heading: name,
+      description: topics.length
+        ? `${capitalized(listNames(topics))} for ${name}, a private school, from state reports and other public records.`
+        : `${name} is a private school. Its address, phone and website, from the state's list of schools.`,
+      sections: [{ heading: 'On this site', links: mainLinks }],
+      breadcrumbs: [home, schoolLink(school)],
+      figures: groups,
+      index: true,
+    });
   }
 
   // Signed-in pages: the app alone, kept out of search results

@@ -20,6 +20,10 @@ export const locationApi = {
     // The public charter schools in the state's current list
     getCharterSchools: (forceRefresh = false) =>
         fetchData(buildLocationUrl('school', { kind: 'charter' }), forceRefresh),
+
+    // The private schools in the state's current list
+    getPrivateSchools: (forceRefresh = false) =>
+        fetchData(buildLocationUrl('school', { kind: 'private' }), forceRefresh),
     
     // Every town, with the districts that serve it
     getTowns: (forceRefresh = false) =>

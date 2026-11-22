@@ -47,3 +47,22 @@ export const districtFacts = ({ sauId, towns, grades = [], schoolCount, phone = 
   facts.push(`${schoolCount} ${schoolCount === 1 ? 'school' : 'schools'}`);
   return facts;
 };
+
+/**
+ * The schools in a district's towns that it doesn't run, which its overview lists after its own:
+ * each kind under its label ("Private Schools in Concord"), saying what they are
+ */
+export const TOWN_SCHOOLS = {
+  charter: {
+    label: 'Public Charter Schools',
+    note: 'Free public schools run by their own boards, not by the district. Any New Hampshire student can apply.',
+  },
+  private: {
+    label: 'Private Schools',
+    note: 'Run by their own boards. Families apply and pay tuition.',
+  },
+  specialEducation: {
+    label: 'Private Special-Education Schools',
+    note: 'Private schools for students with disabilities. School districts can place students here.',
+  },
+};

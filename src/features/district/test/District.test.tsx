@@ -106,9 +106,14 @@ const DISTRICTS: Record<number, Record<string, unknown>> = {
   },
 };
 
+// The state's lists of charter and private schools (location/school?kind=...), by kind; none unless a test sets them
+let schoolsByKind: Record<string, unknown[]> = {};
+
 const respond = (url: string): unknown => {
   const [rawPath, query = ''] = url.split('?');
   const path = rawPath.replace(/^\/api\/v1\//, '');
+  const kind = new URLSearchParams(query).get('kind');
+  if (path === 'location/school' && kind) return schoolsByKind[kind] ?? [];
   const districtId = Number(new URLSearchParams(query).get('district_id') ?? path.match(/^location\/district\/(\d+)$/)?.[1]);
   return DISTRICTS[districtId]?.[path] ?? fixtureFor(url);
 };
@@ -116,6 +121,7 @@ const respond = (url: string): unknown => {
 // Every request is answered from the fixtures; a request with no fixture fails the page loudly.
 // Set before each test because the Vitest config resets mocks.
 beforeEach(() => {
+  schoolsByKind = {};
   // As in .env.development and .env.production, which tests don't load
   vi.stubEnv('VITE_GRADUATION_GRADE', 'Grade 12');
   vi.mocked(fetchData).mockImplementation(async (url: string) => {
@@ -189,6 +195,31 @@ describe('District overview', () => {
     // The schools come before the figures, on phones as on wide screens
     const keyFigures = screen.getByText('Key District Figures');
     expect(nav('Schools in Concord School District').compareDocumentPosition(keyFigures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('lists the charter, private and special-education schools in its towns after its own, each under its label', async () => {
+    const PRIVATE = { kind: 'private', grades: HIGH };
+    schoolsByKind = {
+      charter: [{ id: 40, name: 'Concord Charter Academy', district_id: 750, town_id: 111, kind: 'charter', grades: HIGH }],
+      private: [
+        { ...PRIVATE, id: 20320, name: 'Bishop Brady High School', district_id: 1006, town_id: 111, school_type: { id: 10, name: 'Parochial School', code: 'PA' } },
+        { ...PRIVATE, id: 22930, name: 'Spaulding Academy', district_id: 1100, town_id: 111, school_type: { id: 12, name: 'In-State Special Education', code: 'IO' } },
+        // In another district's town
+        { ...PRIVATE, id: 26885, name: 'Crossroads Academy', district_id: 1025, town_id: 327, school_type: { id: 6, name: 'Other Private School', code: 'OT' } },
+      ],
+    };
+    await renderDistrict(111);
+    expect(await screen.findByText('Private Schools in Concord', {}, TIMEOUT)).toBeInTheDocument();
+    expect(screen.getByText('Public Charter Schools in Concord')).toBeInTheDocument();
+    expect(screen.getByText('Run by their own boards. Families apply and pay tuition.')).toBeInTheDocument();
+    const links = (label: string) => [...nav(label).querySelectorAll('a')].map(link => [link.textContent, link.getAttribute('href')]);
+    expect(links('Public Charter Schools in Concord')).toEqual([['Concord Charter Academy9-12', '/school/40']]);
+    expect(links('Private Schools in Concord')).toEqual([['Bishop Brady High School9-12', '/school/20320']]);
+    expect(links('Private Special-Education Schools in Concord')).toEqual([['Spaulding Academy9-12', '/school/22930']]);
+    // Its own schools first, and still only its own in the line under its title
+    expect(nav('Schools in Concord School District').compareDocumentPosition(nav('Private Schools in Concord')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('SAU 8 · Serves Concord · Grades PK-12 · 2 schools')).toBeInTheDocument();
+    expect(screen.queryByText('Crossroads Academy')).not.toBeInTheDocument();
   });
 
   it('puts the box to ask beside the title on wide screens, and the pages beside the schools', async () => {

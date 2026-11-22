@@ -29,8 +29,10 @@ import {
 } from '@/features/entity/overview/OverviewParts';
 import PlaceAsk from '@/features/ask/PlaceAsk';
 import { useHostDistricts } from '../hooks/useHostDistricts';
+import { hostedLocation } from '../components/hostedLocation';
 import { SchoolKeyFigures, useSchoolKeyFigures } from '../hooks/useSchoolKeyFigures';
-import { isOnlineSchool } from '../utils/hostDistricts';
+import PrivateSchoolProfile from '../components/PrivateSchoolProfile';
+import { isPrivateSchool } from '../utils/privateSchool';
 import { schoolTileGroups } from '../utils/keyFigures';
 import { CHARTER_LAW_URL, CHARTER_SCHOOL_LABEL, newSchoolNotice, noDataYet, SCHOOL_PAGE_DESCRIPTIONS } from '../utils/labels';
 
@@ -83,34 +85,6 @@ const KeyFigures: React.FC<KeyFiguresProps> = ({ figures, schoolId, compareDistr
 };
 
 /**
- * Where a charter school is, with links to the school districts serving its town (see
- * hostDistricts): the town is the link when its one district is named for it ("Located in Conway"),
- * and otherwise the districts are named ("Located in Peterborough (Contoocook Valley School
- * District)"). Phones show one district as the back link above the title instead. An online school
- * says so.
- */
-const charterLocation = (school: School, town: string | undefined, hosts: Host[], phone: boolean): React.ReactNode => {
-  if (isOnlineSchool(school)) return town ? `Online school, based in ${town}` : 'Online school';
-  if (!town) return undefined;
-  if (hosts.length === 0 || (phone && hosts.length === 1)) return `Located in ${town}`;
-  if (hosts.length === 1 && hosts[0].name === town) {
-    return <>Located in <Link component={RouterLink} to={`/district/${hosts[0].id}`} aria-label={districtTitle(town)}>{town}</Link></>;
-  }
-  return (
-    <>
-      Located in {town} (
-      {hosts.map((host, index) => (
-        <React.Fragment key={host.id}>
-          {index > 0 && ' and '}
-          <Link component={RouterLink} to={`/district/${host.id}`}>{districtTitle(host.name)}</Link>
-        </React.Fragment>
-      ))}
-      )
-    </>
-  );
-};
-
-/**
  * The line under the title: the town the school is in, and from tablets up its district (a link to
  * it), grades and type. Phones show the town alone; the district is the back link above the title.
  * A charter school has no district: it links the districts serving its town instead, and phones too
@@ -121,7 +95,7 @@ const schoolFacts = (school: School, district: District, towns: Town[], hosts: H
   const grades = formatGradesDisplay(school);
   const charter = isCharterSchool(school);
   const facts: React.ReactNode[] = [
-    charter ? charterLocation(school, town, hosts, phone) : town && `Located in ${town}`,
+    charter ? hostedLocation(school, town, hosts, phone) : town && `Located in ${town}`,
     charter && CHARTER_SCHOOL_LABEL,
     !phone && !charter && district && <Link component={RouterLink} to={`/district/${district.id}`}>{districtTitle(district.name)}</Link>,
     !phone && grades && `Grades ${grades}`,
@@ -239,7 +213,7 @@ const SchoolOverview: React.FC<SchoolOverviewProps> = ({ school, district, schoo
   );
 };
 
-/** The School page: its overview once the school's location data is loaded. */
+/** The School page: its overview once the school's location data is loaded; a private school's own page. */
 const School: React.FC = () => {
   const school = useAppSelector(selectCurrentSchool);
   const towns = useAppSelector(selectCurrentTowns);
@@ -269,6 +243,7 @@ const School: React.FC = () => {
       </Box>
     );
   }
+  if (isPrivateSchool(school)) return <PrivateSchoolProfile school={school} towns={towns} />;
   return <SchoolOverview school={school} district={district} schools={schools} towns={towns} />;
 };
 

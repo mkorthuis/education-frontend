@@ -6,8 +6,9 @@ import MenuIcon from '@mui/icons-material/Menu';
 import { useRef, useState } from 'react';
 import MainMenu from '../Navigation/MainMenu';
 import SecondaryNav from './SecondaryNav';
-import { isGeneralPath, isHomePath } from '@/routes/pageRegistry';
+import { isHomePath } from '@/routes/pageRegistry';
 import PlaceSearch from '@/features/search/PlaceSearch';
+import { useHasSectionTabs } from '../useSectionTabs';
 
 /**
  * Main application bar with navigation and search functionality. The search is the home page's,
@@ -24,9 +25,6 @@ const AppBar: React.FC = () => {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const isHomePage = isHomePath(location.pathname);
-  
-  // Check if the current page is a general page like privacy or terms
-  const isGeneralPage = isGeneralPath(location.pathname);
 
   const toggleMobileSearch = () => {
     setShowMobileSearch(!showMobileSearch);
@@ -36,8 +34,8 @@ const AppBar: React.FC = () => {
     setMainMenuOpen(!mainMenuOpen);
   };
   
-  // Check if SecondaryNav should be displayed (only on medium screens and up, and not on general pages)
-  const showSecondaryNav = isMediumOrLarger && !isHomePage && !isGeneralPage;
+  // The section tabs, where the page has them (the menu opens below them)
+  const showSecondaryNav = useHasSectionTabs();
 
   return (
     <>

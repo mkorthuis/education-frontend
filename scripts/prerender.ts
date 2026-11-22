@@ -4,18 +4,23 @@
  * and the pictures shared links show, in dist/share/ (see src/seo/shareImage.ts).
  *
  * Run with `vite-node --mode production scripts/prerender.ts`, so it reads the production API: the
- * district, school and town lists, and the key figures of each district, each school and the state
- * (about 2,600 requests, a few at a time). If the lists or the state's figures can't be read, or more
- * than a tenth of the districts' or schools' figures can't, the build fails and Heroku keeps the
+ * district, school and town lists, and the key figures of each district, each public school and the
+ * state (about 2,600 requests, a few at a time), and of every private school (six requests, one a
+ * source). If the lists, the state's or the private schools' figures can't be read, or more than a
+ * tenth of the districts' or public schools' figures can't, the build fails and Heroku keeps the
  * release that's running. A district or school whose figures can't be read gets its pages without them.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DistrictFigureRows, districtKeyFigures, districtTileGroups } from '@/features/district/utils/keyFigures';
 import { SchoolFigureRows, schoolKeyFigures, schoolTileGroups } from '@/features/school/utils/keyFigures';
+import { privateSchoolDataBySchool, privateSchoolTileGroups } from '@/features/school/utils/privateKeyFigures';
 import { StateFigureRows, stateKeyFigures, stateTileGroups } from '@/features/state/utils/keyFigures';
 import { normalizeAssessmentRows, StoredAssessmentRow } from '@/features/state/utils/stateMetrics';
 import type { TileGroupModel } from '@/features/entity/overview/tileModels';
+import type {
+  PrivateSchoolEfa, PrivateSchoolEnrollment, PrivateSchoolForm990, PrivateSchoolReport, PrivateSchoolSurvey, PrivateSchoolTuition,
+} from '@/services/api/endpoints/privateSchools';
 import { districtFigureScope, notFoundPage, paramRewrites, renderPage, schoolFigureScope, SiteIndex, sitemap, staticPages } from '@/seo/staticPages';
 import { shareImageAlt, shareImageKey, shareImages } from '@/seo/shareImage';
 import { renderShareImages, sharePhotos } from './shareImages';
@@ -179,6 +184,20 @@ const schoolFigures = async (index: SiteIndex, districtRows: Map<number, Distric
   return figures;
 };
 
+/** Every private school's tiles, as its page draws them: each source's rows for all private schools, read once */
+const privateSchoolFigures = async (): Promise<Map<number, TileGroupModel[]>> => {
+  const [reports, enrollment, survey, form990, tuition, efa] = await Promise.all([
+    getJson<PrivateSchoolReport[]>(`${API}/safety/private-school/restraint-seclusion`),
+    getJson<PrivateSchoolEnrollment[]>(`${API}/enrollment/private-school`),
+    getJson<PrivateSchoolSurvey[]>(`${API}/enrollment/private-school/survey`),
+    getJson<PrivateSchoolForm990[]>(`${API}/finance/private-school/990`),
+    getJson<PrivateSchoolTuition[]>(`${API}/finance/private-school/tuition`),
+    getJson<PrivateSchoolEfa[]>(`${API}/education-freedom-account/private-school`),
+  ]);
+  const bySchool = privateSchoolDataBySchool({ reports, enrollment, survey, form990, tuition, efa });
+  return new Map([...bySchool].map(([id, data]) => [id, privateSchoolTileGroups(data)]));
+};
+
 const main = async () => {
   const [districts, schools, towns] = await Promise.all([
     fetchList<SiteIndex['districts'][number]>(`${API}/location/district?is_public=true`),
@@ -188,8 +207,11 @@ const main = async () => {
   const index = { districts, schools, towns };
   const started = Date.now();
   const districtResults = await districtFigures(index);
-  const figures = { districts: districtResults.figures, schools: await schoolFigures(index, districtResults.rows, districtResults.state), state: await stateFigures() };
-  console.log(`Read key figures for the state, ${figures.districts.size} districts and ${figures.schools.size} schools in ${Math.round((Date.now() - started) / 1000)} s`);
+  const publicSchools = await schoolFigures(index, districtResults.rows, districtResults.state);
+  const privateSchools = await privateSchoolFigures();
+  // Private and public schools' ids don't overlap: they're the state's school ids
+  const figures = { districts: districtResults.figures, schools: new Map([...publicSchools, ...privateSchools]), state: await stateFigures() };
+  console.log(`Read key figures for the state, ${figures.districts.size} districts, ${publicSchools.size} public schools and ${privateSchools.size} private schools in ${Math.round((Date.now() - started) / 1000)} s`);
 
   const drawing = Date.now();
   const images = shareImages(index, figures, await sharePhotos());
