@@ -24,5 +24,7 @@ const wordPattern = (word: string) => `${/^\w/.test(word) ? '\\b' : ''}${escape(
 export const keepNames = (text: string, names: (string | null | undefined)[] = []): React.ReactNode => {
   const words = [...names.filter((name): name is string => !!name), ...TERMS].sort((a, b) => b.length - a.length);
   const parts = text.split(new RegExp(`(${words.map(wordPattern).join('|')})`));
-  return parts.length === 1 ? text : parts.map((part, index) => index % 2 ? <span key={index} translate="no">{part}</span> : part);
+  if (parts.length === 1) return text;
+  // One piece, as the text was: a flex box (a link beside its icon) would drop the spaces between pieces
+  return <span>{parts.map((part, index) => index % 2 ? <span key={index} translate="no">{part}</span> : part)}</span>;
 };

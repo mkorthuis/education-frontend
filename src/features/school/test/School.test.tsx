@@ -290,7 +290,7 @@ describe('School overview', () => {
     await renderSchool(20);
     expect(screen.getByRole('heading', { level: 1, name: 'Concord High School' })).toBeInTheDocument();
     // From tablets up, the district is a link in the line under the title (phones have the back link)
-    const districtLink = screen.getByText(fullText('Concord School District'));
+    const districtLink = screen.getByText(fullText('Concord School District')).closest('a')!;
     expect(districtLink).toHaveAttribute('href', '/district/111');
     expect(districtLink.parentElement).toHaveTextContent('Located in Concord · Concord School District · Grades 9-12');
 
@@ -352,7 +352,7 @@ describe('School overview', () => {
   it('compares a district\'s only school with the state alone', async () => {
     await renderSchool(30);
     expect(nav('Other schools in Jackson School District')).toBeNull();
-    expect(screen.getByText(fullText('Jackson School District')).parentElement).toHaveTextContent('Located in Jackson · Jackson School District · Grades K-6');
+    expect(screen.getByText(fullText('Jackson School District')).closest('a')!.parentElement).toHaveTextContent('Located in Jackson · Jackson School District · Grades K-6');
     expect(screen.queryByText('Other Schools in the District')).not.toBeInTheDocument();
     // No district test scores are requested: they'd be this school's own (an unexpected request fails)
     expect(await screen.findByText('63%', {}, TIMEOUT)).toBeInTheDocument();

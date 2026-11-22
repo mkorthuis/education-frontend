@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import { keepNames, PlaceName } from '../Untranslated';
 
-const html = (node: React.ReactNode) => render(<p>{node}</p>).container.firstElementChild!.innerHTML;
+// The marked text, inside the one piece keepNames returns
+const html = (node: React.ReactNode) => {
+  const p = render(<p>{node}</p>).container.firstElementChild!;
+  return (p.firstElementChild?.tagName === 'SPAN' && !p.firstElementChild.hasAttribute('translate') ? p.firstElementChild : p).innerHTML;
+};
 
 describe('names and terms a translating browser leaves as they are', () => {
   it('marks a place name, leaving the words around it to translate', () => {
@@ -24,6 +28,12 @@ describe('names and terms a translating browser leaves as they are', () => {
     expect(html(keepNames('Students Using an EFA'))).toBe('Students Using an EFA');
     expect(html(keepNames('Concord Raises for Schools (SWEPT)', ['Concord'])))
       .toBe('<span translate="no">Concord</span> Raises for Schools (<span translate="no">SWEPT</span>)');
+  });
+
+  it('keeps marked text as one piece, so a flex box keeps its spaces', () => {
+    const { container } = render(<a style={{ display: 'inline-flex' }}>{keepNames('Concord School District', ['Concord'])}</a>);
+    expect(container.firstElementChild!.childNodes).toHaveLength(1);
+    expect(container.firstElementChild!.textContent).toBe('Concord School District');
   });
 
   it('leaves text with nothing to mark as it was', () => {
