@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, ReactNode } from 'react';
 import { Typography, Box, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, useMediaQuery, useTheme, Select, MenuItem, FormControl, SelectChangeEvent, alpha } from '@mui/material';
 import { formatFiscalYear } from '@/features/district/utils/financialDataProcessing';
 import { FISCAL_YEAR } from '@/utils/environment';
+import { keepNames } from '@/components/ui/Untranslated';
 
 // Define common data types
 export interface ItemType {
@@ -237,7 +238,7 @@ const SafetyDataTable = <T extends DataItem, U extends ItemType>({
     return (
       <Box>
         <Typography sx={{ mb: 1 }}>
-          {missingDataMessage || `There were no ${title.toLowerCase()} reported in the ${displayEntityName} in ${formattedYear}.`}
+          {keepNames(missingDataMessage || `There were no ${title.toLowerCase()} reported in the ${displayEntityName} in ${formattedYear}.`, [entityName, displayEntityName])}
         </Typography>
       </Box>
     );

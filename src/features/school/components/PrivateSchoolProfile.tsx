@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Box, CircularProgress, Link, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { MetricTile, Note, TileGroup, TileGroupPair } from '@/components/ds';
 import LoadErrorAlert from '@/components/ui/LoadErrorAlert';
+import { PlaceName } from '@/components/ui/Untranslated';
 import SharedEnrollmentDetails from '@/components/ui/enrollment/SharedEnrollmentDetails';
 import type { TileGroupModel } from '@/features/entity/overview/tileModels';
 import StateTable, { StateTableColumn } from '@/features/state/components/StateTable';
@@ -77,7 +78,7 @@ const Tuition: React.FC<{ school: School; tuition: PrivateSchoolTuition }> = ({ 
   if (tuition.status === 'not_published') {
     return (
       <Typography variant="body1" sx={{ mb: { xs: 2.5, sm: 4 } }}>
-        {school.name} doesn't publish its tuition on its website. Please contact the school for its rates.
+        <PlaceName>{school.name}</PlaceName> doesn't publish its tuition on its website. Please contact the school for its rates.
       </Typography>
     );
   }
@@ -200,7 +201,7 @@ const PrivateSchoolProfile: React.FC<{ school: School; towns: Town[] }> = ({ sch
   return (
     <>
       <OverviewTitle
-        title={school.name}
+        title={<PlaceName>{school.name}</PlaceName>}
         facts={privateFacts(school, towns, hosts, isPhone)}
         // Everything on the page, and every year of it, once its figures have loaded
         onDownload={data ? () => downloadWorkbook(entityFileName('school', school.name, 'data'), privateSchoolWorkbook(school.name, data)) : undefined}

@@ -62,6 +62,7 @@ const SchoolSafetyIncidentsTable: React.FC<SchoolSafetyIncidentsTableProps> = ({
             mb: 1,
             fontWeight: 'medium'
           }}
+          translate="no"
         >
           {schoolName}
         </Typography>

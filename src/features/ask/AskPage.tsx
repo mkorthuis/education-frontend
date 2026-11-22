@@ -19,6 +19,7 @@ import { askPathFor, askState, chatAt, contextIn, deepIn, parentIn, placeAt, que
 import MoreTimeToggle from './MoreTimeToggle';
 import { usePlaceExamples } from './usePlaceExamples';
 import QuestionButtons from './QuestionButtons';
+import { keepNames } from '@/components/ui/Untranslated';
 
 // The Ask page: the visitor's questions and their answers, oldest first, with the question field
 // under the latest. Each question is its own history entry (see askState), so Back and Forward step
@@ -248,7 +249,7 @@ const AskPage: React.FC = () => {
     <Box sx={{ width: '100%', maxWidth: PAGE_WIDTH, py: 3 }}>
       {/* Keep focused and scrolled-to items clear of the fixed header */}
       <GlobalStyles styles={{ html: { scrollPaddingTop: headerPx } }} />
-      <Typography component="h1" sx={{ ...type.pageTitle, mb: 1 }}>{title}</Typography>
+      <Typography component="h1" sx={{ ...type.pageTitle, mb: 1 }}>{keepNames(title, [district?.name, school?.name])}</Typography>
       <Typography variant="body1" sx={{ mb: 4 }}>
         {intro} Answers use this site's data, with charts, tables and links to the sources.
       </Typography>

@@ -6,6 +6,7 @@ import { selectSchoolSafetyData } from '@/store/slices/safetySlice';
 import { EARLIEST_YEAR } from '@/utils/safetyCalculations';
 import DefaultCategoryDetails from '@/components/ui/safety/DefaultCategoryDetails';
 import SchoolSafetyIncidentsTable, { SafetyIncident } from '@/components/ui/safety/SchoolSafetyIncidentsTable';
+import { PlaceName } from '@/components/ui/Untranslated';
 
 const SeriousSafetyCategoryDetails: React.FC = () => {
     const school = useAppSelector(selectCurrentSchool);
@@ -26,7 +27,7 @@ const SeriousSafetyCategoryDetails: React.FC = () => {
                 {hasIncidents ? (
                     <>
                         <Typography variant="body1" sx={{ mb: 2 }}>
-                            Below are the serious safety incidents reported for {school?.name} since {EARLIEST_YEAR}.
+                            Below are the serious safety incidents reported for <PlaceName>{school?.name}</PlaceName> since {EARLIEST_YEAR}.
                         </Typography>
                         <Typography variant="body1">
                             These are <strong>rare</strong> events with an average of only 63 incidents per year across <strong>all</strong> NH schools.
@@ -34,7 +35,7 @@ const SeriousSafetyCategoryDetails: React.FC = () => {
                     </>
                 ) : (
                     <Typography variant="body1">
-                        There have been no serious safety incidents reported for {school?.name} since {EARLIEST_YEAR}.
+                        There have been no serious safety incidents reported for <PlaceName>{school?.name}</PlaceName> since {EARLIEST_YEAR}.
                     </Typography>
                 )}
 

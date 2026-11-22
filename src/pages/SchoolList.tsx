@@ -131,6 +131,8 @@ const SchoolList: React.FC = () => {
             <Link
               component={RouterLink}
               to={`/school/${school.id}`}
+              // The school's name (and town), which a browser translating the page leaves as it is
+              translate="no"
               color="primary"
               underline="hover"
               sx={{ fontWeight: 500 }}

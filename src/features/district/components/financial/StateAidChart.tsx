@@ -6,6 +6,7 @@ import { ChartHeader, ChartNote } from '@/features/state/components/chartText';
 import { formatCompactDollars, formatDollars, formatSchoolYear, niceAxis } from '@/features/state/utils/stateMetrics';
 import { shortYear } from '@/features/state/utils/phrases';
 import { AID_PARTS, AidPartKey, hasEstimate, StateAidRow } from '../../utils/stateAid';
+import { keepNames } from '@/components/ui/Untranslated';
 
 // The district's state aid by year as stacked columns, in the order the tab explains them: the adequacy
 // grant, the SWEPT, special education aid and other state aid. A column's height is the total, the state
@@ -129,7 +130,7 @@ const StateAidChart: React.FC<StateAidChartProps> = ({ rows, inCurrentDollars = 
         {AID_PARTS.map(part => (
           <Box component="li" key={part.key} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
             <Box sx={{ width: 16, height: 10, borderRadius: 0.5, backgroundColor: part.color, flexShrink: 0 }} />
-            <Typography variant="body2">{isMobile ? part.phoneName : part.legendName}</Typography>
+            <Typography variant="body2">{keepNames(isMobile ? part.phoneName : part.legendName)}</Typography>
           </Box>
         ))}
       </Box>

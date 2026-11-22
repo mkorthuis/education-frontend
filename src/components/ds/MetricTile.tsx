@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Box, Card, CardActionArea, CardContent, Typography } from '@mui/material';
 import { color, radius, series, space, type } from '@/theme/tokens';
 import { visuallyHidden } from './visuallyHidden';
+import { keepNames } from '@/components/ui/Untranslated';
 
 // One figure, the site's key-figure tile:
 //   Label                                  ›  (linked tiles, on hover and keyboard focus)
@@ -94,13 +95,13 @@ const TrendLine: React.FC<{ trend: { year: number; value: number }[] }> = ({ tre
 
 /** Two versions of a piece of text: the full one from tablets up, the short one on phones. */
 const Lines: React.FC<{ text?: string | string[] }> = ({ text }) =>
-  Array.isArray(text) ? <>{text.map((line, index) => <React.Fragment key={line}>{index > 0 && <br />}{line}</React.Fragment>)}</> : <>{text}</>;
+  Array.isArray(text) ? <>{text.map((line, index) => <React.Fragment key={line}>{index > 0 && <br />}{keepNames(line)}</React.Fragment>)}</> : <>{text && keepNames(text)}</>;
 
 const Responsive: React.FC<{ full?: string | string[]; short?: string }> = ({ full, short }) =>
   short ? (
     <>
       <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}><Lines text={full} /></Box>
-      <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>{short}</Box>
+      <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>{keepNames(short)}</Box>
     </>
   ) : <Lines text={full} />;
 

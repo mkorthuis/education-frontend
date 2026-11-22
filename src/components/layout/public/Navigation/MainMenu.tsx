@@ -148,7 +148,7 @@ const MainMenu: React.FC<MainMenuProps> = ({ open, onClose, anchorEl, hasSeconda
                       onClick={() => handleNavigate(`/school/${school.id}`)}
                       sx={{ py: 0.5 }}
                     >
-                      <Typography variant="subtitle1">
+                      <Typography variant="subtitle1" translate="no">
                         {school.name}
                       </Typography>
                     </ListItemButton>
@@ -210,7 +210,7 @@ const MainMenu: React.FC<MainMenuProps> = ({ open, onClose, anchorEl, hasSeconda
                       onClick={() => handleNavigate(`/district/${district.id}`)}
                       sx={{ py: 0.5 }}
                     >
-                      <Typography variant="subtitle1">
+                      <Typography variant="subtitle1" translate="no">
                         {district.name}
                       </Typography>
                     </ListItemButton>

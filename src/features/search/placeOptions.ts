@@ -10,6 +10,8 @@ export interface PlaceOption {
   name: string;
   /** The second line: a district's grades, or a school's town and grades */
   detail: string;
+  /** A school's town, as it is in its second line */
+  town?: string;
   path: string;
 }
 
@@ -68,6 +70,7 @@ export const buildPlaceOptions = (districts: DistrictRow[], schools: SchoolRow[]
       kind,
       name: school.name,
       detail: [townName(school.city), gradeSpan(school.grades)].filter(Boolean).join(' · '),
+      town: townName(school.city) || undefined,
       path: `/school/${school.id}`,
     });
   });

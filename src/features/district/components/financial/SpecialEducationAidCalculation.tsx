@@ -10,6 +10,7 @@ import {
   AID_COLORS, barDollars, DistrictSpedAid, estimateNote, PROSE_WIDTH, SpedAidYear, StateAidRow, threeFigureDollars,
 } from '../../utils/stateAid';
 import CalculationTable, { CalcRow, LineDetails, StepsFold } from './CalculationTable';
+import { keepNames, PlaceName } from '@/components/ui/Untranslated';
 
 // Who paid for the district's high-cost students, and why: one bar of their costs, in the district's share
 // and the state's (with the part the state didn't pay), then the rule in the year's numbers. The steps, folded
@@ -228,8 +229,8 @@ const WhoPaid: React.FC<{ aidYear: SpedAidYear; district: DistrictSpedAid; distr
   return (
     <>
       <Typography variant="body1" sx={PROSE_WIDTH}>
-        {districtName}'s high-cost students cost <strong>{barDollars(district.total_cost)}</strong> in {district.cost_school_year}.
-        {' '}The state reimbursed {barDollars(district.aid_paid)} ({stateShare}%), and {districtName} paid {barDollars(district.total_cost - district.aid_paid)} ({100 - stateShare}%).
+        <PlaceName>{districtName}</PlaceName>'s high-cost students cost <strong>{barDollars(district.total_cost)}</strong> in {district.cost_school_year}.
+        {' '}The state reimbursed {barDollars(district.aid_paid)} ({stateShare}%), and <PlaceName>{districtName}</PlaceName> paid {barDollars(district.total_cost - district.aid_paid)} ({100 - stateShare}%).
       </Typography>
       <Box aria-hidden sx={{ mt: 2, maxWidth: 760, display: 'flex', height: 22, gap: '2px' }}>
         {groups.flatMap(group => group.parts).map(part => (
@@ -239,13 +240,13 @@ const WhoPaid: React.FC<{ aidYear: SpedAidYear; district: DistrictSpedAid; distr
       <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 5, rowGap: 1, mt: 1, maxWidth: 760 }}>
         {groups.map(group => (
           <Box key={group.key}>
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>{group.name} {dollars(group.amount)}</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{keepNames(group.name, [districtName])} {dollars(group.amount)}</Typography>
             <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
               {group.parts.map(part => (
                 <Box component="li" key={part.key} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.25 }}>
                   {swatch(part)}
                   <Typography variant="body2">
-                    {isMobile ? part.shortName : part.name} <Box component="span" sx={{ fontWeight: 600 }}>{dollars(part.amount)}</Box>
+                    {keepNames(isMobile ? part.shortName : part.name, [districtName])} <Box component="span" sx={{ fontWeight: 600 }}>{dollars(part.amount)}</Box>
                   </Typography>
                 </Box>
               ))}
@@ -268,7 +269,7 @@ interface SpecialEducationAidCalculationProps {
 }
 
 const SpecialEducationAidCalculation: React.FC<SpecialEducationAidCalculationProps> = ({ districtName, schoolYear, row, aidYear, district, firstYear }) => {
-  const sentence = (text: string) => <Typography variant="body1" sx={PROSE_WIDTH}>{text}</Typography>;
+  const sentence = (text: string) => <Typography variant="body1" sx={PROSE_WIDTH}>{keepNames(text, [districtName])}</Typography>;
   const isMobile = useMediaQuery(useTheme().breakpoints.down('sm'));
   return (
     <Box component="section" aria-labelledby="special-education-aid-title">
@@ -279,7 +280,7 @@ const SpecialEducationAidCalculation: React.FC<SpecialEducationAidCalculationPro
           {district
             ? <WhoPaid aidYear={aidYear} district={district} districtName={districtName} isMobile={isMobile} />
             : sentence(`${districtName} reported no students whose ${aidYear.cost_school_year} costs passed ${formatDollars(aidYear.threshold_cost)}, so it received no special education aid in ${schoolYear}.`)}
-          <Typography variant="body1" sx={{ mt: 2, ...PROSE_WIDTH }}>{spedAidSentence(aidYear, districtName, schoolYear, isMobile)}</Typography>
+          <Typography variant="body1" sx={{ mt: 2, ...PROSE_WIDTH }}>{keepNames(spedAidSentence(aidYear, districtName, schoolYear, isMobile), [districtName])}</Typography>
           {district && (
             <StepsFold label="Show Every Step">
               <CalculationTable rows={spedAidRows(aidYear, district)} label={`${districtName}'s special education aid calculation, ${schoolYear}`} />

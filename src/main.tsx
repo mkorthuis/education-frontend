@@ -3,7 +3,11 @@ import { createRoot } from "react-dom/client"
 import { Provider } from "react-redux"
 import App from "./App"
 import { store } from './store/store';
+import { keepWorkingWhenTranslated } from './utils/translatedPage';
 import "./index.css"
+
+// Before React touches the page, so a browser translating it can't crash the site
+keepWorkingWhenTranslated()
 
 const container = document.getElementById("root")
 

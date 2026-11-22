@@ -265,7 +265,7 @@ const StateEfa: React.FC = () => {
       errorMessage="Statewide Education Freedom Account data could not be loaded."
       intro={(
         <>
-          Education Freedom Accounts (EFAs) give families state education aid to spend on private school, homeschooling or
+          Education Freedom Accounts <span translate="no">(EFAs)</span> give families state education aid to spend on private school, homeschooling or
           other approved costs. Every EFA student receives a base amount; some also qualify for extra aid. Who qualifies and
           how to apply: see the{' '}
           <Link href={DOE_EFA_URL} target="_blank" rel="noopener noreferrer">NH Department of Education's EFA page</Link>{' '}

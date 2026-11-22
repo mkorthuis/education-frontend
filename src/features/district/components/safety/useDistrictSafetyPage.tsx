@@ -14,6 +14,7 @@ import { aggregateStatus } from '@/store/utils/loadingState';
 import { downloadWorkbook } from '@/features/state/utils/excel';
 import { entityFileName } from '@/features/entity/excel';
 import { safetyWorkbook } from '@/features/entity/workbooks/safetyWorkbook';
+import { PlaceName } from '@/components/ui/Untranslated';
 
 // The district Safety page's data: fetches (including the 2 school-level requests
 // by district_id), loading gate and notices. Its notices list schools with missing
@@ -242,9 +243,7 @@ export function useDistrictSafetyPage() {
         <Box component="ul" sx={{pl: 3, mt: 1}}>
           {filteredSchools.map((school) => (
             <Typography component="li" variant="body2" key={school.id}>
-              {school.earliestYear 
-                ? `${school.name}: Data Before ${school.earliestYear}`
-                : `${school.name}: No Safety Data`}
+              <PlaceName>{school.name}</PlaceName>: {school.earliestYear ? `Data Before ${school.earliestYear}` : 'No Safety Data'}
             </Typography>
           ))}
         </Box>

@@ -20,6 +20,7 @@ import {
   PageType
 } from '@/store/store';
 import { PAGE_REGISTRY } from '@/routes/pageRegistry';
+import { keepNames } from '@/components/ui/Untranslated';
 
 // Custom styled Tab for better appearance
 const NavTab = styled(Tab)(({ theme }) => ({
@@ -210,7 +211,7 @@ const SecondaryNav = () => {
               <Tooltip key={`nav-${index}-${item.label}`} title={item.tooltip} arrow>
                 <span>
                   <NavTab 
-                    label={item.label}
+                    label={keepNames(item.label)}
                     disabled={!item.enabled}
                     sx={{
                       opacity: item.enabled ? 1 : 0.6,
@@ -222,7 +223,7 @@ const SecondaryNav = () => {
             ) : (
               <NavTab 
                 key={`nav-${index}-${item.label}`}
-                label={item.label}
+                label={keepNames(item.label)}
                 disabled={!item.enabled}
                 sx={{
                   opacity: item.enabled ? 1 : 0.6,

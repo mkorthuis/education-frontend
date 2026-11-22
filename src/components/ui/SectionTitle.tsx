@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Typography, Divider, Box, Button, SxProps, Theme, useMediaQuery, useTheme } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
+import { PlaceName } from './Untranslated';
 
 interface SectionTitleProps {
   // Shown at the end of the title (on phones, on a line under the place's name), e.g. a note on what the page's figures are
   children?: React.ReactNode;
   sx?: SxProps<Theme>;
   withDivider?: boolean;
-  displayName?: string;
+  displayName?: React.ReactNode;
   districtName?: string;
   schoolName?: string;
   // Any other subject, e.g. "New Hampshire" on the State pages
@@ -89,9 +90,9 @@ const SectionTitle: React.FC<SectionTitleProps> = ({
       {isMobile ? displayName : (
         <>
           {displayName} <Box component="span">
-            {districtName && `for ${districtName} School District`}
-            {schoolName && !districtName && `for ${schoolName}`}
-            {entityName && !districtName && !schoolName && `for ${entityName}`}
+            {districtName && <>for <PlaceName>{districtName}</PlaceName> School District</>}
+            {schoolName && !districtName && <>for <PlaceName>{schoolName}</PlaceName></>}
+            {entityName && !districtName && !schoolName && <>for <PlaceName>{entityName}</PlaceName></>}
           </Box>
         </>
       )}
@@ -118,7 +119,7 @@ const SectionTitle: React.FC<SectionTitleProps> = ({
             fontStyle: pageTitle ? 'normal' : 'italic'
           }}
         >
-          {districtName || schoolName || entityName}
+          <PlaceName>{districtName || schoolName || entityName}</PlaceName>
           {children && <Box component="span" sx={{ display: 'block' }}>{children}</Box>}
         </Typography>
       )}

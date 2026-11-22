@@ -5,6 +5,7 @@ import { useAppSelector } from '@/store/hooks';
 import { selectCurrentDistrict, selectCurrentSchool } from '@/store/slices/locationSlice';
 import { extractIdsFromUrl } from '@/routes/pageRegistry';
 import { districtTitle } from '@/features/district/utils/labels';
+import { keepNames } from '@/components/ui/Untranslated';
 import { useHostDistricts } from '@/features/school/hooks/useHostDistricts';
 import { isOutsideDistricts } from '@/features/school/utils/hostDistricts';
 
@@ -46,7 +47,7 @@ const BackToDistrict = () => {
       }}
     >
       <ChevronLeftIcon aria-hidden fontSize="small" sx={{ ml: -0.75 }} />
-      {name}
+      {keepNames(name, [target.name])}
     </Link>
   );
 };

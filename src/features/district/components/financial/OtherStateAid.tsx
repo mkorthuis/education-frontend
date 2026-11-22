@@ -6,6 +6,7 @@ import { shortYear } from '@/features/state/utils/phrases';
 import type { ProcessedReport } from '@/store/slices/financeSlice';
 import { estimateNote, NAMED_STATE_LINE_NAMES, NAMED_STATE_LINES, OTHER_LINE_NOTES, PROSE_WIDTH, StateAidRow, stateRevenueLines } from '../../utils/stateAid';
 import CalculationTable, { CalcRow } from './CalculationTable';
+import { keepNames, PlaceName } from '@/components/ui/Untranslated';
 
 // The rest of the district's state revenue, from its financial report (DOE-25): each state line besides the
 // adequacy grant, SWEPT and special education aid, in a line each, so the State Aid tab's total is the state
@@ -63,7 +64,7 @@ const OtherStateAid: React.FC<OtherStateAidProps> = ({ districtName, schoolYear,
     <ChartHeader
       titleId="other-state-aid-title"
       title="Other State Aid"
-      subtitle={report ? `The Rest of the State Revenue in ${districtName}'s ${schoolYear} Financial Report` : undefined}
+      subtitle={report ? keepNames(`The Rest of the State Revenue in ${districtName}'s ${schoolYear} Financial Report`, [districtName]) : undefined}
       // On phones: "Remaining 24/25 State Aid"
       shortSubtitle={report ? `Remaining ${shortYear(row.year)} State Aid` : undefined}
     />
@@ -71,7 +72,7 @@ const OtherStateAid: React.FC<OtherStateAidProps> = ({ districtName, schoolYear,
       <CalculationTable rows={otherAidRows(row, report, previous)} label={`${districtName}'s other state aid, ${schoolYear}`} heading="Program" bars={false} />
     ) : (
       <Typography variant="body1" sx={PROSE_WIDTH}>
-        Other state aid comes from {districtName}'s financial report for {schoolYear}, which isn't in yet.
+        Other state aid comes from <PlaceName>{districtName}</PlaceName>'s financial report for {schoolYear}, which isn't in yet.
         {row.estimates.other && ` ${estimateNote(row.estimates.other, row.other ?? 0)}`}
       </Typography>
     )}

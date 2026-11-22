@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, GlobalStyles, Skeleton, Typography } from '@mui/material';
 import { MetricTile, NavCard, NavCardGrid, SectionHeading, TileGroup, visuallyHidden } from '@/components/ds';
 import SectionTitle from '@/components/ui/SectionTitle';
+import { PlaceName } from '@/components/ui/Untranslated';
 import { isPageAvailable, PageEntry } from '@/routes/pageRegistry';
 import { selectCurrentSchools } from '@/store/slices/locationSlice';
 import { radius } from '@/theme/tokens';
@@ -33,7 +34,7 @@ export const PHONE_SPACING = {
  * title, as on the topic pages, once `downloadReady`.
  */
 export const OverviewTitle: React.FC<{
-  title: string;
+  title: React.ReactNode;
   facts?: React.ReactNode;
   notice?: string;
   aside?: React.ReactNode;
@@ -84,7 +85,7 @@ export const OverviewGrid: React.FC<{ twoColumns: boolean; children: React.React
 
 interface OverviewSectionProps {
   id: string;
-  title: string;
+  title: React.ReactNode;
   /** Spans both columns */
   wide?: boolean;
   /** False to keep the heading off phones, where the section speaks for itself; screen readers still get it */
@@ -107,7 +108,7 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({ id, title, wid
 
 /** The question box under its heading ("Ask About Concord"), which asks the place's Ask page; on narrower screens, after the place's pages */
 export const AskSection: React.FC<{ place: AskPlace; title: string }> = ({ place, title }) => (
-  <OverviewSection id="ask-heading" title={`Ask About ${title}`}>
+  <OverviewSection id="ask-heading" title={<>Ask About <PlaceName>{title}</PlaceName></>}>
     <Box sx={PHONE_SPACING.section}>
       <PlaceAsk place={place} title={title} />
     </Box>
@@ -167,7 +168,7 @@ export const SchoolCards: React.FC<{ schools: School[]; label: string }> = ({ sc
       .sort((a, b) => firstGrade(a) - firstGrade(b) || a.name.localeCompare(b.name))
       .map(school => {
         const grades = formatGradesDisplay(school);
-        return <NavCard key={school.id} inline title={school.name} description={grades || undefined} to={`/school/${school.id}`} />;
+        return <NavCard key={school.id} inline title={<PlaceName>{school.name}</PlaceName>} description={grades || undefined} to={`/school/${school.id}`} />;
       })}
   </NavCardGrid>
 );

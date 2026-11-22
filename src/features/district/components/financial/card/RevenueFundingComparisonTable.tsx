@@ -1,5 +1,6 @@
 import React from 'react';
 import { Typography, Box, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, useMediaQuery, useTheme } from '@mui/material';
+import { PlaceName } from '@/components/ui/Untranslated';
 
 // Define funding source types for type safety
 type FundingSourceKey = 'local' | 'state' | 'federal' | 'other';
@@ -64,7 +65,7 @@ const RevenueFundingComparisonTable: React.FC<RevenueFundingComparisonTableProps
         variant="body1" 
         sx={{ textAlign: "center", width: "100%", mb: 1 }}
       >
-        {districtName} Revenue Sources vs State Average
+        <PlaceName>{districtName}</PlaceName> Revenue Sources vs State Average
       </Typography>
       
       <Box sx={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: 2 }}>

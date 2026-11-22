@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert, Box, CircularProgress, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { GroupLabel, MetricTile, TileGroup } from '@/components/ds';
 import LoadErrorAlert from '@/components/ui/LoadErrorAlert';
+import { keepNames } from '@/components/ui/Untranslated';
 import { isPageAvailable, PAGE_REGISTRY } from '@/routes/pageRegistry';
 import { useAppSelector } from '@/store/hooks';
 import {
@@ -74,7 +75,7 @@ const TownSchools: React.FC<{ kind: keyof typeof TOWN_SCHOOLS; schools: School[]
   const places = listNames(towns.filter(town => schools.some(school => school.town_id === town.id)).map(town => town.name));
   return (
     <>
-      <GroupLabel>{label} in {places}</GroupLabel>
+      <GroupLabel>{label} in {keepNames(places, towns.map(town => town.name))}</GroupLabel>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{note}</Typography>
       <SchoolCards schools={schools} label={`${label} in ${places}`} />
     </>
@@ -110,8 +111,8 @@ const DistrictOverview: React.FC<{ district: District; towns: Town[]; schools: S
   return (
     <>
       <OverviewTitle
-        title={isPhone ? districtPhoneTitle(district.name, sauId) : title}
-        facts={facts.length > 0 ? facts.join(' · ') : undefined}
+        title={keepNames(isPhone ? districtPhoneTitle(district.name, sauId) : title, [district.name])}
+        facts={facts.length > 0 ? keepNames(facts.join(' · '), towns.map(town => town.name)) : undefined}
         aside={isWide && <PlaceAsk place={askPlace} title={district.name} inline />}
       />
       <OverviewGrid twoColumns={showSchools}>

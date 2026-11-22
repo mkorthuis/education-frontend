@@ -7,6 +7,7 @@ import AskForm from './AskForm';
 import { PLACE_EXAMPLE_QUESTION } from './askCopy';
 import { askPathFor, askState } from './askRoute';
 import { usePlaceExamples } from './usePlaceExamples';
+import { PlaceName } from '@/components/ui/Untranslated';
 
 // Questions short enough to sit on one line in the field beside the title, after "Try: "
 const FITS_ON_ONE_LINE = 48;
@@ -42,7 +43,7 @@ const PlaceAsk: React.FC<PlaceAskProps> = ({ place, title, inline = false }) => 
     <AskForm
       id="place-question"
       // Beside the title it has no heading of its own, so the label says what it's for
-      label={inline ? `Ask a question about ${title}` : `Your question about ${title}`}
+      label={<>{inline ? 'Ask a question about' : 'Your question about'} <PlaceName>{title}</PlaceName></>}
       onAsk={askFresh}
       placeholder={`Try: ${example}`}
       showExample

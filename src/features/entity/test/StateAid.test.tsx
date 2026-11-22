@@ -10,6 +10,7 @@ import { fetchAllDistrictData } from '@/store/slices/locationSlice';
 import { setInflationAdjustment } from '@/store/slices/financeSlice';
 import Financials from '@/features/district/components/Financials';
 import { CONCORD_STATE_AID, districtYear, FINANCE_FIXTURES, STATE_AID_FIXTURES, townCalculation } from './financialsFixtures';
+import { fullText } from '@/test/fullText';
 
 vi.mock('@/services/api/utils/apiUtils', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/services/api/utils/apiUtils')>()), fetchData: vi.fn() }));
 
@@ -49,7 +50,7 @@ describe('State Aid tab', () => {
     expect(await screen.findByRole('heading', { name: /^State Aid in 23\/24/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'State Aid', selected: true })).toBeInTheDocument();
     const summary = within(screen.getByRole('region', { name: /^State Aid in 23\/24/ }));
-    expect(summary.getByText(/The state provided Concord/).textContent)
+    expect(summary.getByText(fullText(/The state provided Concord/)).textContent)
       .toBe('The state provided Concord $6.00M in 23/24. About $6,000 per student.');
     expect(summary.getAllByRole('listitem').map(item => item.textContent)).toEqual([
       'Adequacy Grant $2,000,000', 'SWEPT $3,000,000', 'Special Education Aid $120,000', 'Other State Aid $880,000',
@@ -80,9 +81,9 @@ describe('State Aid tab', () => {
       "Statewide adequacy aid is funded first by your local Concord property taxes (SWEPT). It is then topped up by an adequacy grant from the state's Education Trust Fund. Both the adequacy aid and the resulting grant are calculated in the steps below.",
     );
     // The SWEPT stays in town
-    expect(within(table).getByText('Concord Raises for Schools (SWEPT)')).toBeInTheDocument();
+    expect(within(table).getByText(fullText('Concord Raises for Schools (SWEPT)'))).toBeInTheDocument();
     expect(within(table).queryByText(/none goes to the state/)).not.toBeInTheDocument();
-    expect(screen.getByText('Concord Property Taxes (SWEPT) $3.00M')).toBeInTheDocument();
+    expect(screen.getByText(fullText('Concord Property Taxes (SWEPT) $3.00M'))).toBeInTheDocument();
     expect(screen.getByText('Adequacy Grant (State) $1.79M')).toBeInTheDocument();
 
     // The DOE's steps, folded away; a step opens to its formula and its figures, without its citation
@@ -94,15 +95,15 @@ describe('State Aid tab', () => {
     expect(within(steps).getByText('As a formula: Resident students (ADM) × Base adequacy per student')).toBeInTheDocument();
     expect(within(steps).queryByText(/^Source:/)).not.toBeInTheDocument();
     // The DOE's "total state aid" is named for what it is
-    expect(within(steps).getByText('Adequacy Grant Plus SWEPT')).toBeInTheDocument();
+    expect(within(steps).getByText(fullText('Adequacy Grant Plus SWEPT'))).toBeInTheDocument();
   });
 
   it('says why the grant changed, in parts that add up to the change', async () => {
     await renderFinancials('state-aid?year=2025');
 
-    expect(await screen.findByText(
+    expect(await screen.findByText(fullText(
       "Concord's adequacy grant fell $300K from 2023-24 to 2024-25. The biggest reason: 50 fewer students (−$209K).",
-    )).toBeInTheDocument();
+    ))).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Why the Grant Changed Since Last Year' })).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Compared with' })).not.toBeInTheDocument();
     const change = screen.getByRole('table', { name: /Why Concord's adequacy grant changed/ });
@@ -127,7 +128,7 @@ describe('State Aid tab', () => {
       "Concord's high-cost students cost $321K in 2022-23. The state reimbursed $120K (37%), and Concord paid $201K (63%).",
     );
     const sped = within(screen.getByRole('region', { name: 'How the Special Education Aid Is Figured' }));
-    expect(sped.getByText("Concord's Share $170,739")).toBeInTheDocument();
+    expect(sped.getByText(fullText("Concord's Share $170,739"))).toBeInTheDocument();
     expect(sped.getByText("The State's Share $150,000")).toBeInTheDocument();
     expect(sped.getAllByRole('listitem').map(item => item.textContent)).toEqual([
       'First $66,619 of Each Student $133,239', '20% of Costs from $66,619 to $190,341 $37,500',
@@ -156,7 +157,7 @@ describe('State Aid tab', () => {
     await renderFinancials('state-aid?year=2025');
 
     // 2023-24's $120,000 and $880,000, by the CPI's 321.9 / 313.7
-    expect(await screen.findByText(/The state is expected to provide Concord about/)).toHaveTextContent(/^The state is expected to provide Concord about \$5\.83M in 24\/25\./);
+    expect(await screen.findByText(fullText(/The state is expected to provide Concord about/))).toHaveTextContent(/^The state is expected to provide Concord about \$5\.83M in 24\/25\./);
     const summary = within(screen.getByRole('region', { name: /^State Aid in 24\/25/ }));
     expect(summary.getAllByRole('listitem').map(item => item.textContent).slice(2)).toEqual([
       'Special Education Aid $123,137 (est.)', 'Other State Aid $903,003 (est.)',
@@ -223,9 +224,9 @@ describe('State Aid tab', () => {
     });
     await renderFinancials('state-aid?year=2025');
 
-    expect(await screen.findByText(/^Statewide adequacy aid is funded first by your local property taxes in each member town \(SWEPT\)\. It is then topped up/)).toBeInTheDocument();
+    expect(await screen.findByText(fullText(/^Statewide adequacy aid is funded first by your local property taxes in each member town \(SWEPT\)\. It is then topped up/))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bow · 40%', pressed: true })).toBeInTheDocument();
-    expect(screen.getByText(/Concord receives 40% of Bow's aid: \$1,000,000 of its \$2,416,600 adequacy grant and \$800,000 of its \$2,000,000 SWEPT/)).toBeInTheDocument();
+    expect(screen.getByText(fullText(/Concord receives 40% of Bow's aid: \$1,000,000 of its \$2,416,600 adequacy grant and \$800,000 of its \$2,000,000 SWEPT/))).toBeInTheDocument();
     // Per student only for a district of one whole town
     expect(screen.queryByText(/per student\.$/)).not.toBeInTheDocument();
 
@@ -233,7 +234,7 @@ describe('State Aid tab', () => {
     const table = equation(/How Dunbarton's 2024-25 adequacy aid is figured/);
     expect(within(table).getByText('100 students × $4,182, plus extra for 10 low-income students')).toBeInTheDocument();
     expect(within(table).getByText('No Grant Below $0')).toBeInTheDocument();
-    expect(within(table).getByText('The SWEPT covers the whole cost, with $458,340 to spare')).toBeInTheDocument();
+    expect(within(table).getByText(fullText('The SWEPT covers the whole cost, with $458,340 to spare'))).toBeInTheDocument();
   });
 
   it('says when every member town\'s aid goes wholly to the district', async () => {
@@ -248,7 +249,7 @@ describe('State Aid tab', () => {
 
     expect(await screen.findByRole('button', { name: 'Bow', pressed: true })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Dunbarton' })).toBeInTheDocument();
-    expect(screen.queryByText(/Concord receives \d+% of/)).not.toBeInTheDocument();
+    expect(screen.queryByText(fullText(/Concord receives \d+% of/))).not.toBeInTheDocument();
   });
 
   it('says so in a sentence when a district gets no grant in either year', async () => {
@@ -257,9 +258,9 @@ describe('State Aid tab', () => {
     answerFrom({ ...FINANCE_FIXTURES, ...STATE_AID_FIXTURES, 'finance/adequacy-aid/district/111/calculation': [dunbarton(2024, 900000), dunbarton(2025, 950000)] });
     await renderFinancials('state-aid?year=2025');
 
-    expect(await screen.findByText(
+    expect(await screen.findByText(fullText(
       'Concord received no adequacy grant in 2023-24 or 2024-25: the statewide property tax raised in town covered the whole cost both years.',
-    )).toBeInTheDocument();
+    ))).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: /Why Concord's adequacy grant changed/ })).not.toBeInTheDocument();
     // The description says the SWEPT alone funds it
     expect(screen.getByText(/^In 24\/25, statewide adequacy aid is funded entirely by/)).toHaveTextContent(

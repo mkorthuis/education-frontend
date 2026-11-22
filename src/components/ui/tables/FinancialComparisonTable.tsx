@@ -38,6 +38,7 @@ import {
   prepareDetailedAssetsComparisonData,
   prepareDetailedLiabilitiesComparisonData
 } from '@/features/district/utils/financialDataProcessing';
+import { keepNames } from '@/components/ui/Untranslated';
 
 export interface FinancialComparisonItem {
   name: string;
@@ -834,7 +835,7 @@ const FinancialComparisonTable: React.FC<FinancialComparisonTableProps> = ({
                                                       <TableCell width={isMobile ? "20px" : "30px"} padding={isMobile ? "none" : "normal"}></TableCell>
                                                       <TableCell width={isMobile ? "50%" : "35%"}>
                                                         <Box sx={{ pl: isMobile ? 2 : 4 }}>
-                                                          {row.name}
+                                                          {keepNames(row.name)}
                                                           {itemNote?.(row)}
                                                         </Box>
                                                       </TableCell>

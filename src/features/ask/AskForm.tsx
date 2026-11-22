@@ -8,7 +8,7 @@ const COUNTER_FROM = 400;
 
 interface AskFormProps {
   id: string;
-  label: string;
+  label: React.ReactNode;
   /** A question that passed the checks: not empty, not too long */
   onAsk: (question: string) => void;
   /** Says a check's message aloud, through the page's live region */

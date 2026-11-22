@@ -97,7 +97,7 @@ const SchoolEnrollmentDetails: React.FC<SchoolEnrollmentDetailsProps> = ({
           <TableBody>
             {tableData.map((row, index) => (
               <TableRow key={index}>
-                <TableCell sx={{ 
+                <TableCell translate={row.name === 'Total Enrollment' ? undefined : 'no'} sx={{ 
                   fontWeight: row.name === 'Total Enrollment' ? 'bold' : 'normal',
                   fontStyle: row.name === 'Total Enrollment' ? 'normal' : 'italic'
                 }}>

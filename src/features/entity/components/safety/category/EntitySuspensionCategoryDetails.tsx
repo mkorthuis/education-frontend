@@ -18,6 +18,7 @@ import EntitySuspensionTrendChart from './subCategory/EntitySuspensionTrendChart
 import EntityDisciplineIncidentTable from './subCategory/EntityDisciplineIncidentTable';
 import { EntityKind, useCurrentEntity } from '@/features/entity/entity';
 import { SAFETY, IdFallback, safetyParams } from '@/features/entity/bindings/safety';
+import { PlaceName } from '@/components/ui/Untranslated';
 
 const ID_FALLBACK: Record<EntityKind, IdFallback> = { school: 'zero', district: 'none' };
 
@@ -30,7 +31,7 @@ const COPY: Record<EntityKind, {
 }> = {
     school: {
         suspended: (count, fiscalYear) => <>{count} students were suspended in {fiscalYear}</>,
-        per100: (rate, entityName) => <>{rate} Suspensions Per 100 Students at {entityName}</>,
+        per100: (rate, entityName) => <>{rate} Suspensions Per 100 Students at <PlaceName>{entityName}</PlaceName></>,
         expelled: (count, fiscalYear) => <>{count} students were expelled in {fiscalYear}</>,
         noneExpelled: fiscalYear => <>No students were expelled in {fiscalYear}</>
     },

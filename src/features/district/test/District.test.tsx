@@ -9,6 +9,7 @@ import { fixtureFor } from '@/features/state/test/stateApiFixtures';
 import AskPage from '@/features/ask/AskPage';
 import District from '../pages/District';
 import { districtFacts, districtPhoneTitle, listNames } from '../utils/labels';
+import { fullText } from '@/test/fullText';
 
 vi.mock('@/services/api/utils/apiUtils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/api/utils/apiUtils')>();
@@ -162,11 +163,11 @@ const linkTo = (text: string) => screen.getByText(text).closest('a');
 describe('District overview', () => {
   it('shows the district, its pages, key figures beside the state\'s, and its schools', async () => {
     await renderDistrict(111);
-    expect(screen.getByText('Concord School District', { selector: 'h1' })).toBeInTheDocument();
-    expect(screen.getByText('SAU 8 · Serves Concord · Grades PK-12 · 2 schools')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Concord School District' })).toBeInTheDocument();
+    expect(screen.getByText(fullText('SAU 8 · Serves Concord · Grades PK-12 · 2 schools'))).toBeInTheDocument();
 
     // A box to ask about the district beside its pages, over its schools
-    const askHeading = screen.getByText('Ask About Concord', { selector: 'h2' });
+    const askHeading = screen.getByRole('heading', { level: 2, name: 'Ask About Concord' });
     expect(screen.getByLabelText('Your question about Concord')).toBeInTheDocument();
     expect(nav('Concord School District pages').compareDocumentPosition(askHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(askHeading.compareDocumentPosition(nav('Schools in Concord School District')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -209,8 +210,8 @@ describe('District overview', () => {
       ],
     };
     await renderDistrict(111);
-    expect(await screen.findByText('Private Schools in Concord', {}, TIMEOUT)).toBeInTheDocument();
-    expect(screen.getByText('Public Charter Schools in Concord')).toBeInTheDocument();
+    expect(await screen.findByText(fullText('Private Schools in Concord'), {}, TIMEOUT)).toBeInTheDocument();
+    expect(screen.getByText(fullText('Public Charter Schools in Concord'))).toBeInTheDocument();
     expect(screen.getByText('Run by their own boards. Families apply and pay tuition.')).toBeInTheDocument();
     const links = (label: string) => [...nav(label).querySelectorAll('a')].map(link => [link.textContent, link.getAttribute('href')]);
     expect(links('Public Charter Schools in Concord')).toEqual([['Concord Charter Academy9-12', '/school/40']]);
@@ -218,7 +219,7 @@ describe('District overview', () => {
     expect(links('Private Special-Education Schools in Concord')).toEqual([['Spaulding Academy9-12', '/school/22930']]);
     // Its own schools first, and still only its own in the line under its title
     expect(nav('Schools in Concord School District').compareDocumentPosition(nav('Private Schools in Concord')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText('SAU 8 · Serves Concord · Grades PK-12 · 2 schools')).toBeInTheDocument();
+    expect(screen.getByText(fullText('SAU 8 · Serves Concord · Grades PK-12 · 2 schools'))).toBeInTheDocument();
     expect(screen.queryByText('Crossroads Academy')).not.toBeInTheDocument();
   });
 
@@ -227,7 +228,7 @@ describe('District overview', () => {
     try {
       await renderDistrict(111);
       // No section of its own: the field sits in the title's row, before the pages
-      expect(screen.queryByText('Ask About Concord', { selector: 'h2' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { level: 2, name: 'Ask About Concord' })).not.toBeInTheDocument();
       const field = screen.getByLabelText('Ask a question about Concord');
       expect(field.compareDocumentPosition(nav('Concord School District pages')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       // One of Concord's own examples, short enough for one line
@@ -255,14 +256,14 @@ describe('District overview', () => {
     // The reason shows on the card itself, not only on hover
     expect(greyed.every(card => card.textContent?.includes('Not available: runs no schools'))).toBe(true);
     expect(within(greyed[0] as HTMLElement).getByText(/does not operate schools/)).toBeInTheDocument();
-    expect(screen.getByText('SAU 9 · Serves Albany · Runs no schools of its own')).toBeInTheDocument();
+    expect(screen.getByText(fullText('SAU 9 · Serves Albany · Runs no schools of its own'))).toBeInTheDocument();
 
     expect(await screen.findByText('67', {}, TIMEOUT)).toBeInTheDocument();
     expect(screen.queryByText('Results')).not.toBeInTheDocument();
     expect(screen.queryByText('Cost per Student')).not.toBeInTheDocument();
     expect(screen.queryByText('Schools', { selector: 'h2' })).not.toBeInTheDocument();
     // Its students go elsewhere, which the Ask can say: the box to ask stands beside its pages alone
-    expect(screen.getByText('Ask About Albany', { selector: 'h2' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Ask About Albany' })).toBeInTheDocument();
   });
 
   it('shows a withheld result as over 90% with no change, and greys out graduation', async () => {
@@ -294,7 +295,7 @@ describe("The district's own Ask page", () => {
         </MemoryRouter>
       </Provider>
     );
-    expect(screen.getByText('Ask About Concord School District', { selector: 'h1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Ask About Concord School District' })).toBeInTheDocument();
     expect(screen.getByText(/^Ask about this district, or how it compares with other districts and the state\./)).toBeInTheDocument();
     expect(screen.getByLabelText('Your question')).toHaveAttribute('placeholder', 'Example: How has enrollment changed?');
     // Opened without a question: examples about the district to try

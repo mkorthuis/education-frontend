@@ -4,6 +4,7 @@ import { ChartHeader } from '@/features/state/components/chartText';
 import { formatDollars } from '@/features/state/utils/stateMetrics';
 import { AID_COLORS, AidFormula, adequacyChange, changeSentence, DistrictAidYear, PROSE_WIDTH, sweptCoversCost, withSign } from '../../utils/stateAid';
 import CalculationTable, { CalcRow } from './CalculationTable';
+import { keepNames, PlaceName } from '@/components/ui/Untranslated';
 
 // Why the adequacy grant changed since last year: from the year before's grant to this one's, in the parts
 // that add up to the change: students, the legislature's rates, the SWEPT raised in town, and the cushions. A
@@ -33,7 +34,7 @@ const AidChangeSection: React.FC<AidChangeSectionProps> = ({ districtName, years
       <Box component="section" aria-labelledby="aid-change-title">
         <ChartHeader titleId="aid-change-title" title={TITLE} />
         <Typography variant="body1" sx={PROSE_WIDTH}>
-          {districtName} received no adequacy grant in {from.school_year} or {year.school_year}
+          <PlaceName>{districtName}</PlaceName> received no adequacy grant in {from.school_year} or {year.school_year}
           {covered ? ': the statewide property tax raised in town covered the whole cost both years.' : '.'}
         </Typography>
       </Box>
@@ -76,7 +77,7 @@ const AidChangeSection: React.FC<AidChangeSectionProps> = ({ districtName, years
     <Box component="section" aria-labelledby="aid-change-title">
       <ChartHeader titleId="aid-change-title" title={TITLE} />
       <Typography variant="body1" sx={{ mb: 2, ...PROSE_WIDTH }}>
-        {changeSentence(districtName, change, from.school_year, year.school_year)}
+        {keepNames(changeSentence(districtName, change, from.school_year, year.school_year), [districtName])}
       </Typography>
       <CalculationTable rows={rows} label={`Why ${districtName}'s adequacy grant changed from ${from.school_year} to ${year.school_year}`} heading="Change" />
     </Box>

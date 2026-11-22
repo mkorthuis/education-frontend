@@ -3,6 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Alert, Box, CircularProgress, Link, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { GroupLabel, MetricTile, NavCard, NavCardGrid, Note, TileGroup } from '@/components/ds';
 import LoadErrorAlert from '@/components/ui/LoadErrorAlert';
+import { keepNames, PlaceName } from '@/components/ui/Untranslated';
 import { isPageAvailable, PAGE_REGISTRY } from '@/routes/pageRegistry';
 import { useAppSelector } from '@/store/hooks';
 import {
@@ -95,9 +96,9 @@ const schoolFacts = (school: School, district: District, towns: Town[], hosts: H
   const grades = formatGradesDisplay(school);
   const charter = isCharterSchool(school);
   const facts: React.ReactNode[] = [
-    charter ? hostedLocation(school, town, hosts, phone) : town && `Located in ${town}`,
+    charter ? hostedLocation(school, town, hosts, phone) : town && <>Located in <PlaceName>{town}</PlaceName></>,
     charter && CHARTER_SCHOOL_LABEL,
-    !phone && !charter && district && <Link component={RouterLink} to={`/district/${district.id}`}>{districtTitle(district.name)}</Link>,
+    !phone && !charter && district && <Link component={RouterLink} to={`/district/${district.id}`}>{keepNames(districtTitle(district.name), [district.name])}</Link>,
     !phone && grades && `Grades ${grades}`,
     !phone && !charter && school.school_type?.name,
   ].filter(Boolean);
@@ -153,7 +154,7 @@ const SchoolOverview: React.FC<SchoolOverviewProps> = ({ school, district, schoo
   return (
     <>
       <OverviewTitle
-        title={school.name}
+        title={<PlaceName>{school.name}</PlaceName>}
         facts={schoolFacts(school, district, towns, hosts, isPhone)}
         notice={newSchoolNotice(school)}
         aside={isWide && canAsk && <PlaceAsk place={askPlace} title={school.name} inline />}

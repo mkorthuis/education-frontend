@@ -12,6 +12,7 @@ import AskPage from '@/features/ask/AskPage';
 import School from '../pages/School';
 import SchoolEnrollment from '../components/Enrollment';
 import BackToDistrict from '@/components/layout/public/BackToDistrict';
+import { fullText } from '@/test/fullText';
 
 vi.mock('@/services/api/utils/apiUtils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/api/utils/apiUtils')>();
@@ -287,9 +288,9 @@ const linkTo = (text: string) => screen.getByText(text).closest('a')!;
 describe('School overview', () => {
   it('shows the school, its district, its pages and the district\'s other schools, with figures beside the district\'s and state\'s', async () => {
     await renderSchool(20);
-    expect(screen.getByText('Concord High School', { selector: 'h1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Concord High School' })).toBeInTheDocument();
     // From tablets up, the district is a link in the line under the title (phones have the back link)
-    const districtLink = screen.getByText('Concord School District', { selector: 'a' });
+    const districtLink = screen.getByText(fullText('Concord School District'));
     expect(districtLink).toHaveAttribute('href', '/district/111');
     expect(districtLink.parentElement).toHaveTextContent('Located in Concord · Concord School District · Grades 9-12');
 
@@ -299,7 +300,7 @@ describe('School overview', () => {
     expect(linkTo('Academic Performance')).toHaveAttribute('href', '/school/20/academic');
 
     // A box to ask about the school beside its pages
-    expect(screen.getByText('Ask About Concord High School', { selector: 'h2' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Ask About Concord High School' })).toBeInTheDocument();
     expect(screen.getByLabelText('Your question about Concord High School')).toBeInTheDocument();
 
     // The district's own pages for what's reported district-wide
@@ -329,7 +330,7 @@ describe('School overview', () => {
     asWideScreen();
     try {
       await renderSchool(20);
-      expect(screen.queryByText('Ask About Concord High School', { selector: 'h2' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { level: 2, name: 'Ask About Concord High School' })).not.toBeInTheDocument();
       const field = screen.getByLabelText('Ask a question about Concord High School');
       expect(["Try: What is Concord High School's graduation rate?", 'Try: How much does Concord spend per student?'])
         .toContain(field.getAttribute('placeholder'));
@@ -351,7 +352,7 @@ describe('School overview', () => {
   it('compares a district\'s only school with the state alone', async () => {
     await renderSchool(30);
     expect(nav('Other schools in Jackson School District')).toBeNull();
-    expect(screen.getByText('Jackson School District', { selector: 'a' }).parentElement).toHaveTextContent('Located in Jackson · Jackson School District · Grades K-6');
+    expect(screen.getByText(fullText('Jackson School District')).parentElement).toHaveTextContent('Located in Jackson · Jackson School District · Grades K-6');
     expect(screen.queryByText('Other Schools in the District')).not.toBeInTheDocument();
     // No district test scores are requested: they'd be this school's own (an unexpected request fails)
     expect(await screen.findByText('63%', {}, TIMEOUT)).toBeInTheDocument();
@@ -362,7 +363,8 @@ describe('School overview', () => {
   it('shows a charter school with the district serving its town, never its own board as a district', async () => {
     await renderSchool(40);
     // The town is the link to its district, which is named for it
-    const conway = await screen.findByText('Conway', { selector: 'a' }, TIMEOUT);
+    const conway = await screen.findByLabelText('Conway School District', { selector: 'a' }, TIMEOUT);
+    expect(conway).toHaveTextContent(/^Conway$/);
     expect(conway).toHaveAttribute('href', '/district/113');
     expect(conway).toHaveAttribute('aria-label', 'Conway School District');
     expect(conway.parentElement).toHaveTextContent('Located in Conway · Public charter school · Grades 9-12');
@@ -379,9 +381,9 @@ describe('School overview', () => {
 describe('A private school', () => {
   it('has one page of its own: its facts, its figures from each source and how to reach it, with no tabs', async () => {
     await renderSchool(20290);
-    expect(screen.getByText('Concord Christian Academy', { selector: 'h1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Concord Christian Academy' })).toBeInTheDocument();
     // Its town links the district serving it, as a charter school's does; its operator isn't a school district
-    const concord = await screen.findByText('Concord', { selector: 'a' }, TIMEOUT);
+    const concord = await screen.findByLabelText('Concord School District', { selector: 'a' }, TIMEOUT);
     expect(concord).toHaveAttribute('href', '/district/111');
     expect(concord.parentElement).toHaveTextContent('Located in Concord · Private Christian school · Grades K-12');
     expect(screen.queryByText(/Concord Christian Academy School District/)).not.toBeInTheDocument();
@@ -403,7 +405,7 @@ describe('A private school', () => {
     // A family's year with the required fee, from the lowest grade's to the highest's (not the preschool program's),
     // and who gets aid as the school words it
     expect(screen.getByText('Tuition and Fees').closest('.MuiCard-root')).toHaveTextContent(/\$13,000–\$15,750.*26\/27.*A year, by grade.*85% of students get financial aid/);
-    const efaPayments = screen.getByText('Paid With EFAs').closest('.MuiCard-root');
+    const efaPayments = screen.getByText(fullText('Paid With EFAs')).closest('.MuiCard-root');
     expect(efaPayments).toHaveTextContent(/\$475,929.*24\/25.*Since 21\/22.*From the EFA program/);
     expect(efaPayments).not.toHaveTextContent('draft');
     expect(screen.getByText('Restraints').closest('.MuiCard-root')).toHaveTextContent('None reported since 18/19');
@@ -441,7 +443,7 @@ describe('A private school', () => {
 
   it("leaves out the figures a school doesn't have: no Form 990 from a church school, and international students' rate", async () => {
     await renderSchool(20320);
-    expect((await screen.findByText('Concord', { selector: 'a' }, TIMEOUT)).parentElement).toHaveTextContent('Located in Concord · Private Catholic school · Grades 9-12');
+    expect((await screen.findByLabelText('Concord School District', { selector: 'a' }, TIMEOUT)).parentElement).toHaveTextContent('Located in Concord · Private Catholic school · Grades 9-12');
     expect((await screen.findByText('Reported to the state')).closest('.MuiCard-root')).toHaveTextContent(/258.*25\/26/);
     expect(screen.getByText('Graduates to 4-Year College').closest('.MuiCard-root')).toHaveTextContent('94%');
     expect(screen.getByText('Students Using an EFA').closest('.MuiCard-root')).toHaveTextContent('100');
@@ -465,7 +467,7 @@ describe('A private school', () => {
     expect(tuition).toHaveTextContent(/\$15,995–\$25,600.*A year, by grade/);
     expect(tuition).not.toHaveTextContent('financial aid');
     // The EFA program reports no payments to it
-    expect(screen.queryByText('Paid With EFAs')).not.toBeInTheDocument();
+    expect(screen.queryByText(fullText('Paid With EFAs'))).not.toBeInTheDocument();
   });
 
   it("says when a school doesn't publish its tuition, and counts its students from its restraint reports when the enrollment report has none", async () => {
@@ -476,7 +478,7 @@ describe('A private school', () => {
     FIXTURES['enrollment/private-school?school_id=26885'] = privateEnrollment(26885, { 2025: { 3: 20 }, 2026: {} });
     try {
       await renderSchool(26885);
-      expect(await screen.findByText("Crossroads Academy doesn't publish its tuition on its website. Please contact the school for its rates.")).toBeInTheDocument();
+      expect(await screen.findByText(fullText("Crossroads Academy doesn't publish its tuition on its website. Please contact the school for its rates."))).toBeInTheDocument();
       expect(screen.queryByText('Tuition', { selector: '.MuiCard-root *' })).not.toBeInTheDocument();
       expect(screen.getByText('Reported to the state').closest('.MuiCard-root')).toHaveTextContent(/114.*23\/24/);
       expect(screen.queryByText('Students By Grade')).not.toBeInTheDocument();
@@ -551,7 +553,7 @@ describe('A school that opened after the latest figures', () => {
 describe('A school no longer in the state\'s list', () => {
   it('keeps its page without a box to ask about it, since the Ask has no data on it', async () => {
     await renderSchool(22);
-    expect(screen.getByText('Bluff School', { selector: 'h1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Bluff School' })).toBeInTheDocument();
     expect(screen.queryByText(/^Ask About/)).not.toBeInTheDocument();
     // Its Ask tab is greyed out, saying why
     const ask = store.getState().page.school.availablePages.find(tab => tab.shortName === 'Ask')!;
@@ -572,7 +574,7 @@ describe("The school's own Ask page", () => {
         </MemoryRouter>
       </Provider>
     );
-    expect(screen.getByText('Ask About Concord High School', { selector: 'h1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Ask About Concord High School' })).toBeInTheDocument();
     expect(screen.getByText(/^Ask about this school, or how it compares with other schools and the state\./)).toBeInTheDocument();
     // Opened without a question: examples about the school to try, its district's spending among them
     expect(screen.getByRole('button', { name: 'What do Concord High School graduates do after high school?' })).toBeInTheDocument();

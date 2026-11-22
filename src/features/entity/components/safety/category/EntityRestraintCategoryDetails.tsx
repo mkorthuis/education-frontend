@@ -13,6 +13,7 @@ import { formatFiscalYear } from '@/features/district/utils/financialDataProcess
 import { calculatePer100Students } from '@/utils/safetyCalculations';
 import { EntityKind, useCurrentEntity } from '@/features/entity/entity';
 import { SAFETY, IdFallback, safetyParams } from '@/features/entity/bindings/safety';
+import { PlaceName } from '@/components/ui/Untranslated';
 
 const ID_FALLBACK: Record<EntityKind, IdFallback> = { school: 'zero', district: 'none' };
 
@@ -113,7 +114,7 @@ const EntityRestraintCategoryDetails: React.FC<{ kind: EntityKind }> = ({ kind }
   }) => (
     <Box component="ul" sx={{ mb: 2, pl: 3 }}>
       <Typography component="li" variant="body1">
-        {entityName} Had {data.count} {type} Reports in {data.fiscalYear}
+        <PlaceName>{entityName}</PlaceName> Had {data.count} {type} Reports in {data.fiscalYear}
       </Typography>
       <Typography component="li" variant="body1">
         {isMobile ?

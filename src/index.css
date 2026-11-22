@@ -11,3 +11,11 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New",
     monospace;
 }
+
+/* Room for the spaces a translating browser drops beside a name it leaves as it is (utils/translatedPage.ts) */
+html[class*="translated-"] [data-space~="before"] {
+  margin-inline-start: 0.25em;
+}
+html[class*="translated-"] [data-space~="after"] {
+  margin-inline-end: 0.25em;
+}

@@ -16,6 +16,7 @@ import { useTheme } from '@mui/material/styles';
 import { formatFiscalYear } from '@/features/district/utils/financialDataProcessing';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
+import { PlaceName } from '@/components/ui/Untranslated';
 
 // Data type definitions
 export interface TruancyData {
@@ -188,7 +189,7 @@ const TruancyDetailsTable: React.FC<TruancyDetailsTableProps> = ({
             fontWeight: 'medium'
           }}
         >
-          {entityName || entityLabel} Students Truancy 
+          {entityName ? <PlaceName>{entityName}</PlaceName> : entityLabel} Students Truancy 
         </Typography>
         
         {/* Table with truancy details */}

@@ -5,7 +5,7 @@ import { color, radius } from '@/theme/tokens';
 import { visuallyHidden } from './visuallyHidden';
 
 interface NavCardProps {
-  title: string;
+  title: React.ReactNode;
   description?: string;
   to: string;
   /** Heading level of the title; an h3 under the page's sections */

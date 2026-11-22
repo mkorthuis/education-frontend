@@ -5,6 +5,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import { locationApi } from '@/services/api/endpoints/locations';
 import { trackEvent } from '@/utils/analytics';
 import { buildPlaceOptions, DistrictRow, PLACE_KINDS, PlaceOption, SchoolRow, searchPlaces } from './placeOptions';
+import { keepNames, PlaceName } from '@/components/ui/Untranslated';
 
 interface PlaceSearchProps {
   id: string;
@@ -70,8 +71,8 @@ const PlaceSearch: React.FC<PlaceSearchProps> = ({ id, inputRef, compact = false
       renderOption={({ key: _key, ...props }, option) => (
         <Box component="li" key={option.key} {...props} sx={{ display: 'flex !important', alignItems: 'baseline', gap: 2, py: '8px !important' }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="body1">{option.name}</Typography>
-            {option.detail && <Typography variant="body2" color="text.secondary">{option.detail}</Typography>}
+            <Typography variant="body1"><PlaceName>{option.name}</PlaceName></Typography>
+            {option.detail && <Typography variant="body2" color="text.secondary">{keepNames(option.detail, [option.town])}</Typography>}
           </Box>
           <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0, fontSize: '0.8125rem' }}>{PLACE_KINDS[option.kind]}</Typography>
         </Box>

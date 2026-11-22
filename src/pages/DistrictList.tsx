@@ -73,6 +73,8 @@ const DistrictList: React.FC = () => {
             <Link
               component={RouterLink}
               to={`/district/${district.id}`}
+              // The district's name, which a browser translating the page leaves as it is
+              translate="no"
               color="primary"
               underline="hover"
               sx={{ 

@@ -24,6 +24,7 @@ import {
   sweptCoversCost,
 } from '../../utils/stateAid';
 import CalculationTable, { CalcRow, LineDetails, StepsFold } from './CalculationTable';
+import { PlaceName, keepNames } from '@/components/ui/Untranslated';
 
 // How the adequacy aid is figured, as one equation in the town's own numbers: what an adequate education
 // costs for its students, plus the extra need and the cushions, less the statewide property tax it raises and
@@ -38,7 +39,7 @@ const MARKERS: Record<EquationLine['kind'], string> = { cost: '', need: '+', ext
 const signed = (value: number) => (value < 0 ? `−${formatDollars(-value)}` : formatDollars(value));
 
 /** The equation, a row a line: its marker, its words, its total and its amount per student */
-const Equation: React.FC<{ lines: EquationLine[]; label: string }> = ({ lines, label }) => {
+const Equation: React.FC<{ lines: EquationLine[]; label: string; names: string[] }> = ({ lines, label, names }) => {
   const perStudent = lines.some(line => line.perStudent !== null);
   return (
     <Table size="small" aria-label={label} sx={{ fontVariantNumeric: 'tabular-nums', '& td': { verticalAlign: 'top' } }}>
@@ -65,13 +66,13 @@ const Equation: React.FC<{ lines: EquationLine[]; label: string }> = ({ lines, l
                 <Typography variant="body2" sx={{ fontWeight: bold ? 600 : 400 }}>
                   {line.shortLabel ? (
                     <>
-                      <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{line.label}</Box>
-                      <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>{line.shortLabel}</Box>
+                      <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{keepNames(line.label, names)}</Box>
+                      <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>{keepNames(line.shortLabel, names)}</Box>
                     </>
-                  ) : line.label}
+                  ) : keepNames(line.label, names)}
                 </Typography>
                 {/* On phones, the lines alone */}
-                {line.detail && <Typography variant="caption" component="p" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' }, maxWidth: { xs: 560, lg: 'none' }, whiteSpace: 'pre-line' }}>{line.detail}</Typography>}
+                {line.detail && <Typography variant="caption" component="p" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' }, maxWidth: { xs: 560, lg: 'none' }, whiteSpace: 'pre-line' }}>{keepNames(line.detail, names)}</Typography>}
               </TableCell>
               <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontWeight: bold ? 600 : 400 }}>
                 {signed(line.value)}
@@ -118,7 +119,7 @@ const CostBar: React.FC<{ lines: EquationLine[]; townName: string }> = ({ lines,
         {parts.map(part => (
           <Box component="li" key={part.key} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
             <Box sx={{ width: 12, height: 12, borderRadius: 0.5, backgroundColor: part.color, opacity: part.faded ? 0.5 : 1 }} />
-            <Typography variant="caption" color="text.primary">{isMobile ? part.shortName : part.name} {barDollars(part.amount)}</Typography>
+            <Typography variant="caption" color="text.primary">{keepNames(isMobile ? part.shortName : part.name, [townName])} {barDollars(part.amount)}</Typography>
           </Box>
         ))}
       </Box>
@@ -199,15 +200,15 @@ const AdequacyAidSection: React.FC<AdequacyAidSectionProps> = ({ districtName, y
       <Typography variant="body1" sx={{ mb: 2, ...PROSE_WIDTH }}>
         {sweptOnly ? (
           <>
-            In {shortYear(year.fiscal_year)}, statewide adequacy aid is funded entirely by {taxes} (SWEPT).{' '}
+            In {shortYear(year.fiscal_year)}, statewide adequacy aid is funded entirely by {keepNames(taxes, [town.town_name])} <span translate="no">(SWEPT)</span>.{' '}
             {covered
-              ? `They raise more than the state's cost of an adequate education for ${students}, so the state pays no adequacy grant, and ${keeps}.`
+              ? keepNames(`They raise more than the state's cost of an adequate education for ${students}, so the state pays no adequacy grant, and ${keeps}.`, [town.town_name])
               : 'The state pays no adequacy grant.'}{' '}
             The adequacy aid is calculated in the steps below.
           </>
         ) : (
           <>
-            Statewide adequacy aid is funded first by {taxes} (SWEPT). It is then topped up by an adequacy grant from the
+            Statewide adequacy aid is funded first by {keepNames(taxes, [town.town_name])} <span translate="no">(SWEPT)</span>. It is then topped up by an adequacy grant from the
             state's Education Trust Fund. Both the adequacy aid and the resulting grant are calculated in the steps below.
           </>
         )}
@@ -221,7 +222,7 @@ const AdequacyAidSection: React.FC<AdequacyAidSectionProps> = ({ districtName, y
             return (
               <Chip
                 key={entry.town_id}
-                label={share ? `${entry.town_name} · ${share}` : entry.town_name}
+                label={keepNames(share ? `${entry.town_name} · ${share}` : entry.town_name, [entry.town_name])}
                 color={chosen ? 'primary' : 'default'}
                 variant={chosen ? 'filled' : 'outlined'}
                 onClick={() => setTownId(entry.town_id)}
@@ -232,14 +233,14 @@ const AdequacyAidSection: React.FC<AdequacyAidSectionProps> = ({ districtName, y
         </Box>
       )}
 
-      <Equation lines={lines} label={`How ${town.town_name}'s ${year.school_year} adequacy aid is figured`} />
+      <Equation lines={lines} label={`How ${town.town_name}'s ${year.school_year} adequacy aid is figured`} names={[town.town_name]} />
       <CostBar lines={lines} townName={town.town_name} />
 
       {split && (
         <Typography variant="body2" sx={{ mt: 2, ...PROSE_WIDTH }}>
-          {districtName} receives {percent(town.share.share_of_town) ?? 'part'} of {town.town_name}'s aid:{' '}
+          <PlaceName>{districtName}</PlaceName> receives {percent(town.share.share_of_town) ?? 'part'} of <PlaceName>{town.town_name}</PlaceName>'s aid:{' '}
           {formatDollars(town.share.adequacy_grant)} of its {formatDollars(town.town_totals.adequacy_grant)} adequacy grant and{' '}
-          {formatDollars(town.share.swept_retained)} of its {formatDollars(town.town_totals.swept)} SWEPT, as the DOE splits the town among its districts.
+          {formatDollars(town.share.swept_retained)} of its {formatDollars(town.town_totals.swept)} <span translate="no">SWEPT</span>, as the DOE splits the town among its districts.
         </Typography>
       )}
 

@@ -22,7 +22,7 @@ interface ChartHeaderProps {
   title: React.ReactNode;
   /** A shorter title for phones; phones show the title when left out */
   shortTitle?: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   /** A shorter subtitle for phones */
   shortSubtitle?: string;
   /** Leave the subtitle off on phones, where it only restates the title */

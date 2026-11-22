@@ -4,6 +4,7 @@ import { formatDollars } from '@/features/state/utils/stateMetrics';
 import { formatDollarsShort, shortYear } from '@/features/state/utils/phrases';
 import { color } from '@/theme/tokens';
 import { AID_PARTS, AidPartKey, hasEstimate, PROSE_WIDTH, StateAidRow, threeFigureDollars } from '../../utils/stateAid';
+import { PlaceName } from '@/components/ui/Untranslated';
 
 // The answer first: how much the state provided in the year, per resident student where the district is one
 // whole town, and one bar of its four parts, with a bracket over the two that make up its adequacy aid (the
@@ -39,11 +40,11 @@ const StateAidSummary: React.FC<StateAidSummaryProps> = ({ districtName, row, st
     <Box>
       <Typography variant="body1" sx={PROSE_WIDTH}>
         {row.complete ? (
-          <>The state provided {districtName} <strong>{amount}</strong> in {shortYear(row.year)}.{perStudent}</>
+          <>The state provided <PlaceName>{districtName}</PlaceName> <strong>{amount}</strong> in {shortYear(row.year)}.{perStudent}</>
         ) : !missing && hasEstimate(row) ? (
-          <>The state is expected to provide {districtName} about <strong>{amount}</strong> in {shortYear(row.year)}.{perStudent}</>
+          <>The state is expected to provide <PlaceName>{districtName}</PlaceName> about <strong>{amount}</strong> in {shortYear(row.year)}.{perStudent}</>
         ) : (
-          <>So far, the state has provided {districtName} <strong>{amount}</strong> for {shortYear(row.year)}. Its {missing} state aid isn't in yet.</>
+          <>So far, the state has provided <PlaceName>{districtName}</PlaceName> <strong>{amount}</strong> for {shortYear(row.year)}. Its {missing} state aid isn't in yet.</>
         )}
       </Typography>
       <Box aria-hidden sx={{ mt: 2, maxWidth: 760 }}>

@@ -102,7 +102,7 @@ const ContactInformation: React.FC = () => {
             
             return (
               <Typography key={school.id} variant="body1">
-                <Link to={`/school/${school.id}/contact`} style={{ textDecoration: 'none', color: 'primary.main' }}>
+                <Link to={`/school/${school.id}/contact`} translate="no" style={{ textDecoration: 'none', color: 'primary.main' }}>
                   {school.name}
                 </Link>
                 {gradesDisplay && ` (${gradesDisplay})`}
