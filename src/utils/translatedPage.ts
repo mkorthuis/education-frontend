@@ -6,7 +6,7 @@
  * figure) changes nothing anyone sees, and moving or removing it throws, so the whole site shows
  * "Something went wrong". So each dropped text is remembered with the element put in its place, and
  * when React reaches for it, it goes back in that element's place first, to change as React asks and
- * be translated again. See https://github.com/facebook/react/issues/11538.
+ * be translated again. See https://github.com/react/react/issues/11538.
  */
 
 /** Each text the translator dropped, and the element it put in its place */

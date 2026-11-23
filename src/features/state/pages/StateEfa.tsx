@@ -31,7 +31,7 @@ import { EFA_AID_LABELS, plainLabel, titleCase } from '../utils/labels';
 import { asFraction, COUNT, DOLLARS, downloadWorkbook, ExcelSheet, notesSheet, PERCENT } from '../utils/excel';
 
 const PAGE = PAGE_REGISTRY.state.efa;
-const DOE_EFA_URL = 'https://education.nh.gov/pathways-education/education-freedom-accounts';
+const DOE_EFA_URL = 'https://www.education.nh.gov/pathways-education/education-freedom-accounts';
 const CSF_EFA_URL = 'https://nh.scholarshipfund.org/apply/nh-education-freedom-accounts';
 
 // Lighter tints of the first two series colors, for the statewide lines
