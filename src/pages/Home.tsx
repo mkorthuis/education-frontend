@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
-import { Box, GlobalStyles, Link, List, ListItemButton, ListItemText, Typography } from '@mui/material';
+import { Box, GlobalStyles, Link, List, ListItem, ListItemButton, ListItemText, Typography } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { NavCard, NavCardGrid, SectionHeading, visuallyHidden } from '@/components/ds';
 import { PAGE_REGISTRY } from '@/routes/pageRegistry';
@@ -119,14 +119,16 @@ export default function Home() {
             {/* Wider screens: a row for each, with what it lists */}
             <List aria-labelledby="browse-heading" disablePadding sx={{ display: { xs: 'none', sm: 'block' }, border: 1, borderColor: 'divider', borderRadius: radius.card, overflow: 'hidden' }}>
               {BROWSE.map((item, index) => (
-                <ListItemButton key={item.to} component={RouterLink} to={item.to} divider={index < BROWSE.length - 1} sx={{ minHeight: 44, gap: 1 }}>
-                  <ListItemText
-                    primary={item.title}
-                    secondary={item.description}
-                    primaryTypographyProps={{ sx: { color: 'primary.dark', fontWeight: 500 } }}
-                  />
-                  <ChevronRightIcon aria-hidden fontSize="small" color="action" />
-                </ListItemButton>
+                <ListItem key={item.to} disablePadding>
+                  <ListItemButton component={RouterLink} to={item.to} divider={index < BROWSE.length - 1} sx={{ minHeight: 44, gap: 1 }}>
+                    <ListItemText
+                      primary={item.title}
+                      secondary={item.description}
+                      primaryTypographyProps={{ sx: { color: 'primary.dark', fontWeight: 500 } }}
+                    />
+                    <ChevronRightIcon aria-hidden fontSize="small" color="action" />
+                  </ListItemButton>
+                </ListItem>
               ))}
             </List>
           </Box>

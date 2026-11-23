@@ -113,6 +113,8 @@ describe('Ask page', { timeout: 15000 }, () => {
     // The question is the heading of its answer, and has focus
     expect(screen.getByRole('heading', { name: 'How much does Concord spend per student?' })).toHaveFocus();
     expect(screen.getByRole('link', { name: /Concord School District: Financials/ })).toHaveAttribute('href', '/district/111/financials');
+    // Each link is an item of its list, so screen readers count them right
+    expect(screen.getByRole('link', { name: /Concord School District: Financials/ }).closest('li')?.parentElement?.tagName).toBe('UL');
     // Announced a moment later, so a repeated message is read again
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Answer ready.'));
     // The field is empty and ready for the next question
@@ -278,6 +280,7 @@ describe('Ask page', { timeout: 15000 }, () => {
     expect(within(law).getByText('The 48-hour deadline to tell both families')).toBeInTheDocument();
     expect(within(law).getByText('The 5-school-day investigation start')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /opens in a new tab/ })).toHaveLength(2);
+    screen.getAllByRole('link', { name: /opens in a new tab/ }).forEach(link => expect(link.parentElement?.tagName).toBe('LI'));
     expect(screen.getByText('picnh.org')).toBeInTheDocument();
   });
 
@@ -451,7 +454,11 @@ describe('Home page', () => {
     expect(screen.getByRole('heading', { name: 'Or Try Asking a Question' })).toBeInTheDocument();
     expect(screen.getByLabelText('District or school')).toBeInTheDocument();
     // Phones get plain links and wider screens a list; jsdom applies neither breakpoint, so both are here
-    screen.getAllByRole('link', { name: /All Districts/ }).forEach(link => expect(link).toHaveAttribute('href', '/districts'));
+    screen.getAllByRole('link', { name: /All Districts/ }).forEach(link => {
+      expect(link).toHaveAttribute('href', '/districts');
+      // An item of its list, so screen readers count the three right
+      expect(link.closest('li')?.parentElement?.tagName).toBe('UL');
+    });
   });
 
   it('asks from the home page taking more time when it is switched on', async () => {

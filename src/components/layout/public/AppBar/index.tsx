@@ -82,12 +82,13 @@ const AppBar: React.FC = () => {
               <MenuIcon />
             </IconButton>
 
-            {/* Page Title */}
-            <Link to="/" style={{ textDecoration: 'none' }}>
+            {/* Page Title: on phones it scales with the screen, so the search button beside it stays in
+                view down to 320px (WCAG reflow); the link can shrink, with the name cut short, as a last resort */}
+            <Link to="/" style={{ textDecoration: 'none', minWidth: 0 }}>
               <Typography
                 variant="h5"
                 noWrap
-                sx={{ flexGrow: isMediumOrLarger ? 0 : 1, color: 'white', fontWeight: 'bold' }}
+                sx={{ flexGrow: isMediumOrLarger ? 0 : 1, color: 'white', fontWeight: 'bold', fontSize: { xs: 'clamp(1.125rem, 5.5vw, 1.5rem)', md: '1.5rem' } }}
               >
                 NH Education Facts
               </Typography>

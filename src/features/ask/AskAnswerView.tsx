@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Box, Button, CircularProgress, List, ListItemButton, Skeleton, Typography, useMediaQuery } from '@mui/material';
+import { Box, Button, CircularProgress, List, ListItem, ListItemButton, Skeleton, Typography, useMediaQuery } from '@mui/material';
 import HourglassEmptyOutlinedIcon from '@mui/icons-material/HourglassEmptyOutlined';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
@@ -89,30 +89,31 @@ const OutsideSources: React.FC<{ sources: AskSource[] }> = ({ sources }) => (
     <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>The laws, studies and organizations this answer draws on, and what each one supports.</Typography>
     <List disablePadding sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
       {sources.map((source, index) => (
-        <ListItemButton
-          key={source.url}
-          component="a"
-          href={source.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          divider={index < sources.length - 1}
-          sx={{ minHeight: 44, gap: 1, alignItems: 'flex-start' }}
-        >
-          <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-            <Box component="span" sx={{ display: 'block', color: 'primary.dark', textDecoration: 'underline', overflowWrap: 'anywhere' }}>
-              {source.label}
+        <ListItem key={source.url} disablePadding>
+          <ListItemButton
+            component="a"
+            href={source.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            divider={index < sources.length - 1}
+            sx={{ minHeight: 44, gap: 1, alignItems: 'flex-start' }}
+          >
+            <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+              <Box component="span" sx={{ display: 'block', color: 'primary.dark', textDecoration: 'underline', overflowWrap: 'anywhere' }}>
+                {source.label}
+              </Box>
+              {(source.reasons ?? []).map(reason => (
+                // Plain text only: the reasons are written by AI
+                <Box key={reason} component="span" sx={{ display: 'block', typography: 'body2', color: 'text.primary', mt: 0.25 }}>{reason}</Box>
+              ))}
+              <Box component="span" sx={{ display: 'block', typography: 'body2', color: 'text.secondary' }}>
+                {source.site}{source.as_of ? ` · checked ${CHECKED.format(new Date(`${source.as_of}T00:00:00`))}` : ''}
+              </Box>
             </Box>
-            {(source.reasons ?? []).map(reason => (
-              // Plain text only: the reasons are written by AI
-              <Box key={reason} component="span" sx={{ display: 'block', typography: 'body2', color: 'text.primary', mt: 0.25 }}>{reason}</Box>
-            ))}
-            <Box component="span" sx={{ display: 'block', typography: 'body2', color: 'text.secondary' }}>
-              {source.site}{source.as_of ? ` · checked ${CHECKED.format(new Date(`${source.as_of}T00:00:00`))}` : ''}
-            </Box>
-          </Box>
-          <OpenInNewIcon aria-hidden fontSize="small" sx={{ mt: 0.25, color: 'action.active' }} />
-          <Box component="span" sx={visuallyHidden}>(opens in a new tab)</Box>
-        </ListItemButton>
+            <OpenInNewIcon aria-hidden fontSize="small" sx={{ mt: 0.25, color: 'action.active' }} />
+            <Box component="span" sx={visuallyHidden}>(opens in a new tab)</Box>
+          </ListItemButton>
+        </ListItem>
       ))}
     </List>
   </Box>
@@ -190,16 +191,17 @@ const AskAnswerView: React.FC<AskAnswerViewProps> = ({ answer, onAsk }) => {
               </Typography>
               <List disablePadding sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
                 {answer.references.map((reference, index) => (
-                  <ListItemButton
-                    key={reference.path}
-                    component={RouterLink}
-                    to={reference.path}
-                    divider={index < answer.references.length - 1}
-                    sx={{ minHeight: 44, gap: 1, color: 'primary.dark', textDecoration: 'underline' }}
-                  >
-                    <Box component="span" sx={{ flex: 1 }}>{reference.label}</Box>
-                    <ChevronRightIcon aria-hidden fontSize="small" />
-                  </ListItemButton>
+                  <ListItem key={reference.path} disablePadding>
+                    <ListItemButton
+                      component={RouterLink}
+                      to={reference.path}
+                      divider={index < answer.references.length - 1}
+                      sx={{ minHeight: 44, gap: 1, color: 'primary.dark', textDecoration: 'underline' }}
+                    >
+                      <Box component="span" sx={{ flex: 1 }}>{reference.label}</Box>
+                      <ChevronRightIcon aria-hidden fontSize="small" />
+                    </ListItemButton>
+                  </ListItem>
                 ))}
               </List>
             </Box>

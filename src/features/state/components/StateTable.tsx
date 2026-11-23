@@ -278,7 +278,12 @@ function StateTable<T>({
           Swipe the table sideways to see more columns <span aria-hidden>→</span>
         </Typography>
       )}
-      <TableContainer ref={containerRef} sx={tableStyles.container}>
+      {/* A table wider than the screen can be reached and scrolled from the keyboard too (WCAG 2.1.1) */}
+      <TableContainer
+        ref={containerRef}
+        sx={{ ...tableStyles.container, '&:focus-visible': { outline: theme => `2px solid ${theme.palette.primary.dark}`, outlineOffset: 2 } }}
+        {...(scrolls && { tabIndex: 0, role: 'region', ...(title ? { 'aria-labelledby': titleId } : { 'aria-label': caption ?? 'Table' }) })}
+      >
         <Table size="small" aria-labelledby={title ? titleId : undefined}>
           {!title && caption && <Box component="caption" sx={visuallyHidden}>{caption}</Box>}
           <TableHead sx={tableStyles.head}>
