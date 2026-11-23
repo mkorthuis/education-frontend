@@ -73,7 +73,8 @@ const usePageTracking = (): void => {
     // @ts-ignore
     window.gtag = gtag;
     window.gtag('js', new Date() as any);
-    window.gtag('config', GA_MEASUREMENT_ID);
+    // The page_view below counts every page, the first included; Google's own would count it twice
+    window.gtag('config', GA_MEASUREMENT_ID, { send_page_view: false });
   }, []);
 
   // The page's name alone, so analytics groups each kind of page together
