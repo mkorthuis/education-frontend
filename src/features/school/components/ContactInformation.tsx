@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Typography, Divider, CircularProgress, Link as MuiLink } from '@mui/material';
 import { useAppSelector } from '@/store/hooks';
 import { sortStaffByTypeAndName } from '@/utils/formatting';
+import { principalName } from '../utils/labels';
 import { 
   isCharterSchool,
   selectCurrentSchool, 
@@ -93,7 +94,7 @@ const ContactInformation: React.FC = () => {
         <Typography variant="body1" >{getSchoolAddress()}</Typography>
         <Typography variant="body1" gutterBottom>{school.phone}</Typography>
         <Typography variant="body1" sx={{fontWeight: 'bold'}} >Principal</Typography>
-        <Typography variant="body1" >{school.principal_first_name} {school.principal_last_name}</Typography>
+        <Typography variant="body1" >{principalName(school)}</Typography>
         <Typography variant="body1" gutterBottom><a href={`mailto:${school.email}`}>{school.email}</a></Typography>
         <Typography variant="body1" sx={{fontWeight: 'bold'}}>School Website</Typography>
         <Typography variant='body1'>{school.webpage ? (

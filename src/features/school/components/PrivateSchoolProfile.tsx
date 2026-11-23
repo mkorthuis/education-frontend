@@ -21,6 +21,7 @@ import { usePrivateSchoolData } from '../hooks/usePrivateSchoolData';
 import { hostedLocation } from './hostedLocation';
 import { enrollmentYears, privateSchoolTileGroups, studentsByYear } from '../utils/privateKeyFigures';
 import { latestTuition, longDate, privateSchoolLabel, rateCost, rateKind } from '../utils/privateSchool';
+import { principalName } from '../utils/labels';
 
 // A private school's page: one page, not the public school's overview and its tabs, since the state
 // collects so little from private schools that most tabs would be empty. Its facts from the state's
@@ -166,7 +167,7 @@ const Enrollment: React.FC<{ students: YearValue[]; enrollment: PrivateSchoolEnr
 // ---------------------------------------------------------------- Contact
 
 const Contact: React.FC<{ school: School }> = ({ school }) => {
-  const principal = [school.principal_first_name, school.principal_last_name].filter(Boolean).join(' ');
+  const principal = principalName(school);
   return (
     <Box sx={{ mb: { xs: 2.5, sm: 4 } }}>
       {school.address1 && <Typography variant="body1">{school.address1}</Typography>}

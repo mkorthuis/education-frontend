@@ -11,6 +11,15 @@ export const SCHOOL_PAGE_DESCRIPTIONS: Record<string, string> = {
   contact: 'Principal, address and phone',
 };
 
+/**
+ * The principal's name as a page shows it. The state's list marks a vacant post with "Vacant" for
+ * each part of the name, shown once: "Vacant", not "Vacant Vacant".
+ */
+export const principalName = (school: Pick<School, 'principal_first_name' | 'principal_last_name'>): string => {
+  const parts = [school.principal_first_name, school.principal_last_name].map(part => part?.trim()).filter(Boolean) as string[];
+  return parts.length > 0 && parts.every(part => /^vacant$/i.test(part)) ? 'Vacant' : parts.join(' ');
+};
+
 /** What a public charter school is, in the line under its name */
 export const CHARTER_SCHOOL_LABEL = 'Public charter school';
 
