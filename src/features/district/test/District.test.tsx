@@ -333,8 +333,8 @@ describe("The district's own Ask page", () => {
 describe('Where a district sends its students', () => {
   it('lists the schools its students attend for the grades it does not run, with the grades and terms', async () => {
     await renderDistrict(327);
-    expect(await screen.findByText(fullText('Where Lyme Sends Its Students'), {}, TIMEOUT)).toBeInTheDocument();
-    const cards = within(nav('Where Lyme sends its students')).getAllByRole('link');
+    expect(await screen.findByText(fullText('Schools Lyme Sends Students'), {}, TIMEOUT)).toBeInTheDocument();
+    const cards = within(nav('Schools Lyme sends students')).getAllByRole('link');
     expect(cards.map(card => card.getAttribute('href'))).toEqual(['/school/20240', '/district/295', 'https://www.thetfordacademy.org/']);
     // A school, by name
     expect(cards[0]).toHaveTextContent('Hanover High SchoolGrades 9–12 · Tuition contract through June 2034');
@@ -348,7 +348,7 @@ describe('Where a district sends its students', () => {
   it("isn't shown for a district that sends its students nowhere else", async () => {
     await renderDistrict(111);
     await screen.findByText(fullText('SAU 8 · Serves Concord · Grades PK-12 · 2 schools'), {}, TIMEOUT);
-    expect(screen.queryByText(fullText(/Sends Its Students/))).not.toBeInTheDocument();
+    expect(screen.queryByText(fullText(/Sends Students/))).not.toBeInTheDocument();
   });
 });
 
