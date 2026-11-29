@@ -35,6 +35,10 @@ export const locationApi = {
     // ID-based endpoints
     getDistrictById: (id: number, forceRefresh = false) => 
         fetchData(buildLocationUrl(`district/${id}`), forceRefresh),
+
+    // Where a district sends its students for the grades it doesn't run, with the schools they attend
+    getDistrictReceiving: (id: number, forceRefresh = false) =>
+        fetchData(buildLocationUrl(`district/${id}/receiving`), forceRefresh),
     
     getSchoolById: (id: number, forceRefresh = false) => 
         fetchData(buildLocationUrl(`school/${id}`), forceRefresh),

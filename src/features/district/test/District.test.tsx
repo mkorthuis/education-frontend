@@ -8,7 +8,7 @@ import { fetchAllDistrictData } from '@/store/slices/locationSlice';
 import { fixtureFor } from '@/features/state/test/stateApiFixtures';
 import AskPage from '@/features/ask/AskPage';
 import District from '../pages/District';
-import { districtFacts, districtPhoneTitle, listNames } from '../utils/labels';
+import { districtFacts, districtPhoneTitle, gradeRange, listNames, serviceTerms } from '../utils/labels';
 import { fullText } from '@/test/fullText';
 
 vi.mock('@/services/api/utils/apiUtils', async (importOriginal) => {
@@ -104,8 +104,22 @@ const DISTRICTS: Record<number, Record<string, unknown>> = {
     'education-freedom-account/entry': [],
     'staff/district/teacher-average-salary': [{ id: 3, district_id: 327, year: 2026, salary: 85054 }],
     'assessment/district': [result(327, 2015, 1, 69), result(327, 2026, 1, null, 'SCORE_OVER_90'), result(327, 2026, 2, 85)],
+    'location/district/327/receiving': [
+      receiving({ grade_low: 9, grade_high: 12, arrangement: 'tuition_contract', starts: '2026-07-01', ends: '2034-06-30',
+        receiving_district_id: 142, receiving_district_name: 'Dresden', schools: [{ id: 20240, name: 'Hanover High School', grade_low: 9, grade_high: 12 }] }),
+      receiving({ grade_low: 9, grade_high: 12, arrangement: 'choice', receiving_district_id: 295, receiving_district_name: 'Lebanon',
+        schools: [1, 2, 3, 4].map(n => ({ id: n, name: `Lebanon School ${n}`, grade_low: 9, grade_high: 12 })) }),
+      receiving({ grade_low: 9, grade_high: 12, arrangement: 'tuition_contract', starts: '2027-07-01', ends: '2037-06-30', upcoming: true,
+        outside_school_name: 'Thetford Academy', outside_school_state: 'VT', outside_school_url: 'https://www.thetfordacademy.org/' }),
+    ],
   },
 };
+
+// One of a district's arrangements (location/district/:id/receiving), with the fields it doesn't set left empty
+function receiving(fields: Record<string, unknown>) {
+  return { starts: null, ends: null, upcoming: false, source_url: 'https://example.org/contract', receiving_district_id: null,
+    receiving_district_name: null, outside_school_name: null, outside_school_state: null, outside_school_url: null, schools: [], ...fields };
+}
 
 // The state's lists of charter and private schools (location/school?kind=...), by kind; none unless a test sets them
 let schoolsByKind: Record<string, unknown[]> = {};
@@ -115,7 +129,9 @@ const respond = (url: string): unknown => {
   const path = rawPath.replace(/^\/api\/v1\//, '');
   const kind = new URLSearchParams(query).get('kind');
   if (path === 'location/school' && kind) return schoolsByKind[kind] ?? [];
-  const districtId = Number(new URLSearchParams(query).get('district_id') ?? path.match(/^location\/district\/(\d+)$/)?.[1]);
+  const districtId = Number(new URLSearchParams(query).get('district_id') ?? path.match(/^location\/district\/(\d+)(\/receiving)?$/)?.[1]);
+  // Where a district sends its students: nowhere, unless its fixture says
+  if (path.endsWith('/receiving')) return DISTRICTS[districtId]?.[path] ?? [];
   return DISTRICTS[districtId]?.[path] ?? fixtureFor(url);
 };
 
@@ -314,7 +330,43 @@ describe("The district's own Ask page", () => {
   });
 });
 
+describe('Where a district sends its students', () => {
+  it('lists the schools its students attend for the grades it does not run, with the grades and terms', async () => {
+    await renderDistrict(327);
+    expect(await screen.findByText(fullText('Where Lyme Sends Its Students'), {}, TIMEOUT)).toBeInTheDocument();
+    const cards = within(nav('Where Lyme sends its students')).getAllByRole('link');
+    expect(cards.map(card => card.getAttribute('href'))).toEqual(['/school/20240', '/district/295', 'https://www.thetfordacademy.org/']);
+    // A school, by name
+    expect(cards[0]).toHaveTextContent('Hanover High SchoolGrades 9–12 · Tuition contract through June 2034');
+    // A district with more schools for the grades than a few: the district
+    expect(cards[1]).toHaveTextContent("Lebanon School DistrictGrades 9–12 · Families' choice");
+    // A school outside the state, signed to start later: its own site, in a new tab
+    expect(cards[2]).toHaveTextContent('Thetford Academy (Vermont)Grades 9–12 · Tuition contract from July 2027(opens in a new tab)');
+    expect(cards[2]).toHaveAttribute('target', '_blank');
+  });
+
+  it("isn't shown for a district that sends its students nowhere else", async () => {
+    await renderDistrict(111);
+    await screen.findByText(fullText('SAU 8 · Serves Concord · Grades PK-12 · 2 schools'), {}, TIMEOUT);
+    expect(screen.queryByText(fullText(/Sends Its Students/))).not.toBeInTheDocument();
+  });
+});
+
 describe('District labels', () => {
+  it('writes a range of grades, kindergarten as K', () => {
+    expect(gradeRange(0, 6)).toBe('Grades K–6');
+    expect(gradeRange(9, 12)).toBe('Grades 9–12');
+    expect(gradeRange(6, 6)).toBe('Grade 6');
+  });
+
+  it('gives the terms students attend on: until when, from when, or just the arrangement', () => {
+    const terms = (fields: Partial<Parameters<typeof serviceTerms>[0]>) => serviceTerms({ arrangement: 'tuition_contract', starts: null, ends: null, upcoming: false, ...fields });
+    expect(terms({ ends: '2034-06-30' })).toBe('Tuition contract through June 2034');
+    expect(terms({ starts: '2027-07-01', ends: '2037-06-30', upcoming: true })).toBe('Tuition contract from July 2027');
+    expect(terms({ arrangement: 'area_agreement', ends: '2046-06-30' })).toBe('AREA agreement through June 2046');
+    expect(terms({ arrangement: 'cooperative' })).toBe('Member of the cooperative');
+  });
+
   it('lists names with "and" before the last', () => {
     expect(listNames(['Concord'])).toBe('Concord');
     expect(listNames(['Hampton', 'Hampton Falls'])).toBe('Hampton and Hampton Falls');

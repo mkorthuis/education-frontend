@@ -48,6 +48,35 @@ export const districtFacts = ({ sauId, towns, grades = [], schoolCount, phone = 
   return facts;
 };
 
+/** A range of grades, kindergarten as K: "Grade 6", "Grades K–6", "Grades 9–12" */
+export const gradeRange = (low: number, high: number): string => {
+  const grade = (number: number) => (number === 0 ? 'K' : String(number));
+  return low === high ? `Grade ${grade(low)}` : `Grades ${grade(low)}–${grade(high)}`;
+};
+
+// How a district's students come to attend a school it doesn't run, in a few words
+const ARRANGEMENTS: Record<string, string> = {
+  tuition_contract: 'Tuition contract',
+  area_agreement: 'AREA agreement',
+  cooperative: 'Member of the cooperative',
+  choice: "Families' choice",
+  no_contract: 'Tuition, no contract',
+  interstate_district: 'Interstate district',
+  joint_maintenance: 'Joint maintenance agreement',
+};
+
+const monthYear = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+/**
+ * The terms a district's students attend a school on: "Tuition contract through June 2034", or "Tuition contract
+ * from July 2027" for one signed that hasn't started. One without an end date shows none.
+ */
+export const serviceTerms = ({ arrangement, starts, ends, upcoming }: { arrangement: string; starts: string | null; ends: string | null; upcoming: boolean }): string => {
+  const kind = ARRANGEMENTS[arrangement] ?? arrangement;
+  if (upcoming && starts) return `${kind} from ${monthYear(starts)}`;
+  return ends ? `${kind} through ${monthYear(ends)}` : kind;
+};
+
 /**
  * The schools in a district's towns that it doesn't run, which its overview lists after its own:
  * each kind under its label ("Private Schools in Concord"), saying what they are

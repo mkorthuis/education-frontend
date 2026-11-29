@@ -21,13 +21,16 @@ interface NavCardProps {
   inline?: boolean;
 }
 
+const actionSx = { height: '100%', '& .MuiCardActionArea-focusHighlight': { opacity: 0 } };
+
 // A standard card's content height, padding included: the title line (20px on phones, 24px wider)
 // and the description line (18px, 20px), so an inline card matches it
 const STANDARD_HEIGHT = { xs: 8 + 20 + 18 + 8, sm: 16 + 24 + 20 + 16 };
 
 /**
- * A grey card that opens another page: a dark title and a one-line description, no arrow. A
- * disabled card stays in its place, faded as the section tabs fade a disabled tab.
+ * A grey card that opens another page, or another site (a full address) in a new tab: a dark title
+ * and a one-line description, no arrow. A disabled card stays in its place, faded as the section
+ * tabs fade a disabled tab.
  */
 export const NavCard: React.FC<NavCardProps> = ({ title, description, to, component = 'h3', disabled = false, disabledReason, inline = false }) => {
   // Tighter on phones, so a column of them doesn't push the page's figures down
@@ -70,8 +73,13 @@ export const NavCard: React.FC<NavCardProps> = ({ title, description, to, compon
           : { transition: 'background-color 120ms', '&:hover, &:focus-within': { backgroundColor: color.surfaceSubtleHover } }),
       }}
     >
-      {disabled ? content : (
-        <CardActionArea component={Link} to={to} sx={{ height: '100%', '& .MuiCardActionArea-focusHighlight': { opacity: 0 } }}>
+      {disabled ? content : /^https?:\/\//.test(to) ? (
+        <CardActionArea component="a" href={to} target="_blank" rel="noopener noreferrer" sx={actionSx}>
+          {content}
+          <Box component="span" sx={visuallyHidden}>(opens in a new tab)</Box>
+        </CardActionArea>
+      ) : (
+        <CardActionArea component={Link} to={to} sx={actionSx}>
           {content}
         </CardActionArea>
       )}
