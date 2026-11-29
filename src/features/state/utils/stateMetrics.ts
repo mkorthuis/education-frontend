@@ -79,13 +79,13 @@ export const changeFrom = (series: YearValue[], fromYear: number): Change | null
 };
 
 /** Percent change from `then` to `now`; null when there's nothing (or zero) to compare with. */
-// The year key-figure tiles compare with when their data goes back that far (2014-15, or the class
-// of 2015), as on the statewide pages; tiles whose data starts later use their earliest year in the
-// last ten
-export const TILE_SINCE_YEAR = 2015;
+// The year key-figure tiles compare with when their data goes back that far (2015-16, or the class
+// of 2016), on the state, district and school overviews; tiles whose data starts later use their
+// earliest year in the last ten
+export const TILE_SINCE_YEAR = 2016;
 const TILE_TREND_YEARS = 10;
 
-/** A tile's change: since 2014-15 when the series has it, otherwise over the last ten years. */
+/** A tile's change: since 2015-16 when the series has it, otherwise over the last ten years. */
 export const tileChange = (series: YearValue[]): Change | null =>
   changeFrom(series, TILE_SINCE_YEAR) ?? changeSince(series, TILE_TREND_YEARS);
 

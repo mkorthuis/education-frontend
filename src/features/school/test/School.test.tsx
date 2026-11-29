@@ -179,7 +179,7 @@ const FIXTURES: Record<string, unknown> = {
   'location/town?district_id=1025': [],
   'location/sau?district_id=1025': [{ id: 1024, name: 'Crossroads Academy' }],
   'safety/private-school/restraint-seclusion?school_id=20290': privateReports(20290, [221, 263, 272, 318, 346, 336]),
-  'enrollment/private-school?school_id=20290': privateEnrollment(20290, { 2015: { 3: 100, 14: 98 }, 2026: { 1: 17, 2: 17, 3: 17, 14: 258 } }),
+  'enrollment/private-school?school_id=20290': privateEnrollment(20290, { 2016: { 3: 100, 14: 98 }, 2026: { 1: 17, 2: 17, 3: 17, 14: 258 } }),
   'enrollment/private-school/survey?school_id=20290': privateSurvey(20290, 2024, { teachers_fte: 27.8, students_per_teacher: 11.65, seniors_prior_year: 30, to_four_year_college_pct: 73 }),
   'finance/private-school/990?school_id=20290': form990(20290, 'own_return', {
     total_revenue: 4449722, prior_total_revenue: 4137562, contributions: 282679, total_expenses: 4011237,
@@ -393,7 +393,7 @@ describe('A private school', () => {
     expect(screen.getByText('About Private Schools')).toBeInTheDocument();
     expect(screen.getByText(/^Data about private schools is limited\. .* Please contact the private school for more information\.$/)).toBeInTheDocument();
     // Its students from the state's enrollment report, once its figures have loaded
-    expect((await screen.findByText('Reported to the state')).closest('.MuiCard-root')).toHaveTextContent(/309.*25\/26.*Since 14\/15/);
+    expect((await screen.findByText('Reported to the state')).closest('.MuiCard-root')).toHaveTextContent(/309.*25\/26.*Since 15\/16/);
     const efaStudents = screen.getByText('Students Using an EFA').closest('.MuiCard-root');
     expect(efaStudents).toHaveTextContent(/183.*2025.*From the EFA program/);
     expect(efaStudents).not.toHaveTextContent(/Calendar year|draft/);
@@ -436,7 +436,7 @@ describe('A private school', () => {
       'Students', 'Students by Grade', 'Tuition', 'EFA Payments', 'EFA Students', 'Private School Survey', 'Finances', 'Safety', 'Notes',
     ]);
     const sheet = (name: string) => sheets.find(one => one.name === name)!;
-    expect(sheet('Students').rows).toEqual([['2014-15', 198], ['2025-26', 309]]);
+    expect(sheet('Students').rows).toEqual([['2015-16', 198], ['2025-26', 309]]);
     expect(sheet('Tuition').rows[0]).toEqual(['2026-27', 'Kindergarten Readiness', '', 9700, 800, 10500, '']);
     expect(sheet('Finances').rows[0].slice(0, 4)).toEqual(['June 30, 2025', '990', 4449722, 3737361]);
   });

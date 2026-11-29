@@ -184,7 +184,7 @@ const DistrictOverview: React.FC<{ district: District; towns: Town[]; schools: S
           </OverviewSection>
         )}
 
-        {/* Each tile: the figure and its year, the change since 2014-15 (green where the change is good,
+        {/* Each tile: the figure and its year, the change since 2015-16 (green where the change is good,
             red where it's bad), a trend line, and the state's figure for the same year */}
         <OverviewSection id="key-figures-heading" title="Key District Figures" wide>
           {status === 'loading' && <KeyFiguresLoading groups={GROUPS} />}

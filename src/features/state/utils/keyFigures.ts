@@ -58,7 +58,7 @@ export interface StateKeyFigures {
 }
 
 export const stateKeyFigures = (rows: StateFigureRows): StateKeyFigures => {
-  // Proficiency compares with 2014-15 like the other tiles, across the 2017-18 change of state test
+  // Proficiency compares with 2015-16 like the other tiles, across the 2017-18 change of state test
   const proficiency = proficiencyBySubject(rows.assessments, ALL_STUDENTS_SUBGROUP_ID);
   return {
     // Students: October 1 enrollment in every public school, the latest count

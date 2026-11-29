@@ -98,6 +98,7 @@ describe('State pages', () => {
     expect(gradTile.getByText('Graduation Rate')).toBeInTheDocument();
     expect(screen.getByText('Total Spending')).toBeInTheDocument();
     expect(screen.getByText("EFA's")).toBeInTheDocument();
+    // The fixtures skip 2015-16, so the tiles compare over the last ten years, from 2014-15 (tileChange's tests cover 2015-16)
     expect(gradTile.getByText('Since 14/15')).toBeInTheDocument();
     expect(screen.getByText('Teachers').closest('a')).not.toHaveTextContent('students per teacher');
     expect(screen.queryByText(/estimated state aid/)).not.toBeInTheDocument();

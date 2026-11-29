@@ -200,7 +200,7 @@ const SchoolOverview: React.FC<SchoolOverviewProps> = ({ school, district, schoo
           </OverviewSection>
         )}
 
-        {/* Each tile: the figure and its year, the change since 2014-15 (green where the change is good,
+        {/* Each tile: the figure and its year, the change since 2015-16 (green where the change is good,
             red where it's bad), a trend line, and the district's and state's figures for the same year */}
         <OverviewSection id="key-figures-heading" title="Key School Figures" wide>
           {status === 'loading' && <KeyFiguresLoading groups={[undefined]} />}
