@@ -113,8 +113,8 @@ const ReceivingSchools: React.FC<{ name: string; arrangements: ReceivingArrangem
   });
   return (
     <>
-      <GroupLabel>Schools <PlaceName>{name}</PlaceName> Sends Students</GroupLabel>
-      <NavCardGrid label={`Schools ${name} sends students`} wideColumns={2} sx={PHONE_SPACING.section}>
+      <GroupLabel><PlaceName>{name}</PlaceName>'s Receiving Schools</GroupLabel>
+      <NavCardGrid label={`${name}'s receiving schools`} wideColumns={2} sx={PHONE_SPACING.section}>
         {cards.map(({ key, ...card }) => <NavCard key={key} {...card} />)}
       </NavCardGrid>
     </>
