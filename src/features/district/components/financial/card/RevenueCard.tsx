@@ -12,7 +12,7 @@ import {
   selectAdjustForInflation
 } from '@/store/slices/financeSlice';
 import { formatCompactNumber } from '@/utils/formatting';
-import { formatFiscalYear } from '../../../utils/financialDataProcessing';
+import { comparisonStartYear, formatFiscalYear, yearsLabel } from '../../../utils/financialDataProcessing';
 import { FISCAL_YEAR } from '@/utils/environment';
 import RevenuePieChart from './RevenuePieChart';
 import RevenueFundingComparisonTable from './RevenueFundingComparisonTable';
@@ -79,16 +79,20 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
   const revenueEntryTypes = useAppSelector(selectRevenueEntryTypes);
   const stateRevenueAllData = useAppSelector(selectStateRevenueAllData);
   
-  // Get revenue data for current year and previous years
+  // Get revenue data for the current year, the year before, and the year the longest comparison starts:
+  // ten years back, or the district's earliest report since then
   const currentYear = parseInt(FISCAL_YEAR);
   const previousYear = (currentYear - 1).toString();
-  const tenYearsAgo = (currentYear - 10).toString();
-  
+  const hasPreviousYear = Boolean(financialReports[previousYear]);
+  const startYear = comparisonStartYear(Object.keys(financialReports), currentYear);
+  const startYearKey = startYear?.toString() ?? '';
+  const yearsCompared = startYear !== null ? currentYear - startYear : null;
+
   const totalCurrentRevenues = useAppSelector(state => selectTotalRevenuesByYear(state, FISCAL_YEAR));
-  
-  // Get previous year and 10 years ago values from Redux
+
+  // Get previous year and start year values from Redux
   const rawPreviousRevenues = useAppSelector(state => selectTotalRevenuesByYear(state, previousYear));
-  const rawRevenuesTenYearsAgo = useAppSelector(state => selectTotalRevenuesByYear(state, tenYearsAgo));
+  const rawRevenuesAtStart = useAppSelector(state => selectTotalRevenuesByYear(state, startYearKey));
   
   // Apply inflation adjustment if needed
   const totalPreviousRevenues = useMemo(() => {
@@ -103,17 +107,17 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
       : rawPreviousRevenues;
   }, [rawPreviousRevenues, adjustForInflation, previousYear, currentYear]);
   
-  const revenuesTenYearsAgo = useMemo(() => {
-    if (!rawRevenuesTenYearsAgo) return 0;
-    
-    return adjustForInflation 
+  const revenuesAtStart = useMemo(() => {
+    if (!rawRevenuesAtStart || startYear === null) return 0;
+
+    return adjustForInflation
       ? calculateInflationAdjustedAmount(
-          rawRevenuesTenYearsAgo, 
-          parseInt(tenYearsAgo), 
+          rawRevenuesAtStart,
+          startYear,
           currentYear
         )
-      : rawRevenuesTenYearsAgo;
-  }, [rawRevenuesTenYearsAgo, adjustForInflation, tenYearsAgo, currentYear]);
+      : rawRevenuesAtStart;
+  }, [rawRevenuesAtStart, adjustForInflation, startYear, currentYear]);
   
   // Calculate year-over-year percentage change
   const percentageChange = useMemo(() => {
@@ -123,37 +127,40 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
   
   const changeDirection = percentageChange >= 0 ? 'Increased' : 'Decreased';
   
-  // Calculate 10-year average change
-  const tenYearChange = useMemo(() => {
-    if (!revenuesTenYearsAgo || revenuesTenYearsAgo === 0) return null;
-    
+  // Calculate the average change a year since the start year
+  const longTermChange = useMemo(() => {
+    if (!revenuesAtStart || !yearsCompared) return null;
+
     // Calculate average annual percentage change using CAGR formula
-    const averageAnnualChange = (Math.pow(totalCurrentRevenues / revenuesTenYearsAgo, 1/10) - 1) * 100;
-    
+    const averageAnnualChange = (Math.pow(totalCurrentRevenues / revenuesAtStart, 1/yearsCompared) - 1) * 100;
+
     return {
       averageAnnualChange,
       direction: averageAnnualChange >= 0 ? 'Increased' : 'Decreased',
-      tenYearValue: revenuesTenYearsAgo
+      startValue: revenuesAtStart
     };
-  }, [totalCurrentRevenues, revenuesTenYearsAgo]);
-  
-  // Get current year and 10 years ago processed reports
+  }, [totalCurrentRevenues, revenuesAtStart, yearsCompared]);
+
+  // Get current year and start year processed reports
   const currentYearReport = financialReports[FISCAL_YEAR];
-  const tenYearsAgoReport = financialReports[tenYearsAgo];
+  const startYearReport = startYear !== null ? financialReports[startYearKey] : undefined;
 
   // Calculate local funding proportions and changes
   const currentLocalProportion = useMemo(
-    () => calculateLocalFundingProportion(currentYearReport), 
+    () => calculateLocalFundingProportion(currentYearReport),
     [currentYearReport]
   );
-  
+
   const historicalLocalProportion = useMemo(
-    () => calculateLocalFundingProportion(tenYearsAgoReport),
-    [tenYearsAgoReport]
+    () => calculateLocalFundingProportion(startYearReport),
+    [startYearReport]
   );
 
-  const localFundingPercentageChange = (currentLocalProportion ?? 0) - (historicalLocalProportion ?? 0);
-  const hasIncreased = localFundingPercentageChange > 0;
+  // In percentage points; none without both years' reports
+  const localFundingPointChange = currentLocalProportion !== null && historicalLocalProportion !== null
+    ? currentLocalProportion - historicalLocalProportion
+    : null;
+  const hasIncreased = (localFundingPointChange ?? 0) > 0;
   const localFundingChangeDirection = hasIncreased ? "Increased" : "Decreased";
   
   // Process district revenue data for the funding comparison table
@@ -260,66 +267,72 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
           </Typography>
         
         <Box component="ul" sx={{ mt: 1, pl: 2 }}>
-          <Typography component="li" variant="body2">
-            <Typography
-              component="span"
-              variant="body2"
-              sx={{ 
-                fontWeight: 'bold',
-                color: percentageChange > 0 ? 'success.main' : 'error.main'
-              }}
-            >
-              {changeDirection} {Math.abs(percentageChange).toFixed(1)}%
-            </Typography>
-            {' Last Year ('}
-            {formatCompactNumber(totalPreviousRevenues || 0)}
-            {').'}
-          </Typography>
-          
-          {tenYearChange && (
+          {hasPreviousYear && (
             <Typography component="li" variant="body2">
               <Typography
                 component="span"
                 variant="body2"
-                sx={{ 
+                sx={{
                   fontWeight: 'bold',
-                  color: tenYearChange.averageAnnualChange > 0 ? 'success.main' : 'error.main' 
+                  color: percentageChange > 0 ? 'success.main' : 'error.main'
                 }}
               >
-                {tenYearChange.direction} {Math.abs(tenYearChange.averageAnnualChange).toFixed(1)}%
+                {changeDirection} {Math.abs(percentageChange).toFixed(1)}%
               </Typography>
-              {' Annually Over 10 Years ('}
-              {formatCompactNumber(tenYearChange.tenYearValue)}
+              {' Last Year ('}
+              {formatCompactNumber(totalPreviousRevenues || 0)}
+              {').'}
+            </Typography>
+          )}
+
+          {longTermChange && yearsCompared !== null && (
+            <Typography component="li" variant="body2">
+              <Typography
+                component="span"
+                variant="body2"
+                sx={{
+                  fontWeight: 'bold',
+                  color: longTermChange.averageAnnualChange > 0 ? 'success.main' : 'error.main'
+                }}
+              >
+                {longTermChange.direction} {Math.abs(longTermChange.averageAnnualChange).toFixed(1)}%
+              </Typography>
+              {` Annually Over ${yearsLabel(yearsCompared)} (`}
+              {formatCompactNumber(longTermChange.startValue)}
               {' → '}
               {formatCompactNumber(totalCurrentRevenues || 0)}
               {').'}
             </Typography>
           )}
-          
-          <Typography component="li" variant="body2">
-            Over 10 years, Local Funding {" "}
-            <Typography 
-              component="span" 
-              variant="body2" 
-              sx={{ 
-                fontWeight: 'bold',
-                color: hasIncreased ? 'error.main': 'success.main'
-              }}
-            >
-              {localFundingChangeDirection} {Math.abs(localFundingPercentageChange).toFixed(1)}%
-            </Typography>
-            {" "}as % of Revenue.
-          </Typography>
 
-          <Typography component="li" sx={{ ml: 3, listStyleType: 'circle' }}>
-            <Typography variant="body2" sx={{ fontStyle: 'italic' }}>
-              Local Funding: {" "}
-              {(currentLocalProportion ?? 0).toFixed(1)}%
-              {" Today vs "}
-              {(historicalLocalProportion ?? 0).toFixed(1)}%
-              {" Ten Years Ago."}
-            </Typography>
-          </Typography>
+          {localFundingPointChange !== null && yearsCompared !== null && (
+            <>
+              <Typography component="li" variant="body2">
+                Over {yearsLabel(yearsCompared)}, Local Funding {" "}
+                <Typography
+                  component="span"
+                  variant="body2"
+                  sx={{
+                    fontWeight: 'bold',
+                    color: hasIncreased ? 'error.main': 'success.main'
+                  }}
+                >
+                  {localFundingChangeDirection} {Math.abs(localFundingPointChange).toFixed(1)} Points
+                </Typography>
+                {" "}as % of Revenue.
+              </Typography>
+
+              <Typography component="li" sx={{ ml: 3, listStyleType: 'circle' }}>
+                <Typography variant="body2" sx={{ fontStyle: 'italic' }}>
+                  Local Funding: {" "}
+                  {(currentLocalProportion ?? 0).toFixed(1)}%
+                  {" Today vs "}
+                  {(historicalLocalProportion ?? 0).toFixed(1)}%
+                  {` in ${formatFiscalYear(startYear)}.`}
+                </Typography>
+              </Typography>
+            </>
+          )}
         </Box>
         
         {!isMobile && <Divider sx={{ my: 1 }} />}

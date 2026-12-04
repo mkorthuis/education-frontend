@@ -11,7 +11,7 @@ const OTHER_USES: [number, string] = [2, 'General Fund - Other Financing Uses'];
 const FUNDS = [{ id: 1, state_name: 'General Fund', state_id: '10' }];
 const item = (id: number, entryTypeId: number, value: number) => ({ id, value, entry_type_id: entryTypeId, fund_type_id: 1 });
 
-const report = (year: number, expenditures: number[], revenues: number[], balance: number[]) => ({
+export const report = (year: number, expenditures: number[], revenues: number[], balance: number[]) => ({
   doe_form: { id: year, year, date_created: '', date_updated: '', district_id: 111 },
   expenditures: expenditures.map((value, index) => item(year * 10 + index, index + 1, value)),
   revenues: revenues.map((value, index) => item(year * 10 + index, index + 1, value)),

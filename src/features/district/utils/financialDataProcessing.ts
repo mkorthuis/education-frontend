@@ -427,6 +427,22 @@ export const prepareDetailedLiabilitiesComparisonData = (
   ));
 }; 
 
+/** How far back the Overall tab's longest comparisons reach */
+export const LONGEST_COMPARISON_YEARS = 10;
+
+/**
+ * The year the Overall tab's "Over N Years" comparisons start from: ten years before the latest year,
+ * or the district's earliest year on file since then when it has none that year (Goshen's DOE-25
+ * reports start in 2015-16). Null when it has no earlier year to compare with.
+ */
+export const comparisonStartYear = (years: Iterable<number | string>, latestYear: number): number | null => {
+  const earlier = [...years].map(Number).filter(year => year >= latestYear - LONGEST_COMPARISON_YEARS && year < latestYear);
+  return earlier.length > 0 ? Math.min(...earlier) : null;
+};
+
+/** "1 Year", "9 Years" */
+export const yearsLabel = (years: number): string => `${years} ${years === 1 ? 'Year' : 'Years'}`;
+
 export const formatFiscalYear = (year: string | number | null): string | null => {
   if (!year) return null;
   const numYear = typeof year === 'string' ? parseInt(year) : year;

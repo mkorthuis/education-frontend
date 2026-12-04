@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProcessedReport } from '@/store/slices/financeSlice';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 import {
+  comparisonStartYear,
   prepareDetailedAssetsComparisonData,
   prepareDetailedExpenditureComparisonData,
   prepareDetailedLiabilitiesComparisonData,
@@ -111,5 +112,25 @@ describe('Comparison tables', () => {
     expect(liabilities.map(entry => [entry.name, entry.currentValue, entry.previousValue])).toEqual([['Bond and Interest Payable', 0, 100000]]);
     // Without a comparison year, the current year's lines alone
     expect(prepareDetailedAssetsComparisonData(after, null, false, 2025, 2024).map(entry => entry.name)).toEqual(['Cash']);
+  });
+});
+
+// The Overall tab's "Over N Years" lines compare with ten years back, or with the district's earliest
+// year on file since then
+describe('Comparison start year', () => {
+  it('is ten years back when that year is on file', () => {
+    expect(comparisonStartYear([2013, 2015, 2016, 2024, 2025], 2025)).toBe(2015);
+  });
+
+  it('is the earliest year since then when the district has none ten years back', () => {
+    // Goshen's reports start in 2015-16, its first year as its own district
+    expect(comparisonStartYear(['2016', '2017', '2024', '2025'], 2025)).toBe(2016);
+    // A missing year: the next one on file, not an older one
+    expect(comparisonStartYear([2014, 2016, 2025], 2025)).toBe(2016);
+  });
+
+  it('is null without an earlier year to compare with', () => {
+    expect(comparisonStartYear([2025], 2025)).toBeNull();
+    expect(comparisonStartYear([], 2025)).toBeNull();
   });
 });

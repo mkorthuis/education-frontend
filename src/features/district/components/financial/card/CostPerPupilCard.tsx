@@ -3,55 +3,26 @@ import { Typography, Box, Card, CardContent, useMediaQuery, useTheme, Button, Di
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import { useAppSelector } from '@/store/hooks';
 import {
+  PerPupilExpenditure,
   selectLatestPerPupilExpenditureDetails,
   selectLatestStatePerPupilExpenditureDetails,
-  selectPerPupilExpenditureByYear,
-  selectStatePerPupilExpenditureByYear,
+  selectPerPupilExpenditureAllData,
+  selectStatePerPupilExpenditureAllData,
   selectAdjustForInflation
 } from '@/store/slices/financeSlice';
 import { formatCompactNumber } from '@/utils/formatting';
-import { createSelector } from '@reduxjs/toolkit';
-import { RootState } from '@/store/store';
 import PerPupilExpenditureTrendChart from './PerPupilExpenditureTrendChart';
 import PerPupilCostBreakdownTable from './PerPupilCostBreakdownTable';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 import { FISCAL_YEAR } from '@/utils/environment';
+import { comparisonStartYear, yearsLabel } from '../../../utils/financialDataProcessing';
 
 interface CostPerPupilCardProps {
   className?: string;
 }
 
-// Memoized selectors
-const selectPerPupilExpenditureData = createSelector(
-  [
-    (state: RootState) => state,
-    selectLatestPerPupilExpenditureDetails
-  ],
-  (state, latestDetails) => {
-    if (!latestDetails) return { current: null, previousYear: null, tenYearsAgo: null };
-    
-    return {
-      current: latestDetails,
-      previousYear: selectPerPupilExpenditureByYear(state, latestDetails.year - 1),
-      tenYearsAgo: selectPerPupilExpenditureByYear(state, latestDetails.year - 10)
-    };
-  }
-);
-
-const selectStatePerPupilExpenditureData = createSelector(
-  [
-    (state: RootState) => state,
-    selectLatestStatePerPupilExpenditureDetails
-  ],
-  (state, latestDetails) => {
-    if (!latestDetails) return { current: null, tenYearsAgo: null };
-    
-    return {
-      current: latestDetails,
-      tenYearsAgo: selectStatePerPupilExpenditureByYear(state, latestDetails.year - 10)
-    };
-  }
-);
+const rowForYear = (rows: PerPupilExpenditure[], year: number | null) =>
+  year === null ? null : rows.find(row => row.year === year) ?? null;
 
 const CostPerPupilCard: React.FC<CostPerPupilCardProps> = ({ className }) => {
   const theme = useTheme();
@@ -66,11 +37,27 @@ const CostPerPupilCard: React.FC<CostPerPupilCardProps> = ({ className }) => {
   const latestPerPupilExpenditureDetails = useAppSelector(selectLatestPerPupilExpenditureDetails);
   const latestStatePerPupilExpenditureDetails = useAppSelector(selectLatestStatePerPupilExpenditureDetails);
   
-  // Get the per pupil expenditure data using memoized selector
-  const perPupilExpenditureData = useAppSelector(selectPerPupilExpenditureData);
-  
-  // Get the state per pupil expenditure data using memoized selector
-  const statePerPupilExpenditureData = useAppSelector(selectStatePerPupilExpenditureData);
+  const perPupilRows = useAppSelector(selectPerPupilExpenditureAllData);
+  const statePerPupilRows = useAppSelector(selectStatePerPupilExpenditureAllData);
+
+  // The longest comparison starts ten years before the district's latest year, or at its earliest
+  // year since then
+  const latestYear = latestPerPupilExpenditureDetails?.year ?? null;
+  const startYear = latestYear !== null ? comparisonStartYear(perPupilRows.map(row => row.year), latestYear) : null;
+  const yearsCompared = latestYear !== null && startYear !== null ? latestYear - startYear : null;
+
+  // The district's latest year, the year before and the start year
+  const perPupilExpenditureData = useMemo(() => ({
+    current: latestPerPupilExpenditureDetails,
+    previousYear: rowForYear(perPupilRows, latestYear !== null ? latestYear - 1 : null),
+    start: rowForYear(perPupilRows, startYear),
+  }), [perPupilRows, latestPerPupilExpenditureDetails, latestYear, startYear]);
+
+  // The state's in the same years
+  const statePerPupilExpenditureData = useMemo(() => ({
+    current: rowForYear(statePerPupilRows, latestYear),
+    start: rowForYear(statePerPupilRows, startYear),
+  }), [statePerPupilRows, latestYear, startYear]);
   
   // Helper to calculate change between two values, accounting for inflation
   const calculateChange = useCallback((currentValue: number, previousValue: number, previousYear: number) => {
@@ -104,20 +91,20 @@ const CostPerPupilCard: React.FC<CostPerPupilCardProps> = ({ className }) => {
     return calculateChange(current.total, previousYear.total, previousYear.year);
   }, [perPupilExpenditureData, calculateChange]);
   
-  // Calculate 10-year change for district per pupil expenditure
-  const perPupilTenYearChange = useMemo(() => {
-    const { current, tenYearsAgo } = perPupilExpenditureData;
-    if (!current || !tenYearsAgo) return null;
-    
-    return calculateChange(current.total, tenYearsAgo.total, tenYearsAgo.year);
+  // Calculate the change since the start year for district per pupil expenditure
+  const perPupilLongTermChange = useMemo(() => {
+    const { current, start } = perPupilExpenditureData;
+    if (!current || !start) return null;
+
+    return calculateChange(current.total, start.total, start.year);
   }, [perPupilExpenditureData, calculateChange]);
-  
-  // Calculate 10-year change for state average per pupil expenditure
-  const statePerPupilTenYearChange = useMemo(() => {
-    const { current, tenYearsAgo } = statePerPupilExpenditureData;
-    if (!current || !tenYearsAgo) return null;
-    
-    return calculateChange(current.total, tenYearsAgo.total, tenYearsAgo.year);
+
+  // Calculate the change over the same years for state average per pupil expenditure
+  const statePerPupilLongTermChange = useMemo(() => {
+    const { current, start } = statePerPupilExpenditureData;
+    if (!current || !start) return null;
+
+    return calculateChange(current.total, start.total, start.year);
   }, [statePerPupilExpenditureData, calculateChange]);
   
   // Calculate percentage difference between district and state values
@@ -198,44 +185,44 @@ const CostPerPupilCard: React.FC<CostPerPupilCardProps> = ({ className }) => {
             </Typography>
           )}
           
-          {/* 10-year changes */}
-          {renderTenYearComparison()}
+          {/* Changes since the start year */}
+          {renderLongTermComparison()}
         </Box>
       </Box>
     );
   };
   
-  // Render 10-year comparison
-  const renderTenYearComparison = () => {
-    if (!perPupilTenYearChange || !statePerPupilTenYearChange) return null;
-    
+  // Render the comparison since the start year
+  const renderLongTermComparison = () => {
+    if (!perPupilLongTermChange || !statePerPupilLongTermChange || yearsCompared === null) return null;
+
     return (
       <>
         <Typography component="li" variant="body2">
-          Over 10 Years, it {' '}
+          Over {yearsLabel(yearsCompared)}, it {' '}
           <Typography
             component="span"
             variant="body2"
-            sx={{ 
+            sx={{
               fontWeight: 'bold',
-              color: Math.abs(perPupilTenYearChange.difference) > Math.abs(statePerPupilTenYearChange.difference) 
-                ? 'error.main' 
-                : 'success.main' 
+              color: Math.abs(perPupilLongTermChange.difference) > Math.abs(statePerPupilLongTermChange.difference)
+                ? 'error.main'
+                : 'success.main'
             }}
           >
-            {perPupilTenYearChange.difference > 0 ? 'Increased' : 'Decreased'}
-            {Math.abs(perPupilTenYearChange.difference) > Math.abs(statePerPupilTenYearChange.difference) 
-              ? ' Faster ' 
-              : ' Slower '} 
+            {perPupilLongTermChange.difference > 0 ? 'Increased' : 'Decreased'}
+            {Math.abs(perPupilLongTermChange.difference) > Math.abs(statePerPupilLongTermChange.difference)
+              ? ' Faster '
+              : ' Slower '}
           </Typography>
           than the State Average.
         </Typography>
         <Typography component="li" sx={{ ml: 3, listStyleType: 'circle' }}>
           <Typography variant="body2" sx={{ fontStyle: 'italic' }}>
-            {formatCompactNumber(Math.abs(perPupilTenYearChange.difference))} District 
-            {perPupilTenYearChange.difference > 0 ? ' Increase' : ' Decrease'} vs. {' '} 
-            {formatCompactNumber(Math.abs(statePerPupilTenYearChange.difference))} State 
-            {statePerPupilTenYearChange.difference > 0 ? ' Increase' : ' Decrease'}.
+            {formatCompactNumber(Math.abs(perPupilLongTermChange.difference))} District
+            {perPupilLongTermChange.difference > 0 ? ' Increase' : ' Decrease'} vs. {' '}
+            {formatCompactNumber(Math.abs(statePerPupilLongTermChange.difference))} State
+            {statePerPupilLongTermChange.difference > 0 ? ' Increase' : ' Decrease'}.
           </Typography>
         </Typography>
       </>
