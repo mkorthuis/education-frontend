@@ -13,6 +13,8 @@ import { useStateAssessmentData } from '../hooks/useStatewideData';
 import {
   ALL_STUDENTS_SUBGROUP_ID,
   ASSESSMENT_CHANGE_YEARS,
+  ASSESSMENT_MARKERS,
+  assessmentNote,
   changeSince,
   formatPercent,
   formatSchoolYear,
@@ -363,10 +365,10 @@ const StateAcademics: React.FC = () => {
             yearLabel={shortYear}
             breaks={ASSESSMENT_CHANGE_YEARS}
             connectGaps
-            markers={[...ASSESSMENT_CHANGE_YEARS.map(year => ({ year, label: 'New Test' })), { year: NO_TEST_YEAR, label: 'No Test' }]}
+            markers={ASSESSMENT_MARKERS}
             compare={showAllStudents && hasResults ? { data: allStudents, label: 'All Students, All Grades' } : undefined}
             wideNote
-            note={hasResults ? `Test changed in ${ASSESSMENT_CHANGE_YEARS.map(shortYear).join(' and ')}. No test in ${shortYear(NO_TEST_YEAR)}.` : undefined}
+            note={hasResults ? assessmentNote(shortYear) : undefined}
           />
         </Box>
 

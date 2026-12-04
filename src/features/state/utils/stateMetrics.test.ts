@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { shortYear } from './phrases';
 import {
+  assessmentNote,
   formatCompact,
   formatDollarsInWords,
   formatSignedPercent,
@@ -82,6 +84,14 @@ describe('gaps and rates', () => {
   it('adds empty rows for skipped years inside the range only', () => {
     const rows = withEmptyYears([{ year: 2019, math: 48 }, { year: 2021, math: 38 }], [2020, 2030], ['math']);
     expect(rows).toEqual([{ year: 2019, math: 48 }, { year: 2020, math: null }, { year: 2021, math: 38 }]);
+  });
+
+  it('notes the years the state test changed and the year with no test, as the chart writes years', () => {
+    expect(assessmentNote(shortYear)).toBe('Test changed in 14/15 and 17/18. No test in 19/20.');
+    // Only the years a chart marks
+    expect(assessmentNote(formatSchoolYear, [2018, 2020])).toBe('Test changed in 2017-18. No test in 2019-20.');
+    expect(assessmentNote(formatSchoolYear, [2020])).toBe('No test in 2019-20.');
+    expect(assessmentNote(formatSchoolYear, [])).toBe('');
   });
 
   it('gives counts as a share of enrollment for matching years', () => {

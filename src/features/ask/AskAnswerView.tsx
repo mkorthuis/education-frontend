@@ -11,33 +11,47 @@ import { READING_WIDTH, type } from '@/theme/tokens';
 import TrendChart, { SERIES_COLORS } from '@/features/state/components/TrendChart';
 import StateTable from '@/features/state/components/StateTable';
 import { keepYearsTogether } from '@/features/state/components/chartText';
+import { ASSESSMENT_CHANGE_YEARS, ASSESSMENT_MARKERS, assessmentNote, formatSchoolYear, NO_TEST_YEAR, withEmptyYears } from '@/features/state/utils/stateMetrics';
 import CategoryBars from './CategoryBars';
 import { chartShape, formatAxis, formatCell, formatValue, slug, yearOf, yearRows } from './askFormat';
 import QuestionButtons from './QuestionButtons';
 
-// Charts and tables in an answer come from the database, so they say so
-const DATA_NOTE = "From this site's data.";
 const TABLE_PREVIEW_ROWS = 10;
 
 const AnswerChart: React.FC<{ chart: AskChart }> = ({ chart }) => {
-  if (chartShape(chart) === 'categories') return <CategoryBars chart={chart} note={DATA_NOTE} />;
+  if (chartShape(chart) === 'categories') return <CategoryBars chart={chart} />;
   const labels = new Map(chart.points.map(point => [yearOf(point.label) as number, point.label]));
   const classes = chart.points.every(point => /^Class of/i.test(point.label));
   const compact = chart.unit === 'dollars' && chart.points.some(point => point.values.some(value => value !== null && Math.abs(value) >= 1e6));
+  const series = chart.series.map((name, index) => ({ key: `s${index}`, name, color: SERIES_COLORS[index % SERIES_COLORS.length] }));
+  const rows = yearRows(chart);
+  // The state test's results, marked as on the academic pages: the years within the chart's that the test changed,
+  // and the year with no test, left empty with the line drawn through it
+  const years = rows.map(row => row.year);
+  const markers = chart.state_test
+    ? ASSESSMENT_MARKERS.filter(marker => marker.year > Math.min(...years) && marker.year <= Math.max(...years))
+    : [];
+  // The year with no test has no point of its own: a school year, as the others are written
+  const yearLabel = (year: number) => (classes ? String(year) : labels.get(year) ?? formatSchoolYear(year));
   return (
     <TrendChart
       title={chart.title}
       titleComponent="h3"
-      data={yearRows(chart)}
-      series={chart.series.map((name, index) => ({ key: `s${index}`, name, color: SERIES_COLORS[index % SERIES_COLORS.length] }))}
+      data={chart.state_test ? withEmptyYears(rows, [NO_TEST_YEAR], series.map(entry => entry.key)) : rows}
+      series={series}
       format={value => formatValue(chart.unit, value, compact)}
       axisFormat={value => formatAxis(chart.unit, value)}
       // A line over years starts near the data; a "bar" over years keeps its zero
       axis={chart.kind === 'bar' ? 'zero' : 'fit'}
-      yearLabel={year => (classes ? String(year) : labels.get(year) ?? String(year))}
+      yearLabel={yearLabel}
       yearHeader={classes ? 'Class of' : chart.x_label}
+      breaks={chart.state_test ? ASSESSMENT_CHANGE_YEARS : undefined}
+      connectGaps={chart.state_test}
+      markers={markers}
       csvName={`${slug(chart.title)}.csv`}
-      note={DATA_NOTE}
+      // Only the state test's results have a note under the chart: the years it changed and the year with no test
+      note={assessmentNote(yearLabel, markers.map(marker => marker.year)) || undefined}
+      showAxisNote={false}
     />
   );
 };
@@ -59,7 +73,6 @@ const AnswerTable: React.FC<{ table: AskTable }> = ({ table }) => {
         }))}
         rows={long && !showAll ? rows.slice(0, TABLE_PREVIEW_ROWS) : rows}
         csvName={`${slug(table.title)}.csv`}
-        note={DATA_NOTE}
       />
       {long && (
         <Button onClick={() => setShowAll(open => !open)} sx={{ textTransform: 'none', mt: 1, minHeight: 40 }}>

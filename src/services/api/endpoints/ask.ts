@@ -15,6 +15,8 @@ export interface AskChart {
   /** One point per year or group, with a value per series (null where there's none) */
   points: { label: string; values: (number | null)[] }[];
   note?: string | null;
+  /** The state test's results by year, drawn with the years the test changed and the year with no test */
+  state_test?: boolean;
 }
 
 export interface AskTable {

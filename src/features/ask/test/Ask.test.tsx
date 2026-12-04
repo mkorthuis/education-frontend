@@ -200,10 +200,12 @@ describe('Ask page', { timeout: 15000 }, () => {
     expect(within(line).getByText(/^Line chart\./)).toHaveTextContent('All grades: $23,000 in 2023-24 and $24,351 in 2024-25');
     const bars = screen.getByText('Cost per Student by District').closest('figure')!;
     expect(within(bars).getByText(/^Bar chart\./)).toHaveTextContent('Jackson: $50,323. Freedom: $41,267.');
+    expect(within(bars).queryByText(/From this site's data/)).not.toBeInTheDocument();
     const row = screen.getByText('Class of 2025').closest('tr')!;
     expect(within(row).getByText('87.5%')).toBeInTheDocument();
     expect(within(row).getByText('12,980')).toBeInTheDocument();
     expect(within(screen.getByText('Class of 2024').closest('tr')!).getByText('<10%')).toBeInTheDocument();
+    expect(screen.queryByText(/From this site's data/)).not.toBeInTheDocument();
   });
 
   it('charts tax years as years and shows tax rates to the cent', async () => {
@@ -226,6 +228,37 @@ describe('Ask page', { timeout: 15000 }, () => {
     expect(within(row).getByText('2025')).toBeInTheDocument();
     expect(within(row).getByText('71.3%')).toBeInTheDocument();
     expect(within(screen.getByText('-$2.58').closest('tr')!).getByText('2023')).toBeInTheDocument();
+  });
+
+  it("marks the state test's results as the academic pages do, and no other chart", async () => {
+    ask.mockResolvedValue(answer({
+      charts: [
+        { title: 'Percent Proficient, Concord', kind: 'line', unit: 'percent', x_label: 'School year', series: ['Math'], state_test: true,
+          points: ['2016-17', '2017-18', '2018-19', '2020-21', '2021-22'].map((label, index) => ({ label, values: [40 + index] })) },
+        { title: 'Students, Concord', kind: 'line', unit: 'count', x_label: 'School year', series: ['Students'],
+          points: [{ label: '2018-19', values: [4500] }, { label: '2020-21', values: [4300] }] },
+      ],
+    }));
+    renderAt();
+    await typeAndAsk('Scores?');
+
+    const scores = (await screen.findByText('Percent Proficient, Concord')).closest('figure')!;
+    // The test change within its years (not 2014-15's), and the year with no test
+    expect(within(scores).getByText(/^Test changed in/).textContent).toBe('Test changed in 2017-18. No test in 2019-20.');
+    // Compared only on the current test
+    expect(within(scores).getByText(/^Line chart\./)).toHaveTextContent('Since 2017-18, when the measure last changed: Math: 41% in 2017-18 and 44% in 2021-22.');
+    await userEvent.click(within(scores).getByRole('button', { name: 'Table' }));
+    expect(within(scores).getByText('2019-20')).toBeInTheDocument();
+
+    // Nothing else under either chart: not where the data came from, nor where the axis starts
+    const students = screen.getByText('Students, Concord').closest('figure')!;
+    for (const figure of [scores, students]) {
+      expect(within(figure).queryByText(/From this site's data|The vertical axis starts/)).not.toBeInTheDocument();
+    }
+    expect(within(students).queryByText(/Test changed|No test/)).not.toBeInTheDocument();
+    expect(within(students).getByText(/^Line chart\./)).not.toHaveTextContent('Since');
+    await userEvent.click(within(students).getByRole('button', { name: 'Table' }));
+    expect(within(students).queryByText('2019-20')).not.toBeInTheDocument();
   });
 
   it('says when the daily limit is reached and offers the place search instead', async () => {

@@ -11,6 +11,8 @@ import { ALL_GRADES_ID, ALL_STUDENTS_SUBGROUP_ID } from '@/features/district/uti
 import TrendChart from '@/features/state/components/TrendChart';
 import {
   ASSESSMENT_CHANGE_YEARS,
+  ASSESSMENT_MARKERS,
+  assessmentNote,
   formatPercent,
   mergeSeries,
   NO_TEST_YEAR,
@@ -30,8 +32,6 @@ import { besideState, RATE_SERIES } from '@/features/entity/trends';
 
 // Results by student group start with the current test
 const GROUPS_FROM_YEAR = 2018;
-
-const MARKERS = [...ASSESSMENT_CHANGE_YEARS.map(year => ({ year, label: 'New Test' })), { year: NO_TEST_YEAR, label: 'No Test' }];
 
 /** The share proficient in the chosen test, group and grade by year, beside the state's, as on the State Academics page */
 const EntityAcademicHistoryChart: React.FC<{ kind: EntityKind }> = ({ kind }) => {
@@ -75,9 +75,7 @@ const EntityAcademicHistoryChart: React.FC<{ kind: EntityKind }> = ({ kind }) =>
 
   // Short, with years as on the axis: 14/15
   // The same on every place's page; a share the state reports only as under 10% or over 90% says so in the tooltip and table
-  const note = chart && chart.rows.length > 0
-    ? `Test changed in ${ASSESSMENT_CHANGE_YEARS.map(shortYear).join(' and ')}. No test in ${shortYear(NO_TEST_YEAR)}.`
-    : undefined;
+  const note = chart && chart.rows.length > 0 ? assessmentNote(shortYear) : undefined;
 
   return (
     <TrendChart
@@ -93,7 +91,7 @@ const EntityAcademicHistoryChart: React.FC<{ kind: EntityKind }> = ({ kind }) =>
       yearLabel={shortYear}
       breaks={ASSESSMENT_CHANGE_YEARS}
       connectGaps
-      markers={MARKERS}
+      markers={ASSESSMENT_MARKERS}
       note={note}
       emptyMessage="No results for this test, group and grade."
     />

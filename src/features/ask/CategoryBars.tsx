@@ -4,7 +4,7 @@ import { AskChart } from '@/services/api/endpoints/ask';
 import { visuallyHidden } from '@/components/ds';
 import StateTable from '@/features/state/components/StateTable';
 import { SERIES_COLORS } from '@/features/state/components/TrendChart';
-import { ChartHeader, ChartNote } from '@/features/state/components/chartText';
+import { ChartHeader } from '@/features/state/components/chartText';
 import { formatCell, formatValue } from './askFormat';
 
 // Above this many categories the bar list opens as a table
@@ -30,7 +30,7 @@ const summarize = (chart: AskChart): string => {
  * A comparison across districts, groups or grades as horizontal bars: the names wrap, which SVG
  * axis labels can't, so long names fit on a phone. Bars start at zero.
  */
-const CategoryBars: React.FC<{ chart: AskChart; note?: string }> = ({ chart, note }) => {
+const CategoryBars: React.FC<{ chart: AskChart }> = ({ chart }) => {
   const titleId = useId();
   const summaryId = useId();
   const [view, setView] = useState<'chart' | 'table'>(chart.points.length > MAX_BAR_ROWS ? 'table' : 'chart');
@@ -103,7 +103,6 @@ const CategoryBars: React.FC<{ chart: AskChart; note?: string }> = ({ chart, not
           </Box>
         </>
       )}
-      {note && <ChartNote>{note}</ChartNote>}
     </Box>
   );
 };

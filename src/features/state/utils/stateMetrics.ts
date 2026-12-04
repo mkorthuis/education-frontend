@@ -32,6 +32,20 @@ export const SUBJECTS = [
 export const ASSESSMENT_CHANGE_YEARS = [2015, 2018];
 // Spring 2020: no state tests were given
 export const NO_TEST_YEAR = 2020;
+// The lines a chart of the state test's results draws at those years
+export const ASSESSMENT_MARKERS = [...ASSESSMENT_CHANGE_YEARS.map(year => ({ year, label: 'New Test' })), { year: NO_TEST_YEAR, label: 'No Test' }];
+
+/**
+ * A chart's note on those years, as its axis writes them: "Test changed in 14/15 and 17/18. No test in 19/20."
+ * Given the years a chart marks, only those.
+ */
+export const assessmentNote = (yearLabel: (year: number) => string, marked = ASSESSMENT_MARKERS.map(marker => marker.year)): string => {
+  const changes = ASSESSMENT_CHANGE_YEARS.filter(year => marked.includes(year));
+  return [
+    changes.length > 0 && `Test changed in ${changes.map(yearLabel).join(' and ')}.`,
+    marked.includes(NO_TEST_YEAR) && `No test in ${yearLabel(NO_TEST_YEAR)}.`,
+  ].filter(Boolean).join(' ');
+};
 // 2020-21: many schools were remote or hybrid, so attendance, enrollment and safety counts dipped
 export const REMOTE_SCHOOL_YEAR = 2021;
 // The chart band that marks it
