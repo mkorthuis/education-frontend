@@ -126,10 +126,24 @@ export interface FinancialReport {
 
 export interface ProcessedReport {
   balance_sheets: BalanceSheet[];
+  /** Money from outside the district: transfers between its own funds are left out */
   revenues: Revenue[];
+  /** Transfers into a fund from the district's other funds, such as deposits into its trust funds */
+  revenueTransfers: Revenue[];
+  /** Money the district spent: transfers between its own funds are left out */
   expenditures: Expenditure[];
+  /** Transfers out of a fund to the district's other funds, such as deposits into its trust funds */
+  expenditureTransfers: Expenditure[];
   adm: ADM;
 }
+
+/**
+ * The DOE-25's lines that move money between a district's own funds (its accounts 5200 to 5299, on both the
+ * revenue and the spending side): from one fund to another, such as the general fund's deposits into its
+ * trust funds, or back out of them. The money was counted once already, when it came in and when it's
+ * spent, so they're neither revenue nor spending. New Hampshire's total spending leaves them out too.
+ */
+export const isTransfer = (entryType: EntryType | undefined): boolean => /^52\d\d$/.test(entryType?.account_no ?? '');
 
 // ================ STATE INTERFACE ================
 
@@ -273,6 +287,17 @@ const processReport = (
   const revenueFundTypeMap = createFundTypeMap(state.revenueFundTypes);
   const expenditureFundTypeMap = createFundTypeMap(state.expenditureFundTypes);
   
+  const revenues = processFinancialItems(
+    report.revenues,
+    revenueEntryTypeMap,
+    revenueFundTypeMap
+  ) as Revenue[];
+  const expenditures = processFinancialItems(
+    report.expenditures,
+    expenditureEntryTypeMap,
+    expenditureFundTypeMap
+  ) as Expenditure[];
+
   return {
     balance_sheets: processFinancialItems(
       report.balance_sheets,
@@ -280,17 +305,10 @@ const processReport = (
       balanceFundTypeMap
     ) as BalanceSheet[],
     
-    revenues: processFinancialItems(
-      report.revenues,
-      revenueEntryTypeMap,
-      revenueFundTypeMap
-    ) as Revenue[],
-    
-    expenditures: processFinancialItems(
-      report.expenditures,
-      expenditureEntryTypeMap,
-      expenditureFundTypeMap
-    ) as Expenditure[],
+    revenues: revenues.filter(revenue => !isTransfer(revenue.entry_type)),
+    revenueTransfers: revenues.filter(revenue => isTransfer(revenue.entry_type)),
+    expenditures: expenditures.filter(expenditure => !isTransfer(expenditure.entry_type)),
+    expenditureTransfers: expenditures.filter(expenditure => isTransfer(expenditure.entry_type)),
     adm: report.adm
   };
 };

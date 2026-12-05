@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Box, Button, Link } from '@mui/material';
+import { Box, Button, Link, Typography } from '@mui/material';
 import { useAppSelector } from '@/store/hooks';
 import { FinancialComparisonTable } from '@/components/ui/tables';
 import { formatCompactNumber } from '@/utils/formatting';
 import { 
+  formatFiscalYear,
   prepareDetailedRevenueComparisonData 
 } from '../../utils/financialDataProcessing';
 import { selectFinancialReports, selectAdjustForInflation } from '@/store/slices/financeSlice';
@@ -47,6 +48,9 @@ const RevenuesTab: React.FC<RevenuesTabProps> = ({
     [financialReports, currentYear, adjustForInflation]
   );
 
+  // Transfers between the district's own funds this year, which its revenue leaves out
+  const transfers = (financialReports[currentYear]?.revenueTransfers ?? []).reduce((total, transfer) => total + transfer.value, 0);
+
   // The State Aid tab, for the year shown: from the state lines here, and on phones, where it has no tab, below the table
   const stateAidPath = districtId
     ? `${PAGE_REGISTRY.district.financials.urlPatterns[0].replace(':id', districtId).replace(':tab?', 'state-aid')}?year=${currentYear}`
@@ -75,6 +79,12 @@ const RevenuesTab: React.FC<RevenuesTabProps> = ({
           </Link>
         ) : null}
       />
+      {transfers > 0 && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: -2, mb: 2 }}>
+          Not counted: {formatCompactNumber(transfers)} moved between the district's own funds in {formatFiscalYear(currentYear)}, such as
+          deposits into its trust funds. The money was counted when it came in.
+        </Typography>
+      )}
       {stateAidPath && (
         <Box sx={{ display: { xs: 'block', sm: 'none' }, mt: 2 }}>
           {/* Filled blue, as the home page's Ask button */}

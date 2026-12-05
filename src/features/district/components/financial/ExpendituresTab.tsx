@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
+import { Typography } from '@mui/material';
 import { useAppSelector } from '@/store/hooks';
 import { FinancialComparisonTable } from '@/components/ui/tables';
 import { formatCompactNumber } from '@/utils/formatting';
 import { 
+  formatFiscalYear,
   prepareDetailedExpenditureComparisonData 
 } from '../../utils/financialDataProcessing';
 import { selectFinancialReports, selectAdjustForInflation } from '@/store/slices/financeSlice';
@@ -43,23 +45,34 @@ const ExpendituresTab: React.FC<ExpendituresTabProps> = ({
     [financialReports, currentYear, adjustForInflation]
   );
 
+  // Transfers between the district's own funds this year, which its spending leaves out
+  const transfers = (financialReports[currentYear]?.expenditureTransfers ?? []).reduce((total, transfer) => total + transfer.value, 0);
+
   return (
-    <FinancialComparisonTable 
-      items={expenditureComparisonItems}
-      currentYear={currentYear}
-      headers={{
-        category: 'Category',
-        subCategory: 'Sub Category',
-        itemName: 'Expenditure Type'
-      }}
-      title="Expenditure Breakdown"
-      formatValue={formatCompactNumber}
-      initialViewMode="comparison"
-      availableComparisonYears={availableComparisonYears}
-      onComparisonYearChange={() => {}}
-      valueType="Spend"
-      adjustForInflation={adjustForInflation}
-    />
+    <>
+      <FinancialComparisonTable 
+        items={expenditureComparisonItems}
+        currentYear={currentYear}
+        headers={{
+          category: 'Category',
+          subCategory: 'Sub Category',
+          itemName: 'Expenditure Type'
+        }}
+        title="Expenditure Breakdown"
+        formatValue={formatCompactNumber}
+        initialViewMode="comparison"
+        availableComparisonYears={availableComparisonYears}
+        onComparisonYearChange={() => {}}
+        valueType="Spend"
+        adjustForInflation={adjustForInflation}
+      />
+      {transfers > 0 && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: -2, mb: 2 }}>
+          Not counted: {formatCompactNumber(transfers)} moved between the district's own funds in {formatFiscalYear(currentYear)}, such as
+          deposits into its trust funds. The money is counted when it's spent.
+        </Typography>
+      )}
+    </>
   );
 };
 

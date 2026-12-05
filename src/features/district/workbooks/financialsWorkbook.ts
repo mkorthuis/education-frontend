@@ -1,6 +1,7 @@
 import {
   EntryType,
   FinancialItem,
+  isTransfer,
   PerPupilExpenditure,
   ProcessedReport,
   StateADM,
@@ -157,11 +158,14 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
     subtotalRows: shares.flatMap((row, index) => (row.isSubcategory ? [] : [index])),
   };
 
-  // Revenue by source and year, with the state's mix of sources
+  // Revenue by source and year, with the state's mix of sources: transfers between a district's own funds
+  // left out of the state's, as they are of the district's
   const stateSourceOf = new Map(data.revenueEntryTypes.map(type => [type.id, sourceOf(type.category?.super_category?.name || 'Uncategorized')]));
-  const stateRevenueByYear = new Map(sortedYears(data.stateRevenue.map(row => row.year)).map(year => [
+  const transferIds = new Set(data.revenueEntryTypes.filter(isTransfer).map(type => type.id));
+  const stateRevenue = data.stateRevenue.filter(row => !transferIds.has(row.entry_type_id));
+  const stateRevenueByYear = new Map(sortedYears(stateRevenue.map(row => row.year)).map(year => [
     year,
-    bySource(data.stateRevenue.filter(row => row.year === year).map(row => ({ source: stateSourceOf.get(row.entry_type_id) ?? 'other', value: row.value }))),
+    bySource(stateRevenue.filter(row => row.year === year).map(row => ({ source: stateSourceOf.get(row.entry_type_id) ?? 'other', value: row.value }))),
   ]));
   const revenueSheet: ExcelSheet = {
     name: 'Revenue By Year',
@@ -264,7 +268,8 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
       'Dollar figures are as reported, in each year\'s dollars. Columns "In ... Dollars" are adjusted with the consumer price index (CPI-U, U.S. city average), as the page\'s Adjust For Inflation button does.',
       'Instruction and support services are the totals the Overall tab charts; support services include food service. The page compares the growth of total spending over ten years (or since the district\'s earliest report, if later) with New Hampshire\'s total spending over the same years, NH DOE\'s total expenditures for elementary and secondary education.',
       `The spending breakdown is for ${formatSchoolYear(data.breakdownYear)}, the year the page shows. Per student, it divides spending by average daily membership, leaving out the district's spending for a school level it has no students in; New Hampshire's is divided by the state's latest average daily membership.`,
-      'Revenue sources follow the DOE-25\'s revenue categories. Other sources include borrowing (bond sales) and transfers between the district\'s own funds. Local revenue is mostly property taxes.',
+      'Revenue sources follow the DOE-25\'s revenue categories. Other sources include borrowing (bond sales). Local revenue is mostly property taxes.',
+      'Transfers between the district\'s own funds, such as deposits into or withdrawals from its trust funds, aren\'t counted as revenue or spending, for the district or New Hampshire: the money is counted when it comes in and when it\'s spent.',
       'Cost per student is NH DOE\'s cost per pupil: current spending less tuition and transportation, divided by average daily membership.',
       'The Expenditure, Revenue, Assets, Liabilities and Fund Balance sheets hold every line the page\'s tables show, for every year on file rather than the two the page compares.',
       'The balance sheet is each fund\'s on June 30. In every fund, assets equal liabilities plus fund balance. It holds only short-term items: buildings and long-term debt such as bonds are in the district\'s audited financial statements instead. Money one fund owes another is counted in both funds.',

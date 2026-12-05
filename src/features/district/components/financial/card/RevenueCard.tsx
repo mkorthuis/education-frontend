@@ -9,7 +9,8 @@ import {
   selectStateRevenueAllData,
   selectRevenueEntryTypes,
   selectEntryTypesLoaded,
-  selectAdjustForInflation
+  selectAdjustForInflation,
+  isTransfer
 } from '@/store/slices/financeSlice';
 import { formatCompactNumber } from '@/utils/formatting';
 import { comparisonStartYear, formatFiscalYear, yearsLabel } from '../../../utils/financialDataProcessing';
@@ -178,6 +179,8 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
     
     // Create a map to track entry type categories
     const entryTypeCategories = new Map<number, string>();
+    // Transfers between a district's own funds aren't revenue, the state's as the district's
+    const transferIds = new Set(revenueEntryTypes.filter(isTransfer).map(entryType => entryType.id));
     
     // Create a mapping of entry type IDs to their categories
     revenueEntryTypes.forEach(entryType => {
@@ -202,6 +205,7 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
     const dataToProcess = currentYearData.length > 0 ? currentYearData : stateRevenueAllData;
     
     dataToProcess.forEach(item => {
+      if (transferIds.has(item.entry_type_id)) return;
       const categoryName = entryTypeCategories.get(item.entry_type_id) || "Uncategorized";
       
       if (categoryName.includes("Local")) {

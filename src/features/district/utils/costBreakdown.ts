@@ -1,4 +1,4 @@
-import { EntryType, ProcessedReport, StateADM } from '@/store/slices/financeSlice';
+import { EntryType, isTransfer, ProcessedReport, StateADM } from '@/store/slices/financeSlice';
 import { SCHOOL_LEVEL_SUPER_CATEGORY_IDS } from './financialDataProcessing';
 
 // The Overall tab's breakdown of district costs: each category's share of spending, or its cost per
@@ -136,15 +136,19 @@ const processExpenditureItem = (
 export const costBreakdown = (mode: CostBreakdownMode, { stateItems, entryTypes, districtReport, stateADM }: CostBreakdownInput): CostCategory[] => {
   const categoryTotals = { district: emptyTotals(), state: emptyTotals() };
 
+  // Transfers between a district's own funds aren't spending, the state's as the district's
+  const transferIds = new Set(entryTypes.filter(isTransfer).map(type => type.id));
+  const stateSpending = stateItems.filter(item => !transferIds.has(item.entry_type_id));
+
   // Calculate state total for percentage calculations
-  const stateTotal = stateItems.reduce((sum, item) => sum + (item.value || 0), 0);
+  const stateTotal = stateSpending.reduce((sum, item) => sum + (item.value || 0), 0);
 
   const districtExpenditures = districtReport?.expenditures;
   const districtADM = districtReport?.adm;
   const districtTotal = (districtExpenditures ?? []).reduce((sum, item) => sum + item.value, 0);
 
   // Process state data
-  stateItems.forEach(item => {
+  stateSpending.forEach(item => {
     if (!item.entry_type_id) return;
 
     const entryType = entryTypes.find(type => type.id === item.entry_type_id);
