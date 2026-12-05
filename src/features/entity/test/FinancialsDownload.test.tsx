@@ -26,7 +26,7 @@ describe('Financials download', () => {
     expect(fileName).toBe('concord-school-district-financials.xlsx');
     expect(sheets.map(entry => entry.name)).toEqual([
       'Spending By Year', 'Spending Breakdown', 'Revenue By Year', 'Cost Per Student',
-      'Expenditure Breakdown', 'Revenue Breakdown', 'Assets Breakdown', 'Liabilities Breakdown', 'Notes',
+      'Expenditure Breakdown', 'Revenue Breakdown', 'Assets Breakdown', 'Liabilities Breakdown', 'Fund Balance Breakdown', 'Notes',
     ]);
     // The latest year in its own dollars, with the state's total spending
     expect(row(sheet(sheets, 'Spending By Year'), '2023-24')).toEqual(['2023-24', 10000000, 8000000, 1000000, 10000000, 2000000000]);
@@ -60,7 +60,8 @@ describe('Financials download', () => {
     const stateLines = revenues.rows.filter(entry => STATE_LINES.includes(entry[2] as string));
     expect(stateLines.map(entry => entry[2]).sort()).toEqual([...STATE_LINES].sort());
     expect(stateLines.reduce((sum, entry) => sum + (entry[4] as number), 0)).toBe(6000000);
-    expect(sheet(sheets, 'Assets Breakdown').rows).toEqual([['Assets', 'Current Assets', 'Cash', 2500000, 3000000]]);
+    // The balance sheet by fund
+    expect(sheet(sheets, 'Assets Breakdown').rows).toEqual([['General Fund', 'Current Assets', 'Cash', 2500000, 3000000]]);
     expect(sheet(sheets, 'Liabilities Breakdown').totalRow).toEqual(['Total Liabilities', null, null, 5500000, 5000000]);
     expect(sheet(sheets, 'Notes').subtitle).toBe('Financials for Concord School District');
   });

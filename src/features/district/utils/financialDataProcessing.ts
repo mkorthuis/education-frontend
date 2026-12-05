@@ -1,4 +1,4 @@
-import { ProcessedReport, Expenditure, Revenue, BalanceSheet, FinancialItem } from '@/store/slices/financeSlice';
+import { ProcessedReport, Expenditure, Revenue, BalanceSheet, FinancialItem, FundType } from '@/store/slices/financeSlice';
 import { FinancialComparisonItem } from '@/components/ui/tables';
 import { EXPENDITURE_CATEGORY_ORDER, REVENUE_CATEGORY_ORDER } from '@/utils/categoryOrdering';
 import { FISCAL_YEAR, FISCAL_START_YEAR } from '@/utils/environment';
@@ -143,16 +143,138 @@ export const revenueLine = (revenue: Revenue): Line => ({
   name: revenue.entry_type.name,
 });
 
-/** A balance sheet item's line, when it's in one of the super categories (1 and 3: assets; 2: liabilities) */
-export const balanceSheetLine = (superCategoryIds: number[]) => (item: BalanceSheet): Line | null => {
-  const superCategory = item.entry_type.category?.super_category;
-  if (!superCategory || !superCategoryIds.includes(superCategory.id)) return null;
-  return { category: superCategory.name || "Uncategorized", subCategory: item.entry_type.category?.name || "Uncategorized", name: item.entry_type.name };
+/**
+ * The balance sheet's three parts, by super category: what the district has (assets), what it owes
+ * (liabilities) and what's left (fund balance). In each fund, assets = liabilities + fund balance.
+ */
+export type BalancePart = 'assets' | 'liabilities' | 'fundBalance';
+const BALANCE_SUPER_CATEGORY: Record<BalancePart, number> = { assets: 1, liabilities: 2, fundBalance: 3 };
+
+/** The form's funds, in its order, with their names on phones (fund type ids are fixed by the backend's config) */
+export const BALANCE_FUNDS: { id: number; name: string; phoneName: string }[] = [
+  { id: 1, name: 'General Fund', phoneName: 'General' },
+  { id: 2, name: 'Food Service Fund', phoneName: 'Food Service' },
+  { id: 3, name: 'Grants and Other Special Revenue', phoneName: 'Grant + Other' },
+  { id: 4, name: 'Capital Projects Fund', phoneName: 'Capital Projects' },
+  { id: 5, name: 'Trust and Agency Funds', phoneName: 'Trust + Agency' },
+];
+const balanceFundName = (fund: FundType): string => BALANCE_FUNDS.find(entry => entry.id === fund.id)?.name ?? fund.state_name;
+
+/**
+ * Fund balance in plain words, from the least tied up to the most, by the form's line names. The form
+ * files the unassigned balance under "Assigned" and the unassigned balance retained under "Committed"; a
+ * line not here keeps the form's heading.
+ */
+export const FUND_BALANCE_KINDS: { name: string; lines: string[]; meaning: string }[] = [
+  { name: 'Unassigned', lines: ['Unassigned Fund Balance'], meaning: 'Not set aside for anything. The general fund\'s usually goes to lower the next year\'s tax rate.' },
+  { name: 'Unassigned, Retained', lines: ['Unassigned Fund Balance Retained'], meaning: 'Unassigned balance the district keeps as a reserve, as state law allows (RSA 198:4-b).' },
+  { name: 'Set Aside by Voters', lines: ['Reserve for Amts Voted', 'Reserve for Continuing Appropriations'], meaning: 'Committed by a district vote, such as an appropriation that carries into the next year.' },
+  { name: 'For Open Orders and Contracts', lines: ['Reserve for Encumbrances (non-lapsing)', 'Reserved for Encumbrances'], meaning: 'Purchases ordered or contracted for but not yet paid.' },
+  { name: 'For Special Purposes', lines: ['Reserved for Special Purposes'], meaning: 'Set aside for a purpose. In trust funds, the trusts\' money.' },
+  { name: 'Restricted', lines: ['Reserve for Endowments (Interest)', 'Restricted for Food Service', 'Unspent Bond Proceeds'], meaning: 'Limited by law or by those who gave it, such as unspent bond proceeds.' },
+  { name: 'Nonspendable', lines: ['Reserve for Inventories', 'Reserve for Prepaid Expenses', 'Reserve for Endowments (Principal)', 'Reserve for Endowments'], meaning: 'Not cash to spend, such as inventories, prepaid costs and an endowment\'s principal.' },
+];
+
+/** What each asset and liability line on the DOE-25 balance sheet is, by the form's line name */
+const BALANCE_LINE_DESCRIPTIONS: Record<string, string> = {
+  'Cash': 'Money in the bank and on hand.',
+  'Investments': 'Money invested, such as certificates of deposit or the trust funds\' holdings.',
+  'Assessments Receivable': 'District assessment the towns have raised in property taxes but not yet paid over to the district.',
+  'Interfund Receivable': 'Money another of the district\'s funds owes this one.',
+  'Intergovernmental Receivables': 'Money the state, the federal government or another government owes the district, such as grant reimbursements.',
+  'Other Receivables': 'Other money owed to the district, such as tuition or reimbursements.',
+  'Bond Proceeds Receivable': 'Money from bonds the district has sold but not yet received.',
+  'Inventories': 'Supplies on hand, such as food for the cafeteria.',
+  'Prepaid Expenses': 'Costs paid in advance for the next year, such as insurance.',
+  'Other Current Assets': 'Other assets the district expects to use within a year.',
+  'Interfund Payables': 'Money this fund owes another of the district\'s funds.',
+  'Intergovernmental Payables': 'Money the district owes the state, the federal government or another government, such as another district.',
+  'Other Payables': 'Bills owed to vendors and others.',
+  'Contracts Payable': 'Money owed on contracts, such as for construction.',
+  'Bond and Interest Payable': 'Bond payments and interest due now. The rest of the bonds\' debt isn\'t on this form.',
+  'Loans and Interest Payable': 'Loan payments and interest due now, such as on short-term borrowing.',
+  'Accrued Expenses': 'Costs owed for the year but not yet paid, such as salaries earned by June 30 and paid over the summer.',
+  'Payroll Deductions': 'Amounts withheld from paychecks, such as taxes and benefits, not yet paid over.',
+  'Deferred Revenues': 'Money received for a later year, such as a grant paid in advance.',
+  'Other Current Liabilities': 'Other debts the district expects to pay within a year.',
 };
 
-/** Balance sheet rows by category, sub category, then the current year's value, largest first */
+/**
+ * What a line on the Balance Sheet tab is: an asset or liability by the form's name, or a type of fund
+ * balance in plain words, with the form's lines it adds up
+ */
+export const balanceLineDescription = (name: string): string | undefined => {
+  const kind = FUND_BALANCE_KINDS.find(entry => entry.name === name);
+  if (!kind) return BALANCE_LINE_DESCRIPTIONS[name];
+  const lines = kind.lines.filter((line, index) => !kind.lines.slice(0, index).some(earlier => line.startsWith(earlier) || earlier.startsWith(line)));
+  return `${kind.meaning} DOE-25 ${lines.length > 1 ? 'lines' : 'line'}: ${lines.join(', ')}.`;
+};
+
+/** Where a balance sheet line of one of its parts is listed: under its fund, then its type (fund balance's in plain words) */
+export const balanceSheetLine = (part: BalancePart) => (item: BalanceSheet): Line | null => {
+  const category = item.entry_type.category;
+  if (category?.super_category?.id !== BALANCE_SUPER_CATEGORY[part]) return null;
+  const kind = part === 'fundBalance' ? FUND_BALANCE_KINDS.find(entry => entry.lines.includes(item.entry_type.name)) : undefined;
+  return { category: balanceFundName(item.fund_type), subCategory: kind?.name ?? (category.name || "Uncategorized"), name: item.entry_type.name };
+};
+
+const orderIn = (names: string[], name: string) => (names.includes(name) ? names.indexOf(name) : names.length);
+const FUND_ORDER = BALANCE_FUNDS.map(fund => fund.name);
+const KIND_ORDER = FUND_BALANCE_KINDS.map(kind => kind.name);
+
+/** Balance sheet rows by fund in the form's order, then type (fund balance's from the least tied up), then the current year's value, largest first */
 export const sortBalanceComparisonItems = (items: FinancialComparisonItem[]): FinancialComparisonItem[] => [...items].sort((a, b) =>
-  a.category.localeCompare(b.category) || a.subCategory.localeCompare(b.subCategory) || b.currentValue - a.currentValue);
+  orderIn(FUND_ORDER, a.category) - orderIn(FUND_ORDER, b.category) || a.category.localeCompare(b.category)
+  || orderIn(KIND_ORDER, a.subCategory) - orderIn(KIND_ORDER, b.subCategory) || a.subCategory.localeCompare(b.subCategory)
+  || b.currentValue - a.currentValue);
+
+const BALANCE_PARTS = Object.keys(BALANCE_SUPER_CATEGORY) as BalancePart[];
+
+/** A line of a fund's balance sheet: an asset or liability as the form names it, or a type of fund balance in plain words */
+export interface FundBalanceSheetLine { fund: string; part: BalancePart; name: string; value: number }
+
+/**
+ * A year's balance sheet lines by fund, in the form's order: each fund's assets, liabilities, then its
+ * fund balance from the least tied up, each largest first. Fund balance lines of one type are added
+ * together; lines of $0 are left out.
+ */
+export const balanceSheetLines = (report: ProcessedReport): FundBalanceSheetLine[] => {
+  const lines = new Map<string, FundBalanceSheetLine>();
+  BALANCE_PARTS.forEach(part => report.balance_sheets.forEach(item => {
+    const line = balanceSheetLine(part)(item);
+    if (!line) return;
+    const name = part === 'fundBalance' ? line.subCategory : line.name;
+    const key = `${line.category}|${part}|${name}`;
+    const entry = lines.get(key) ?? { fund: line.category, part, name, value: 0 };
+    entry.value += item.value;
+    lines.set(key, entry);
+  }));
+  return [...lines.values()]
+    .filter(line => line.value !== 0)
+    .sort((a, b) => orderIn(FUND_ORDER, a.fund) - orderIn(FUND_ORDER, b.fund) || a.fund.localeCompare(b.fund)
+      || BALANCE_PARTS.indexOf(a.part) - BALANCE_PARTS.indexOf(b.part)
+      || orderIn(KIND_ORDER, a.name) - orderIn(KIND_ORDER, b.name) || b.value - a.value);
+};
+
+/** One type of a fund's balance in two years: what changed between them */
+export interface FundBalanceTypeChange { fund: string; kind: string; from: number; to: number }
+
+/** Every fund's balance by type in either of two years, in the balance sheet's order: by fund, then from the least tied up */
+export const fundBalanceChanges = (from: ProcessedReport, to: ProcessedReport): FundBalanceTypeChange[] => {
+  const changes = new Map<string, FundBalanceTypeChange>();
+  const add = (report: ProcessedReport, field: 'from' | 'to') => balanceSheetLines(report)
+    .filter(line => line.part === 'fundBalance')
+    .forEach(line => {
+      const key = `${line.fund}|${line.name}`;
+      const change = changes.get(key) ?? { fund: line.fund, kind: line.name, from: 0, to: 0 };
+      change[field] += line.value;
+      changes.set(key, change);
+    });
+  add(from, 'from');
+  add(to, 'to');
+  return [...changes.values()].sort((a, b) => orderIn(FUND_ORDER, a.fund) - orderIn(FUND_ORDER, b.fund) || a.fund.localeCompare(b.fund)
+    || orderIn(KIND_ORDER, a.kind) - orderIn(KIND_ORDER, b.kind) || a.kind.localeCompare(b.kind));
+};
 
 /**
  * A year's spending on instruction and on support services, as the trend chart on the Overall tab
@@ -368,64 +490,6 @@ export const sortRevenueComparisonItems = (
     return newRow;
   });
 };
-
-/**
- * Processes balance sheet asset data to prepare for comparison display (Super Categories 1 & 3)
- * 
- * @param processedReport - Current year's processed financial report
- * @param comparisonYearProcessedReport - Comparison year's processed financial report
- * @param adjustForInflation - Whether to adjust previous year values for inflation
- * @param currentYear - The fiscal year of the current report
- * @param comparisonYear - The fiscal year of the comparison report
- * @returns Array of financial comparison items
- */
-export const prepareDetailedAssetsComparisonData = (
-  processedReport: ProcessedReport | null,
-  comparisonYearProcessedReport: ProcessedReport | null,
-  adjustForInflation: boolean = false,
-  currentYear: number = parseInt(FISCAL_YEAR),
-  comparisonYear: number = parseInt(FISCAL_YEAR) - 1
-): FinancialComparisonItem[] => {
-  if (!processedReport) {
-    return [];
-  }
-
-  return sortBalanceComparisonItems(comparisonRows(
-    processedReport.balance_sheets,
-    comparisonYearProcessedReport?.balance_sheets ?? [],
-    balanceSheetLine([1, 3]),
-    { adjustForInflation, currentYear, comparisonYear }
-  ));
-};
-
-/**
- * Processes balance sheet liability data to prepare for comparison display (Super Category 2)
- * 
- * @param processedReport - Current year's processed financial report
- * @param comparisonYearProcessedReport - Comparison year's processed financial report
- * @param adjustForInflation - Whether to adjust previous year values for inflation
- * @param currentYear - The fiscal year of the current report
- * @param comparisonYear - The fiscal year of the comparison report
- * @returns Array of financial comparison items
- */
-export const prepareDetailedLiabilitiesComparisonData = (
-  processedReport: ProcessedReport | null,
-  comparisonYearProcessedReport: ProcessedReport | null,
-  adjustForInflation: boolean = false,
-  currentYear: number = parseInt(FISCAL_YEAR),
-  comparisonYear: number = parseInt(FISCAL_YEAR) - 1
-): FinancialComparisonItem[] => {
-  if (!processedReport) {
-    return [];
-  }
-
-  return sortBalanceComparisonItems(comparisonRows(
-    processedReport.balance_sheets,
-    comparisonYearProcessedReport?.balance_sheets ?? [],
-    balanceSheetLine([2]),
-    { adjustForInflation, currentYear, comparisonYear }
-  ));
-}; 
 
 /** How far back the Overall tab's longest comparisons reach */
 export const LONGEST_COMPARISON_YEARS = 10;

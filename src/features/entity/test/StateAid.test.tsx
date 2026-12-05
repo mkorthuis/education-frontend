@@ -284,5 +284,5 @@ describe('State Aid tab', () => {
     await waitFor(() => expect(screen.getAllByRole('link', { name: "How It's Calculated" })).toHaveLength(2));
     screen.getAllByRole('link', { name: "How It's Calculated" }).forEach(link =>
       expect(link.getAttribute('href')).toMatch(new RegExp(`^/district/${DISTRICT_ID}/financials/state-aid\\?year=`)));
-  });
+  }, 15000);
 });

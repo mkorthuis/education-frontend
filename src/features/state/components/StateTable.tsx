@@ -55,6 +55,16 @@ interface StateTableProps<T> {
   maxWidth?: number;
   /** A control shown before the CSV button, e.g. a picker for the year to compare with */
   control?: React.ReactNode;
+  /**
+   * What a cell's value is made of, e.g. a fund's assets by line: the value becomes a button that shows
+   * these rows in place, under its row, one cell at a time. Null or empty for a cell with nothing to show.
+   */
+  cellBreakdown?: (row: T, column: StateTableColumn<T>) => T[] | null;
+  /**
+   * Row labels wrap, hyphenating a long word if they must, so the table fits a phone's screen rather than
+   * scrolling sideways; without the hint to swipe, which would only show on the narrowest phones
+   */
+  wrapLabels?: boolean;
 }
 
 // The same grey as the district tables
@@ -110,6 +120,10 @@ const cellText = <T,>(column: StateTableColumn<T>, row: T): React.ReactNode => {
   );
 };
 
+// A cell's text, for naming its button
+const cellTextString = <T,>(column: StateTableColumn<T>, row: T): string =>
+  column.format ? column.format(row) : String(rawValue(column, row) ?? '');
+
 function StateTable<T>({
   title,
   titleComponent,
@@ -129,6 +143,8 @@ function StateTable<T>({
   note,
   maxWidth,
   control,
+  cellBreakdown,
+  wrapLabels = false,
 }: StateTableProps<T>) {
   const titleId = useId();
   const isMobile = useMediaQuery(useTheme().breakpoints.down('sm'));
@@ -162,6 +178,12 @@ function StateTable<T>({
     if (next.has(name)) next.delete(name); else next.add(name);
     return next;
   });
+
+  // Row labels that wrap, breaking a word too long for the column ("Intergovernmental"), so the table fits a phone
+  const wrapSx = wrapLabels ? { overflowWrap: 'anywhere', hyphens: 'auto' } as const : {};
+
+  // The cell whose breakdown is open, as "row name|column key", so it stays open when the rows change (another year)
+  const [openCell, setOpenCell] = useState<string | null>(null);
 
   const bodyRows: React.ReactNode[] = [];
   let section: string | null = null;
@@ -213,6 +235,8 @@ function StateTable<T>({
     if (accordion && rowSection && !openSections.has(rowSection)) return;
     const subtotal = isSubtotal?.(row) ?? false;
     const highlighted = isHighlighted?.(row) ?? false;
+    const breakdowns = columns.map((column, columnIndex) => (cellBreakdown && columnIndex > 0 ? cellBreakdown(row, column) ?? [] : []));
+    const cellKey = (column: StateTableColumn<T>) => `${cellTextString(columns[0], row)}|${column.key}`;
     bodyRows.push(
       <TableRow
         key={index}
@@ -233,16 +257,49 @@ function StateTable<T>({
               whiteSpace: column.key === 'year' || column.align === 'right' ? 'nowrap' : undefined,
               fontWeight: subtotal || highlighted ? 600 : 'normal',
               // Row labels keep a readable width when a wide table scrolls on a phone
-              minWidth: columnIndex === 0 && columns.length > 3 ? 140 : undefined,
+              minWidth: columnIndex === 0 && columns.length > 3 && !wrapLabels ? 140 : undefined,
               // An accordion's rows sit in from its name
               ...(accordion && columnIndex === 0 ? { pl: { xs: 4, sm: 5 } } : {}),
+              ...(columnIndex === 0 ? wrapSx : {}),
+              ...(openCell === cellKey(column) ? { backgroundColor: 'grey.200' } : {}),
             })}
           >
-            {cellText(column, row)}
+            {breakdowns[columnIndex].length > 0 ? (
+              // Named with its value first, then what it is: "$280.4K, Assets, General Fund"
+              <ButtonBase
+                onClick={() => setOpenCell(open => (open === cellKey(column) ? null : cellKey(column)))}
+                aria-expanded={openCell === cellKey(column)}
+                aria-label={`${cellTextString(column, row)}, ${column.label}, ${cellTextString(columns[0], row)}`}
+                sx={{ font: 'inherit', color: 'primary.dark', textDecoration: 'underline dotted', textUnderlineOffset: 3, borderRadius: 0.5 }}
+              >
+                {cellText(column, row)}
+              </ButtonBase>
+            ) : cellText(column, row)}
           </TableCell>
         ))}
       </TableRow>
     );
+    // An open cell's breakdown, under its row: each line's name, and its value in that cell's column
+    const open = columns.findIndex(column => openCell === cellKey(column));
+    if (open > 0) breakdowns[open].forEach((line, lineIndex) => bodyRows.push(
+      <TableRow key={`${index}-breakdown-${lineIndex}`} sx={{ backgroundColor: 'common.white' }}>
+        {columns.map((column, columnIndex) => (
+          <TableCell
+            key={column.key}
+            align={column.align ?? 'left'}
+            component={columnIndex === 0 ? 'th' : 'td'}
+            scope={columnIndex === 0 ? 'row' : undefined}
+            sx={cellSx(column, columnIndex, {
+              color: 'text.secondary',
+              whiteSpace: column.align === 'right' ? 'nowrap' : undefined,
+              ...(columnIndex === 0 ? { pl: { xs: 2, sm: 4 }, ...wrapSx } : {}),
+            })}
+          >
+            {cellText(column, line)}
+          </TableCell>
+        ))}
+      </TableRow>
+    ));
   });
 
   return (
@@ -273,7 +330,7 @@ function StateTable<T>({
           ) : undefined}
         />
       )}
-      {scrolls && (
+      {scrolls && !wrapLabels && (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
           Swipe the table sideways to see more columns <span aria-hidden>→</span>
         </Typography>
@@ -281,7 +338,12 @@ function StateTable<T>({
       {/* A table wider than the screen can be reached and scrolled from the keyboard too (WCAG 2.1.1) */}
       <TableContainer
         ref={containerRef}
-        sx={{ ...tableStyles.container, '&:focus-visible': { outline: theme => `2px solid ${theme.palette.primary.dark}`, outlineOffset: 2 } }}
+        sx={{
+          ...tableStyles.container,
+          '&:focus-visible': { outline: theme => `2px solid ${theme.palette.primary.dark}`, outlineOffset: 2 },
+          // Figures closer together on phones, leaving the row labels room to wrap less
+          ...(wrapLabels && { '& td:not(:first-of-type), & th:not(:first-of-type)': { px: { xs: 0.5, sm: 2 } } }),
+        }}
         {...(scrolls && { tabIndex: 0, role: 'region', ...(title ? { 'aria-labelledby': titleId } : { 'aria-label': caption ?? 'Table' }) })}
       >
         <Table size="small" aria-labelledby={title ? titleId : undefined}>

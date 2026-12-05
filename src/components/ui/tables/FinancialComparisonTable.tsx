@@ -13,15 +13,8 @@ import {
   Collapse,
   useMediaQuery,
   useTheme,
-  ToggleButtonGroup,
   ToggleButton,
-  Tooltip,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  SelectChangeEvent,
-  CircularProgress
+  Tooltip
 } from '@mui/material';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
@@ -32,13 +25,13 @@ import { compareCategoryOrder } from '@/utils/categoryOrdering';
 import { formatFiscalYear } from '@/features/district/utils/financialDataProcessing';
 import { useAppSelector } from '@/store/hooks';
 import { selectFinancialReports } from '@/store/slices/financeSlice';
-import { 
+import {
   prepareDetailedRevenueComparisonData,
-  prepareDetailedExpenditureComparisonData,
-  prepareDetailedAssetsComparisonData,
-  prepareDetailedLiabilitiesComparisonData
+  prepareDetailedExpenditureComparisonData
 } from '@/features/district/utils/financialDataProcessing';
 import { keepNames } from '@/components/ui/Untranslated';
+import { ChartHeader } from '@/features/state/components/chartText';
+import { CompareYearPicker } from '@/features/state/components/CompareYear';
 
 export interface FinancialComparisonItem {
   name: string;
@@ -233,25 +226,9 @@ const FinancialComparisonTable: React.FC<FinancialComparisonTableProps> = ({
           parseInt(currentYear),
           parseInt(selectedComparisonYear)
         );
-      } else if (title.includes('Assets')) {
-        return prepareDetailedAssetsComparisonData(
-          financialReports[currentYear],
-          financialReports[selectedComparisonYear],
-          adjustForInflation,
-          parseInt(currentYear),
-          parseInt(selectedComparisonYear)
-        );
-      } else if (title.includes('Liabilities')) {
-        return prepareDetailedLiabilitiesComparisonData(
-          financialReports[currentYear],
-          financialReports[selectedComparisonYear],
-          adjustForInflation,
-          parseInt(currentYear),
-          parseInt(selectedComparisonYear)
-        );
       }
     }
-    
+
     // If we can't recalculate, use the initial items
     return initialItems;
   }, [initialItems, financialReports, currentYear, selectedComparisonYear, title, adjustForInflation]);
@@ -260,8 +237,7 @@ const FinancialComparisonTable: React.FC<FinancialComparisonTableProps> = ({
   const formattedPreviousYear = formatFiscalYear(selectedComparisonYear);
 
   // Handle comparison year change internally before calling external handler
-  const handleComparisonYearChange = (event: SelectChangeEvent<string>) => {
-    const newYear = event.target.value;
+  const handleComparisonYearChange = (newYear: string) => {
     setSelectedComparisonYear(newYear);
     
     // Set view mode to comparison when changing comparison year
@@ -288,19 +264,6 @@ const FinancialComparisonTable: React.FC<FinancialComparisonTableProps> = ({
       ...prev,
       [categoryKey]: !prev[categoryKey]
     }));
-  };
-
-  // Handle view mode change
-  const handleViewModeChange = (
-    event: React.MouseEvent<HTMLElement>,
-    newViewMode: ViewMode | null
-  ) => {
-    // If null is returned (button is deselected), default to comparison mode
-    if (newViewMode === null) {
-      setViewMode('comparison');
-    } else {
-      setViewMode(newViewMode);
-    }
   };
 
   // Pre-process items to ensure difference and percentChange are calculated
@@ -432,117 +395,36 @@ const FinancialComparisonTable: React.FC<FinancialComparisonTableProps> = ({
 
   return (
     <Box>
-      <Box sx={{ 
-        display: 'flex', 
-        flexDirection: isMobile ? 'column' : 'row', 
-        alignItems: isMobile ? 'flex-start' : 'center', 
-        justifyContent: 'space-between',
-        mt: isMobile ? 0 : 4, 
-        mb: 2 
-      }}>
-        {!hideTitle && (
-          <Typography variant="h6" sx={{ mb: isMobile ? 2 : 0 }}>
-            {title}
-          </Typography>
-        )}
-        
-        <Box sx={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          mb: isMobile ? 2 : 0,
-          width: isMobile ? '100%' : 'auto',
-          flexDirection: 'row',
-          justifyContent: isMobile ? 'space-between' : 'flex-end'
-        }}>
-          {/* Comparison Year Dropdown */}
-          {availableComparisonYears.length > 0 && selectedComparisonYear && (
-            <FormControl sx={{ 
-              flex: isMobile ? 1 : 'unset',
-              mr: 2,
-              width: isMobile ? 'auto' : 165
-            }}>
-              <Select
-                value={selectedComparisonYear}
-                onChange={handleComparisonYearChange}
-                size={isMobile ? "small" : "medium"}
-                displayEmpty
-                onClick={() => setViewMode('comparison')}
-                onOpen={() => setViewMode('comparison')}
-                sx={{ 
-                  bgcolor: viewMode === 'comparison' ? 'rgba(0, 0, 0, 0.08)' : 'inherit',
-                  '&.Mui-focused': {
-                    bgcolor: viewMode === 'comparison' ? 'rgba(0, 0, 0, 0.08)' : 'inherit'
-                  },
-                  border: '1px solid rgba(0, 0, 0, 0.12)',
-                  borderRadius: '4px',
-                  '& .MuiOutlinedInput-notchedOutline': { 
-                    border: 'none' 
-                  },
-                  '&:hover': {
-                    bgcolor: viewMode === 'comparison' ? 'rgba(0, 0, 0, 0.12)' : 'rgba(0, 0, 0, 0.04)'
-                  },
-                  height: isMobile ? '38px' : '48.5px',
-                  '& .MuiSelect-select': {
-                    color: 'rgba(0, 0, 0, 0.87)',
-                    fontWeight: 500,
-                    padding: isMobile ? '6px 12px' : undefined
-                  },
-                  width: '100%'
-                }}
-              >
-                {availableComparisonYears.map((year) => (
-                  <MenuItem 
-                    key={year} 
-                    value={year}
-                    sx={{
-                      fontWeight: 500
-                    }}
-                  >
-                    Compare {(parseInt(year) - 1).toString().slice(-2)}/{year.slice(-2)}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          )}
-          
-          
-          {/* % Budget Button */}
-          <ToggleButtonGroup
-            value={viewMode}
-            exclusive
-            onChange={handleViewModeChange}
-            aria-label="table view mode"
-            size={isMobile ? "small" : "medium"}
-            sx={{
-              flex: isMobile ? 1 : 'unset',
-              '& .MuiToggleButton-root': {
-                height: isMobile ? '38px' : '48.5px',
-                width: '100%',
-                color: 'rgba(0, 0, 0, 0.87)',
-                fontWeight: 500
-              },
-              '& .MuiToggleButton-root.Mui-selected': {
-                bgcolor: 'rgba(0, 0, 0, 0.08)',
-                color: 'rgba(0, 0, 0, 0.87)',
-                '&:hover': {
-                  bgcolor: 'rgba(0, 0, 0, 0.12)'
-                }
-              }
-            }}
-          >
+      {/* Titled as the other pages' tables and charts are, with the year compared with and % Budget beside it */}
+      <ChartHeader
+        title={hideTitle ? '' : title}
+        actions={(
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 1 }}>
             <Tooltip title="Show as percentage of total budget">
-              <ToggleButton value="percentage" aria-label="percentage view">
+              <ToggleButton
+                value="percentage"
+                size="small"
+                aria-label="percentage view"
+                selected={viewMode === 'percentage'}
+                onChange={() => setViewMode(mode => (mode === 'percentage' ? 'comparison' : 'percentage'))}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
                 % Budget
               </ToggleButton>
             </Tooltip>
-          </ToggleButtonGroup>
-        </Box>
-      </Box>
+            {availableComparisonYears.length > 0 && selectedComparisonYear && (
+              <CompareYearPicker
+                years={availableComparisonYears.map(Number)}
+                year={Number(selectedComparisonYear)}
+                onChange={year => handleComparisonYearChange(String(year))}
+                label={`Compare ${(valueType ?? 'figures').toLowerCase()} with`}
+              />
+            )}
+          </Box>
+        )}
+      />
       
-      <TableContainer component={Paper} sx={{ 
-        mt: isMobile ? 0 : 2, 
-        mb: 4 
-      }}>
+      <TableContainer component={Paper} sx={{ mb: 4 }}>
         <Table aria-label="financial comparison table" size={size} sx={{ tableLayout: 'fixed', width: '100%', borderCollapse: 'collapse' }}>
           <TableHead>
             <TableRow>
@@ -662,7 +544,7 @@ const FinancialComparisonTable: React.FC<FinancialComparisonTableProps> = ({
                                                summary.category.includes("Financing Sources");
                                 
                               let sortedSubCategories = subCategories;
-                              
+
                               if (isRevenue) {
                                 // Calculate total for each subcategory
                                 const subCategoryTotals = new Map<string, number>();

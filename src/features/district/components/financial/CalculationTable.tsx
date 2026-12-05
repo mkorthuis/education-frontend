@@ -7,6 +7,7 @@ import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { visuallyHidden } from '@/components/ds';
 import { AID_COLORS, AidBar, PROSE_WIDTH } from '../../utils/stateAid';
 import { keepNames } from '@/components/ui/Untranslated';
+import LineHelp from './LineHelp';
 
 // A calculation step by step, as the State Aid tab shows each kind of aid: each line's figure, a caption
 // with its arithmetic ("926.66 × $4,351"), and a bar on one scale, so the lines read as a waterfall down
@@ -30,6 +31,8 @@ export interface CalcRow {
   color?: string;
   /** Shown when the line is opened; a line without them doesn't open */
   details?: React.ReactNode;
+  /** What the line is, in a ? beside its name */
+  help?: string;
 }
 
 /** A step's bar within the scale shared by the table's lines; a line at zero when the scale goes below it */
@@ -127,6 +130,7 @@ const CalculationTable: React.FC<CalculationTableProps> = ({ rows, label, bars =
                       <Typography variant="body2" sx={{ fontWeight: subtotal ? 600 : 400, color: muted ? 'text.secondary' : 'text.primary' }}>
                         {row.sign && <Box component="span" aria-hidden sx={{ display: 'inline-block', width: '1em' }}>{row.sign}</Box>}
                         {keepNames(row.name)}
+                        {row.help && <LineHelp text={row.help} />}
                       </Typography>
                       {row.caption && <Typography variant="caption" component="p" color="text.secondary">{row.caption}</Typography>}
                     </Box>

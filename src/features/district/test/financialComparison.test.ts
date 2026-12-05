@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { ProcessedReport } from '@/store/slices/financeSlice';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 import {
+  balanceSheetLines,
   comparisonStartYear,
-  prepareDetailedAssetsComparisonData,
+  fundBalanceChanges,
   prepareDetailedExpenditureComparisonData,
-  prepareDetailedLiabilitiesComparisonData,
   prepareDetailedRevenueComparisonData,
 } from '../utils/financialDataProcessing';
 
-// The Revenues, Expenditures and Balance Sheet tabs compare a year's lines with another year's. Every
-// line in either year is a row, so each year's column adds up to its report.
+// The Revenues and Expenditures tabs compare a year's lines with another year's. Every line in either year
+// is a row, so each year's column adds up to its report.
 
 const item = (entryTypeId: number, name: string, category: [number, string], superCategory: [number, string], value: number, fund = 1) => ({
   id: entryTypeId * 100 + fund,
@@ -90,28 +90,59 @@ describe('Comparison tables', () => {
     });
     expect(total(rows, 'previousValue')).toBe(5300447);
   });
+});
 
-  it('lists balance sheet lines that ended, assets and liabilities apart', () => {
-    const ASSETS: [number, string] = [1, 'Assets'];
-    const LIABILITIES: [number, string] = [2, 'Liabilities'];
-    const before = report({
-      balance_sheets: [
-        item(1, 'Cash', [1, 'Current Assets'], ASSETS, 3000000),
-        item(7, 'Bond Proceeds Receivable', [1, 'Current Assets'], ASSETS, 250000),
-        item(15, 'Bond and Interest Payable', [2, 'Current Liabilities'], LIABILITIES, 100000),
-      ] as any,
-    });
-    const after = report({ balance_sheets: [item(1, 'Cash', [1, 'Current Assets'], ASSETS, 3500000)] as any });
+// The Balance Sheet tab: what the district has, what it owes and what's left, each by fund, as the form
+// balances them. Goshen on June 30, 2025: the general fund's cash and the trust fund's investments.
+describe('Balance sheet', () => {
+  const ASSETS: [number, string] = [1, 'Assets'];
+  const LIABILITIES: [number, string] = [2, 'Liabilities'];
+  const FUND_EQUITY: [number, string] = [3, 'Fund Equity'];
+  const GENERAL = 1;
+  const TRUST = 5;
+  const balanceSheet = (unassigned: number, retained: number, voted: number, trust: number) => report({
+    balance_sheets: [
+      item(1, 'Cash', [1, 'Current Assets'], ASSETS, 24382 + unassigned + retained + voted, GENERAL),
+      item(2, 'Investments', [1, 'Current Assets'], ASSETS, trust, TRUST),
+      item(18, 'Payroll Deductions', [2, 'Current Liabilities'], LIABILITIES, 24382, GENERAL),
+      item(28, 'Reserve for Amts Voted', [5, 'Committed'], FUND_EQUITY, voted, GENERAL),
+      item(30, 'Unassigned Fund Balance Retained', [5, 'Committed'], FUND_EQUITY, retained, GENERAL),
+      item(33, 'Unassigned Fund Balance', [6, 'Assigned'], FUND_EQUITY, unassigned, GENERAL),
+      item(31, 'Reserved for Special Purposes', [6, 'Assigned'], FUND_EQUITY, trust, TRUST),
+    ] as any,
+  });
+  const goshen = balanceSheet(101564, 54471, 100000, 653314);
 
-    const assets = prepareDetailedAssetsComparisonData(after, before, false, 2025, 2024);
-    expect(assets.map(entry => [entry.name, entry.currentValue, entry.previousValue])).toEqual([
-      ['Cash', 3500000, 3000000],
-      ['Bond Proceeds Receivable', 0, 250000],
+  it('keeps fund balance out of the assets, so assets equal liabilities plus fund balance', () => {
+    const lines = balanceSheetLines(goshen);
+    const sum = (part: string) => lines.filter(line => line.part === part).reduce((total, line) => total + line.value, 0);
+    // $933,731, not $1.84M with the fund balance counted again
+    expect(sum('assets')).toBe(933731);
+    expect(sum('assets')).toBe(sum('liabilities') + sum('fundBalance'));
+  });
+
+  it("lists each fund's lines: its assets, liabilities, then fund balance by type, in plain words", () => {
+    // The form files the unassigned balance under "Assigned" and the retained balance under "Committed"
+    expect(balanceSheetLines(goshen).map(line => [line.fund, line.part, line.name, line.value])).toEqual([
+      ['General Fund', 'assets', 'Cash', 280417],
+      ['General Fund', 'liabilities', 'Payroll Deductions', 24382],
+      ['General Fund', 'fundBalance', 'Unassigned', 101564],
+      ['General Fund', 'fundBalance', 'Unassigned, Retained', 54471],
+      ['General Fund', 'fundBalance', 'Set Aside by Voters', 100000],
+      ['Trust and Agency Funds', 'assets', 'Investments', 653314],
+      ['Trust and Agency Funds', 'fundBalance', 'For Special Purposes', 653314],
     ]);
-    const liabilities = prepareDetailedLiabilitiesComparisonData(after, before, false, 2025, 2024);
-    expect(liabilities.map(entry => [entry.name, entry.currentValue, entry.previousValue])).toEqual([['Bond and Interest Payable', 0, 100000]]);
-    // Without a comparison year, the current year's lines alone
-    expect(prepareDetailedAssetsComparisonData(after, null, false, 2025, 2024).map(entry => entry.name)).toEqual(['Cash']);
+  });
+
+  it("lists each fund's balance by type in two years, for why it changed", () => {
+    // A year before: more unassigned, less retained and voted, and less in the trust funds
+    const yearBefore = balanceSheet(271500, 36200, 75000, 549000);
+    expect(fundBalanceChanges(yearBefore, goshen)).toEqual([
+      { fund: 'General Fund', kind: 'Unassigned', from: 271500, to: 101564 },
+      { fund: 'General Fund', kind: 'Unassigned, Retained', from: 36200, to: 54471 },
+      { fund: 'General Fund', kind: 'Set Aside by Voters', from: 75000, to: 100000 },
+      { fund: 'Trust and Agency Funds', kind: 'For Special Purposes', from: 549000, to: 653314 },
+    ]);
   });
 });
 

@@ -15,6 +15,7 @@ import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 import { entityTitle, nh } from '@/features/entity/excel';
 import { costBreakdown } from '../utils/costBreakdown';
 import {
+  BalancePart,
   balanceSheetLine,
   expenditureLine,
   instructionAndSupport,
@@ -245,9 +246,8 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
   });
   const expenditureLines = linesByYear(data.reports, reportYears, report => report.expenditures, expenditureLine, sortExpenditureComparisonItems);
   const revenueLines = linesByYear(data.reports, reportYears, report => report.revenues, revenueLine, sortRevenueComparisonItems);
-  // Assets are super categories 1 and 3, liabilities 2, as on the Balance Sheet tab
-  const assetLines = linesByYear(data.reports, reportYears, report => report.balance_sheets, balanceSheetLine([1, 3]), sortBalanceComparisonItems);
-  const liabilityLines = linesByYear(data.reports, reportYears, report => report.balance_sheets, balanceSheetLine([2]), sortBalanceComparisonItems);
+  // The balance sheet's assets, liabilities and fund balance, by fund, as on the Balance Sheet tab
+  const balanceLines = (part: BalancePart) => linesByYear(data.reports, reportYears, report => report.balance_sheets, balanceSheetLine(part), sortBalanceComparisonItems);
 
   return [
     spendingSheet,
@@ -256,8 +256,9 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
     perPupilSheet,
     lineSheet('Expenditure Breakdown', 'Every spending line on the district\'s DOE-25 report, as reported', ['Category', 'Sub Category', 'Expenditure Type'], expenditureLines, 'Total'),
     lineSheet('Revenue Breakdown', 'Every revenue line on the district\'s DOE-25 report, as received', ['Category', 'Sub Category', 'Revenue Source'], revenueLines, 'Total'),
-    lineSheet('Assets Breakdown', 'The district\'s assets on its DOE-25 balance sheet', ['Category', 'Type', 'Asset'], assetLines, 'Total Assets'),
-    lineSheet('Liabilities Breakdown', 'The district\'s liabilities on its DOE-25 balance sheet', ['Category', 'Type', 'Liability'], liabilityLines, 'Total Liabilities'),
+    lineSheet('Assets Breakdown', 'What the district has on June 30, by fund, on its DOE-25 balance sheet', ['Fund', 'Type', 'Asset'], balanceLines('assets'), 'Total Assets'),
+    lineSheet('Liabilities Breakdown', 'What the district owes on June 30, by fund, on its DOE-25 balance sheet', ['Fund', 'Type', 'Liability'], balanceLines('liabilities'), 'Total Liabilities'),
+    lineSheet('Fund Balance Breakdown', 'What\'s left on June 30 (assets less liabilities), by fund, on its DOE-25 balance sheet', ['Fund', 'Type', 'Fund Balance'], balanceLines('fundBalance'), 'Total Fund Balance'),
     notesSheet(`${data.displayName} for ${title}`, [
       'Sources: NH Department of Education DOE-25 district annual financial reports (spending, revenue and balance sheet) and cost per pupil reports; for New Hampshire, the statewide expenditure summary (total spending), DOE-25 totals and average daily membership.',
       'Dollar figures are as reported, in each year\'s dollars. Columns "In ... Dollars" are adjusted with the consumer price index (CPI-U, U.S. city average), as the page\'s Adjust For Inflation button does.',
@@ -265,7 +266,9 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
       `The spending breakdown is for ${formatSchoolYear(data.breakdownYear)}, the year the page shows. Per student, it divides spending by average daily membership, leaving out the district's spending for a school level it has no students in; New Hampshire's is divided by the state's latest average daily membership.`,
       'Revenue sources follow the DOE-25\'s revenue categories. Other sources include borrowing (bond sales) and transfers between the district\'s own funds. Local revenue is mostly property taxes.',
       'Cost per student is NH DOE\'s cost per pupil: current spending less tuition and transportation, divided by average daily membership.',
-      'The Expenditure, Revenue, Assets and Liabilities sheets hold every line the page\'s tables show, for every year on file rather than the two the page compares.',
+      'The Expenditure, Revenue, Assets, Liabilities and Fund Balance sheets hold every line the page\'s tables show, for every year on file rather than the two the page compares.',
+      'The balance sheet is each fund\'s on June 30. In every fund, assets equal liabilities plus fund balance. It holds only short-term items: buildings and long-term debt such as bonds are in the district\'s audited financial statements instead. Money one fund owes another is counted in both funds.',
+      'Fund balance types are in plain words. "Unassigned" is the form\'s Unassigned Fund Balance, which the form lists under "Assigned"; "Unassigned, Retained" is its Unassigned Fund Balance Retained, listed under "Committed".',
       'Columns starting "NH" are New Hampshire\'s figures for the same school year.',
     ]),
   ];
