@@ -16,7 +16,9 @@ import {
   YearValue,
 } from '@/features/state/utils/stateMetrics';
 import { formatThousands, shortYear, tileDelta } from '@/features/state/utils/phrases';
-import { Comparison, comparison, noteLines, plansUnknownNote, subjectTileModel, TileGroupModel, TileModel } from '@/features/entity/overview/tileModels';
+import {
+  Comparison, comparison, figureTable, FigureTableModel, noteLines, plansUnknownNote, subjectTable, subjectTileModel, TileGroupModel, TileModel,
+} from '@/features/entity/overview/tileModels';
 
 // A school's key figures and the overview's tiles for them, from the API's rows. Plain functions:
 // the overview (useSchoolKeyFigures) and the pages written at build time (src/seo) both use them.
@@ -93,16 +95,31 @@ export interface SchoolComparisons {
   compareDistrictGraduation: boolean;
 }
 
+/** The places a result is compared with: the district, where its figure isn't just this school's, and the state */
+const comparedWith = (figures: SchoolKeyFigures, { compareDistrict, compareDistrictGraduation }: SchoolComparisons, key: keyof SchoolKeyFigures['state']): Comparison[] => {
+  const graduation = key === 'graduation' || key === 'college';
+  return [
+    ...((graduation ? compareDistrictGraduation : compareDistrict) ? [{ label: 'District', series: figures.district[key] }] : []),
+    { label: 'Statewide', series: figures.state[key] },
+  ];
+};
+
+/** The tiles' figures by year, for the pages they link to, each only when the school has the figure */
+export const schoolFigureTables = (figures: SchoolKeyFigures, comparisons: SchoolComparisons, name: string): FigureTableModel[] => {
+  const others = (key: keyof SchoolKeyFigures['state']) => comparedWith(figures, comparisons, key);
+  return [
+    figureTable('Students by Year', 'enrollment', [{ label: name, series: figures.students }], formatCount, { note: 'Students enrolled in all grades, as of October 1.' }),
+    subjectTable('Proficient in Math by Year', name, figures.math, others('math'), 'academic'),
+    subjectTable('Proficient in Reading by Year', name, figures.reading, others('reading'), 'academic'),
+    subjectTable('Proficient in Science by Year', name, figures.science, others('science'), 'academic'),
+    figureTable('Four-Year Graduation Rate by Year', 'outcomes', [{ label: name, series: figures.graduation }, ...others('graduation')], value => formatPercent(value, 1)),
+    figureTable('Planning to Attend College by Year', 'outcomes', [{ label: name, series: figures.college }, ...others('college')], value => formatPercent(value)),
+  ].filter((table): table is FigureTableModel => Boolean(table));
+};
+
 /** The overview's tiles (one untitled group), each only when the school has the figure */
-export const schoolTileGroups = (figures: SchoolKeyFigures, { compareDistrict, compareDistrictGraduation }: SchoolComparisons): TileGroupModel[] => {
-  // The district's figure, where it isn't just this school's, and the state's, for each result
-  const others = (key: keyof SchoolKeyFigures['state']): Comparison[] => {
-    const graduation = key === 'graduation' || key === 'college';
-    return [
-      ...((graduation ? compareDistrictGraduation : compareDistrict) ? [{ label: 'District', series: figures.district[key] }] : []),
-      { label: 'Statewide', series: figures.state[key] },
-    ];
-  };
+export const schoolTileGroups = (figures: SchoolKeyFigures, comparisons: SchoolComparisons): TileGroupModel[] => {
+  const others = (key: keyof SchoolKeyFigures['state']) => comparedWith(figures, comparisons, key);
   // Those places' figures for the year, as note lines: "District 41%", "Statewide 44%"
   const compared = (key: keyof SchoolKeyFigures['state'], year: number, format: (value: number) => string) =>
     others(key).map(other => comparison(other.label, other.series, year, format));

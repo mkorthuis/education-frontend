@@ -20,7 +20,9 @@ import {
   YearValue,
 } from '@/features/state/utils/stateMetrics';
 import { capitalize, formatThousands, realPercentChange, shortYear, tileDelta } from '@/features/state/utils/phrases';
-import { comparison, noteLines, plansUnknownNote, subjectTileModel, TileGroupModel, TileModel } from '@/features/entity/overview/tileModels';
+import {
+  comparison, figureTable, FigureTableModel, noteLines, plansUnknownNote, subjectTable, subjectTileModel, TileGroupModel, TileModel,
+} from '@/features/entity/overview/tileModels';
 
 // A district's key figures and the overview's tiles for them, from the API's rows. Plain functions:
 // the overview (useDistrictKeyFigures) and the pages written at build time (src/seo) both use them.
@@ -98,6 +100,25 @@ export const DISTRICT_TILE_GROUPS = ['Students and Spending', 'Results'];
 const dollarNote = (state: string | undefined, change: Change | null) =>
   noteLines(state, change ? `${capitalize(describeChange(realPercentChange(change)))} after inflation` : undefined);
 
+/** Whose students the district's counts are: "living in Concord", "living in its 3 towns" */
+const livingIn = (towns: { name: string }[]) => (towns.length === 1 ? `living in ${towns[0].name}` : `living in its ${towns.length} towns`);
+
+/** The tiles' figures by year, for the pages they link to, each only when the district has the figure */
+export const districtFigureTables = (figures: DistrictKeyFigures, name: string, towns: { name: string }[]): FigureTableModel[] => {
+  const own = (series: YearValue[]) => ({ label: name, series });
+  const statewide = (series: YearValue[]) => ({ label: 'Statewide', series });
+  return [
+    figureTable('Students by Year', 'enrollment', [own(figures.students)], formatCount, { note: `Public school students ${livingIn(towns)}, as of October 1.` }),
+    figureTable('Cost per Student by Year', 'financials', [own(figures.perPupil), statewide(figures.state.perPupil)], formatDollars),
+    figureTable('Average Teacher Salary by Year', 'staff', [own(figures.salary), statewide(figures.state.salary)], formatDollars),
+    figureTable('Education Freedom Account Students by Year', 'efa', [own(figures.efaStudents)], formatCount, { note: `Students ${livingIn(towns)}.` }),
+    subjectTable('Proficient in Math by Year', name, figures.math, [statewide(figures.state.math)], 'academic'),
+    subjectTable('Proficient in Reading by Year', name, figures.reading, [statewide(figures.state.reading)], 'academic'),
+    figureTable('Four-Year Graduation Rate by Year', 'outcomes', [own(figures.graduation), statewide(figures.state.graduation)], value => formatPercent(value, 1)),
+    figureTable('Planning to Attend College by Year', 'outcomes', [own(figures.college), statewide(figures.state.college)], value => formatPercent(value)),
+  ].filter((table): table is FigureTableModel => Boolean(table));
+};
+
 /** The overview's tiles, in its two groups, each only when the district has the figure */
 export const districtTileGroups = (figures: DistrictKeyFigures, towns: { name: string }[]): TileGroupModel[] => {
   const statewide = (series: YearValue[], year: number, format: (value: number) => string) => comparison('Statewide', series, year, format);
@@ -118,7 +139,7 @@ export const districtTileGroups = (figures: DistrictKeyFigures, towns: { name: s
     college: tileChange(figures.college),
   };
   const unknownPlans = latest.college ? plansUnknownNote(figures.plansUnknown, latest.college.year) : undefined;
-  const livingIn = towns.length === 1 ? `living in ${towns[0].name}` : `living in its ${towns.length} towns`;
+  const living = livingIn(towns);
 
   const studentsAndSpending: (TileModel | null)[] = [
     latest.students && {
@@ -129,8 +150,8 @@ export const districtTileGroups = (figures: DistrictKeyFigures, towns: { name: s
       shortValue: latest.students.value >= 10000 ? formatThousands(latest.students.value) : undefined,
       period: shortYear(latest.students.year),
       delta: tileDelta(changes.students, { unit: 'percent', higherIsBetter: true }),
-      detail: `Public school students ${livingIn}`,
-      shortDetail: capitalize(livingIn),
+      detail: `Public school students ${living}`,
+      shortDetail: capitalize(living),
       trend: tileTrend(figures.students),
       page: 'enrollment',
       linkLabel: 'enrollment',
@@ -169,8 +190,8 @@ export const districtTileGroups = (figures: DistrictKeyFigures, towns: { name: s
       value: formatCount(latest.efaStudents.value),
       period: shortYear(latest.efaStudents.year),
       delta: tileDelta(changes.efaStudents, { unit: 'percent', higherIsBetter: true }),
-      detail: `Students ${livingIn}`,
-      shortDetail: capitalize(livingIn),
+      detail: `Students ${living}`,
+      shortDetail: capitalize(living),
       trend: figures.efaStudents,
       page: 'efa',
       linkLabel: 'EFAs',

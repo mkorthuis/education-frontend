@@ -1,5 +1,6 @@
 import { PAGE_REGISTRY } from '@/routes/pageRegistry';
-import type { TileGroupModel, TileModel } from '@/features/entity/overview/tileModels';
+import type { FigureTableModel, TileGroupModel, TileModel } from '@/features/entity/overview/tileModels';
+import type { SafetyCardModel } from '@/features/entity/safetyCards';
 import {
   districtFigureScope, notFoundPage, pageTitle, paramRewrites, renderPage, schoolFigureScope, SiteIndex, sitemap, staticPages, structuredData, tileText,
 } from '../staticPages';
@@ -270,6 +271,70 @@ describe('key figures', () => {
     expect(renderPage(TEMPLATE, at('/state/safety'))).not.toContain('Key Statewide Figures');
   });
 
+  it('puts each topic page’s figures by year on it as a table, and none on the overview', () => {
+    const table = (title: string, page: string): FigureTableModel => ({
+      title, page, columns: ['Concord', 'Statewide'], rows: [{ year: 2025, values: ['$24,351', '$22,699'] }, { year: 2024, values: ['$23,100', null] }],
+    });
+    const tables = [table('Cost per Student by Year', 'financials'), { ...table('Proficient in Math by Year', 'academic'), note: 'Test changed in 2017-18.' }];
+    const withTables = staticPages(INDEX, { districtTables: new Map([[8, tables]]) });
+    const at = (path: string) => withTables.find(p => p.path === path)!;
+    expect(at('/district/8/financials').tables).toEqual([tables[0]]);
+    expect(at('/district/8/academic').tables).toEqual([tables[1]]);
+    expect(at('/district/8').tables).toEqual([]);
+    expect(renderPage(TEMPLATE, at('/district/8/financials'))).toContain(
+      '<h2>Cost per Student by Year</h2><table><thead><tr><th>School Year</th><th>Concord</th><th>Statewide</th></tr></thead>'
+      + '<tbody><tr><td>2024-25</td><td>$24,351</td><td>$22,699</td></tr><tr><td>2023-24</td><td>$23,100</td><td>–</td></tr></tbody></table>'
+    );
+    expect(renderPage(TEMPLATE, at('/district/8/academic'))).toContain('</table><p>Test changed in 2017-18.</p>');
+  });
+
+  it('writes a safety page’s cards as sentences', () => {
+    const cards: SafetyCardModel[] = [
+      { key: 'bullying', title: 'Bullying', headline: 'No Bullying Incidents In 24/25', note: '(None Reported)', comparison: '100% Lower Than State Average' },
+      { key: 'serious', title: 'Serious Safety Events', headline: 'No Serious Safety Events Since 15/16' },
+    ];
+    const safetyPages = staticPages(INDEX, { schoolSafety: new Map([[81, cards]]) });
+    const html = renderPage(TEMPLATE, safetyPages.find(p => p.path === '/school/81/safety')!);
+    expect(html).toContain(
+      '<h2>Key Safety Figures</h2><ul><li>Bullying: No Bullying Incidents In 24/25 (None Reported). 100% Lower Than State Average.</li>'
+      + '<li>Serious Safety Events: No Serious Safety Events Since 15/16.</li></ul>'
+    );
+    expect(safetyPages.find(p => p.path === '/school/81')!.facts).toEqual([]);
+  });
+
+  it('gives a contact page its address, phone, principal, website and SAU office, without email addresses', () => {
+    const sau = {
+      id: 8, name: 'Concord SAU Office', address1: '38 LIBERTY ST', town: 'CONCORD', state: 'NH', zip: '03301-2934', phone: '225-0811', webpage: null,
+      staff: [
+        { id: 1, sau_id: 8, first_name: 'Jack', last_name: 'Dunn', title: 'Business Administrator', admin_type: 'BUS', email: 'jdunn@sau8.org' },
+        { id: 2, sau_id: 8, first_name: 'Timothy', last_name: 'Herbert', title: 'Senior Education Official', admin_type: 'SUP', email: 'therbert@sau8.org' },
+      ],
+    };
+    const school = {
+      ...INDEX.schools[0], address1: '170 Warren St.', city: 'Concord', state: 'NH', zip: '03301', phone: '603-225-0800',
+      principal_first_name: 'Tom', principal_last_name: 'Sica', webpage: 'https://chs.sau8.org', email: 'tsica@sau8.org',
+    };
+    const contactPages = staticPages({ ...INDEX, schools: [school, ...INDEX.schools.slice(1)], saus: [sau] });
+    const at = (path: string) => contactPages.find(p => p.path === path)!;
+    expect(at('/school/80/contact').facts).toEqual([
+      { heading: 'Contact Information', lines: ['170 Warren St.', 'Concord, NH 03301', '603-225-0800'] },
+      { heading: 'Principal', lines: ['Tom Sica'] },
+      { heading: 'School Website', lines: ['https://chs.sau8.org'] },
+      { heading: 'Administration', lines: ['Concord SAU Office (SAU #8)', '38 LIBERTY ST, CONCORD, NH, 03301-2934', '603-225-0811'] },
+      // The superintendent first
+      { heading: 'Key Staff', lines: ['Timothy Herbert - Senior Education Official', 'Jack Dunn - Business Administrator'] },
+    ]);
+    expect(at('/district/8/contact').facts).toEqual([
+      { heading: 'Concord SAU Office (SAU #8)', lines: ['38 LIBERTY ST, CONCORD, NH, 03301-2934', '603-225-0811'] },
+      { heading: 'Key Staff', lines: ['Timothy Herbert - Senior Education Official', 'Jack Dunn - Business Administrator'] },
+      { heading: 'Schools', lines: ['Abbot-Downing School (K, 5)', 'Concord High School (9, 12)'] },
+    ]);
+    // A charter school has no SAU; a district whose SAU isn't listed gets none
+    expect(at('/school/90/contact').facts?.map(fact => fact.heading)).not.toContain('Administration');
+    expect(at('/district/2/contact').facts).toEqual([]);
+    expect(renderPage(TEMPLATE, at('/school/80/contact'))).not.toContain('@sau8.org');
+  });
+
   it('compares a school with its district only where the district’s figures aren’t just the school’s', () => {
     expect(schoolFigureScope(INDEX)).toEqual([
       // Concord High is the district's one high school: its test scores are compared, its graduation isn't
@@ -325,6 +390,13 @@ describe('the sitemap', () => {
     expect(xml).toContain('  <url><loc>https://www.nhfacts.com/school/99</loc></url>');
     expect(xml).not.toContain('/admin');
     expect(xml.match(/<url>/g)).toHaveLength(pages.filter(page => page.index).length);
+  });
+
+  it('gives each page the date its content last changed, where known', () => {
+    vi.stubEnv('VITE_GRADUATION_GRADE', 'Grade 12');
+    const xml = sitemap(staticPages(INDEX), new Map([['/district/8', '2026-12-05']]));
+    expect(xml).toContain('  <url><loc>https://www.nhfacts.com/district/8</loc><lastmod>2026-12-05</lastmod></url>');
+    expect(xml).toContain('  <url><loc>https://www.nhfacts.com/district/8/financials</loc></url>');
   });
 });
 

@@ -1,5 +1,7 @@
 import type { MetricTileProps } from '@/components/ds';
-import { formatPercent, latestPoint, SubjectFigures, tileChange, valueIn, YearValue } from '@/features/state/utils/stateMetrics';
+import {
+  ASSESSMENT_MARKERS, assessmentNote, formatPercent, formatSchoolYear, latestPoint, SubjectFigures, tileChange, valueIn, YearValue,
+} from '@/features/state/utils/stateMetrics';
 import { shortYear, tileDelta } from '@/features/state/utils/phrases';
 
 // Key-figure tiles as plain data. The overviews draw them as MetricTiles; the pages written at build
@@ -45,6 +47,60 @@ export interface Comparison {
   label: string;
   series: YearValue[];
 }
+
+/**
+ * A tile's figure by year beside other places', for the page the tile links to. The pages written at
+ * build time print it as a table; the app's pages chart the same figures.
+ */
+export interface FigureTableModel {
+  title: string;
+  /** The page it's on, a page registry key such as "financials" */
+  page: string;
+  /** The places, the page's own first: ["Concord", "Statewide"] */
+  columns: string[];
+  /** The page's own years, newest first, with each place's figure (null where a place has none) */
+  rows: { year: number; values: (string | null)[] }[];
+  /** A line under the table, e.g. the years the state test changed */
+  note?: string;
+}
+
+/** The page's own figure by year, newest first, beside each other place's for the same year */
+export const figureTable = (
+  title: string,
+  page: string,
+  places: Comparison[],
+  format: (value: number) => string,
+  { label, note }: { label?: (year: number) => string | undefined; note?: string } = {},
+): FigureTableModel | null => {
+  const years = places[0].series.map(point => point.year).sort((a, b) => b - a);
+  if (!years.length) return null;
+  return {
+    title,
+    page,
+    columns: places.map(place => place.label),
+    rows: years.map(year => ({
+      year,
+      values: places.map((place, i) => {
+        const value = valueIn(place.series, year);
+        return (i === 0 ? label?.(year) : undefined) ?? (value === null ? null : format(value));
+      }),
+    })),
+    note,
+  };
+};
+
+/**
+ * Shares proficient in a subject by year, the page's own first: a share the state reported only as
+ * "<10%" or ">90%" says so. The note gives the years in the table's span when the test changed.
+ */
+export const subjectTable = (title: string, own: string, subject: SubjectFigures, comparisons: Comparison[], page: string): FigureTableModel | null => {
+  const years = subject.drawn.map(point => point.year);
+  const marked = ASSESSMENT_MARKERS.map(marker => marker.year).filter(year => year >= Math.min(...years) && year <= Math.max(...years));
+  return figureTable(title, page, [{ label: own, series: subject.drawn }, ...comparisons], value => formatPercent(value), {
+    label: year => subject.bounds.get(year),
+    note: assessmentNote(formatSchoolYear, marked) || undefined,
+  });
+};
 
 /**
  * A share-proficient tile, compared with other places for the same year. Where the state reports

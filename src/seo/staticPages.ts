@@ -1,7 +1,13 @@
-import type { TileGroupModel, TileModel } from '@/features/entity/overview/tileModels';
+import type { FigureTableModel, TileGroupModel, TileModel } from '@/features/entity/overview/tileModels';
+import type { SafetyCardModel } from '@/features/entity/safetyCards';
+import type { Sau } from '@/store/slices/locationSlice';
 import { districtTitle, listNames, TOWN_SCHOOLS } from '@/features/district/utils/labels';
+import { sauAddress, sauPhone, schoolAddressLines, SchoolContact } from '@/features/entity/contactDetails';
+import { principalName } from '@/features/school/utils/labels';
 import { isSpecialEducationSchool } from '@/features/school/utils/privateSchool';
+import { formatSchoolYear } from '@/features/state/utils/stateMetrics';
 import { PAGE_REGISTRY, PageEntry } from '@/routes/pageRegistry';
+import { formatGradesDisplay, sortStaffByTypeAndName } from '@/utils/formatting';
 import { SHARE_IMAGE_SIZE } from './shareImage';
 
 /**
@@ -108,11 +114,16 @@ export interface SiteDistrict {
   grades: { name: string }[];
 }
 
-export interface SiteSchool {
+export interface SiteSchool extends SchoolContact {
   id: number;
   name: string;
   district_id: number;
   town_id: number;
+  /** Its contact page's details, from the state's list */
+  phone?: string | null;
+  principal_first_name?: string | null;
+  principal_last_name?: string | null;
+  webpage?: string | null;
   grades: { name: string }[];
   /** 'charter' for a public charter school, which belongs to no district; 'private' for a private school */
   kind?: string | null;
@@ -135,6 +146,8 @@ export interface SiteIndex {
   districts: SiteDistrict[];
   schools: SiteSchool[];
   towns: SiteTown[];
+  /** The SAUs, whose offices the contact pages give */
+  saus?: Sau[];
 }
 
 export interface PageLink {
@@ -155,6 +168,10 @@ export interface StaticPage {
   figures: TileGroupModel[];
   /** A heading over the figures' groups ("Key Statewide Figures"); without one, each group's title is a heading */
   figuresHeading?: string;
+  /** Lines under headings: a contact page's addresses and staff, a safety page's cards */
+  facts?: { heading: string; lines: string[] }[];
+  /** A topic page's figures by year */
+  tables?: FigureTableModel[];
   /** Whether search engines should index it */
   index: boolean;
   /** The picture a shared link shows (see shareImage.ts): its address on the site and what it says */
@@ -179,6 +196,12 @@ export interface PageFigures {
   districts?: Map<number, TileGroupModel[]>;
   schools?: Map<number, TileGroupModel[]>;
   state?: TileGroupModel[];
+  /** The tiles' figures by year (districtFigureTables, schoolFigureTables), for the topic pages */
+  districtTables?: Map<number, FigureTableModel[]>;
+  schoolTables?: Map<number, FigureTableModel[]>;
+  /** The safety pages' cards (safetyCards) */
+  districtSafety?: Map<number, SafetyCardModel[]>;
+  schoolSafety?: Map<number, SafetyCardModel[]>;
 }
 
 const STATE_FIGURES_HEADING = 'Key Statewide Figures';
@@ -188,6 +211,51 @@ const figuresFor = (groups: TileGroupModel[], key: string): TileGroupModel[] =>
   groups
     .map(group => (key === 'overview' ? group : { ...group, tiles: group.tiles.filter(tile => tile.page === key) }))
     .filter(group => group.tiles.length > 0);
+
+/** A topic page's own tables; the overview sums up the tiles alone */
+const tablesFor = (tables: FigureTableModel[] | undefined, key: string): FigureTableModel[] =>
+  key === 'overview' ? [] : (tables ?? []).filter(table => table.page === key);
+
+/** A card as a sentence: "Bullying: No Bullying Incidents In 24/25 (None Reported). 100% Lower Than State Average." */
+export const safetyCardText = (card: SafetyCardModel): string =>
+  `${card.title}: ${card.headline}${card.note ? ` ${card.note}` : ''}.${card.comparison ? ` ${card.comparison}.` : ''}`;
+
+/** A safety page's cards, as on the page */
+const safetyFacts = (cards: SafetyCardModel[] | undefined) =>
+  cards?.length ? [{ heading: 'Key Safety Figures', lines: cards.map(safetyCardText) }] : [];
+
+/**
+ * An SAU's office and staff, as the contact pages give them, without email addresses. A district's
+ * page heads them with the office's name; a school's puts them under "Administration".
+ */
+const sauFacts = (sau: Sau | undefined, under?: string) => {
+  if (!sau) return [];
+  const office = `${sau.name ?? ''} (SAU #${sau.id})`.trim();
+  const lines = [sauAddress(sau), sauPhone(sau.phone), ...(sau.webpage ? [sau.webpage] : [])];
+  return [
+    under ? { heading: under, lines: [office, ...lines] } : { heading: office, lines },
+    { heading: 'Key Staff', lines: sortStaffByTypeAndName(sau.staff ?? []).map(staff => `${staff.first_name} ${staff.last_name} - ${staff.title}`) },
+  ].filter(fact => fact.lines.length > 0);
+};
+
+/** A district's schools with their grades, as its contact page lists them: "Concord High School (9-12)" */
+const schoolsFacts = (schools: SiteSchool[]) => schools.length
+  ? [{
+      heading: 'Schools',
+      lines: schools.map(school => {
+        const grades = formatGradesDisplay(school as Parameters<typeof formatGradesDisplay>[0]);
+        return grades ? `${school.name} (${grades})` : school.name;
+      }),
+    }]
+  : [];
+
+/** A school's address, phone, principal and website, and its SAU's office (a charter school has none) */
+const schoolContactFacts = (school: SiteSchool, sau: Sau | undefined) => [
+  { heading: 'Contact Information', lines: [...schoolAddressLines(school), ...(school.phone ? [school.phone] : [])] },
+  { heading: 'Principal', lines: [principalName(school)].filter(Boolean) },
+  { heading: 'School Website', lines: school.webpage ? [school.webpage] : [] },
+  ...sauFacts(sau, 'Administration'),
+].filter(fact => fact.lines.length > 0);
 
 /**
  * What a district's overview loads, as the app decides it: test results and salaries for a district
@@ -240,6 +308,7 @@ export const staticPages = (index: SiteIndex, figures: PageFigures = {}): Static
   const townName = new Map(index.towns.map(town => [town.id, town.name]));
   const districts = [...index.districts].sort(byName);
   const districtById = new Map(districts.map(district => [district.id, district]));
+  const sauById = new Map((index.saus ?? []).map(sau => [sau.id, sau]));
   // Public schools: schools in a public school district, and charter schools; private schools are written apart
   const byNameAndTown = (a: SiteSchool, b: SiteSchool) => byName(a, b) || (townName.get(a.town_id) ?? '').localeCompare(townName.get(b.town_id) ?? '');
   const schools = publicSchools(index).sort(byNameAndTown);
@@ -339,6 +408,9 @@ export const staticPages = (index: SiteIndex, figures: PageFigures = {}): Static
         sections,
         breadcrumbs: key === 'overview' ? trail : [...trail, crumb(page, district.id)],
         figures: figuresFor(figures.districts?.get(district.id) ?? [], key),
+        facts: key === 'contact' ? [...sauFacts(sauById.get(district.sau_id)), ...schoolsFacts(ownSchools)]
+          : key === 'safety' ? safetyFacts(figures.districtSafety?.get(district.id)) : [],
+        tables: tablesFor(figures.districtTables?.get(district.id), key),
         index: true,
       });
     }
@@ -370,6 +442,10 @@ export const staticPages = (index: SiteIndex, figures: PageFigures = {}): Static
         sections,
         breadcrumbs: key === 'overview' ? trail : [...trail, crumb(page, school.id)],
         figures: figuresFor(figures.schools?.get(school.id) ?? [], key),
+        // The app shows the SAU of the school's district; a charter school has none
+        facts: key === 'contact' ? schoolContactFacts(school, district ? sauById.get(district.sau_id) : undefined)
+          : key === 'safety' ? safetyFacts(figures.schoolSafety?.get(school.id)) : [],
+        tables: tablesFor(figures.schoolTables?.get(school.id), key),
         index: true,
       });
     }
@@ -519,19 +595,38 @@ const figuresHtml = ({ figures, figuresHeading }: StaticPage): string => {
   return figuresHeading ? `<h2>${escaped(figuresHeading)}</h2>${groups}` : groups;
 };
 
+const factsHtml = ({ facts }: StaticPage): string =>
+  (facts ?? []).map(fact => `<h2>${escaped(fact.heading)}</h2><ul>${fact.lines.map(line => `<li>${escaped(line)}</li>`).join('')}</ul>`).join('');
+
+// Each table under its title, by school year ("2024-25"), with a dash where a place has no figure
+const tablesHtml = ({ tables }: StaticPage): string =>
+  (tables ?? []).map(table => {
+    const head = ['School Year', ...table.columns].map(column => `<th>${escaped(column)}</th>`).join('');
+    const rows = table.rows.map(row =>
+      `<tr><td>${formatSchoolYear(row.year)}</td>${row.values.map(value => `<td>${escaped(value ?? '–')}</td>`).join('')}</tr>`
+    ).join('');
+    return `<h2>${escaped(table.title)}</h2><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>${table.note ? `<p>${escaped(table.note)}</p>` : ''}`;
+  }).join('');
+
 const bodyHtml = (page: StaticPage): string => {
   if (!page.index && !page.sections.length) return '';
   const sections = page.sections.map(section =>
     `<h2>${escaped(section.heading)}</h2><ul>${section.links.map(link => `<li><a href="${escaped(link.href)}">${escaped(link.text)}</a></li>`).join('')}</ul>`
   ).join('');
-  return `<div class="static-page" style="${BODY_STYLE}"><p><a href="/">${SITE_NAME}</a></p><h1>${escaped(page.heading)}</h1><p>${escaped(page.description)}</p>${figuresHtml(page)}${sections ? `<nav>${sections}</nav>` : ''}</div>`;
+  return `<div class="static-page" style="${BODY_STYLE}"><p><a href="/">${SITE_NAME}</a></p><h1>${escaped(page.heading)}</h1><p>${escaped(page.description)}</p>${figuresHtml(page)}${factsHtml(page)}${tablesHtml(page)}${sections ? `<nav>${sections}</nav>` : ''}</div>`;
 };
 
-/** sitemap.xml: every page search engines should index */
-export const sitemap = (pages: StaticPage[]): string => [
+/**
+ * sitemap.xml: every page search engines should index, with the date its content last changed
+ * (YYYY-MM-DD, from scripts/prerender.ts) where known
+ */
+export const sitemap = (pages: StaticPage[], lastChanged: Map<string, string> = new Map()): string => [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-  ...pages.filter(page => page.index).map(page => `  <url><loc>${escaped(`${SITE_URL}${page.path}`)}</loc></url>`),
+  ...pages.filter(page => page.index).map(page => {
+    const date = lastChanged.get(page.path);
+    return `  <url><loc>${escaped(`${SITE_URL}${page.path}`)}</loc>${date ? `<lastmod>${date}</lastmod>` : ''}</url>`;
+  }),
   '</urlset>',
   '',
 ].join('\n');
