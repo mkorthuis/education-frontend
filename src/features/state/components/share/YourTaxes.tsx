@@ -21,6 +21,8 @@ const dollars = (value: number) => formatDollars(Math.abs(Math.round(value)));
 // Changes under $5 a year are rounding, not a change
 const SAME = 5;
 const inkFor = (value: number) => (value <= -SAME ? color.good : value >= SAME ? color.bad : color.neutral);
+// Why a town whose school tax doesn't change overall can still cost a home a little more
+const SWEPT_TIP = 'The statewide education property tax (SWEPT): one rate in every town, set by the state. Unlike the local school tax, it isn\u2019t charged on utility property such as power lines and substations, so as it replaces local school tax, utilities pay less and homes and businesses slightly more.';
 
 /** One household's figures under one way of paying */
 export const householdFigures = (
@@ -38,7 +40,7 @@ export const householdFigures = (
   const countyReturned = line(result.town.county_rate, result.countyRateAfter);
   const lines = [
     { label: 'Local School Property Tax', value: line(result.localRateBefore, result.localRateAfter) },
-    { label: 'Statewide School Property Tax', value: line(result.stateRateBefore, result.stateRateAfter) },
+    { label: 'Statewide School Property Tax', value: line(result.stateRateBefore, result.stateRateAfter), tip: SWEPT_TIP },
     ...(townReturned + countyReturned !== 0
       ? [{ label: `${countyReturned !== 0 ? 'Town and County Tax' : 'Town Tax'} (SWEPT Returned)`, value: townReturned + countyReturned }]
       : []),
