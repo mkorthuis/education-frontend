@@ -38,8 +38,8 @@ export interface MetricTileProps {
   value: string;
   /** A shorter value for phones, e.g. "149K"; phones show the value when left out */
   shortValue?: string;
-  /** The value's year, e.g. "25/26" or "2025" */
-  period: string;
+  /** The value's year, e.g. "25/26" or "2025"; left out where the tile shows no year */
+  period?: string;
   delta?: TileDelta;
   /** A second figure under the value, in the change colors, e.g. "Up 52%" or "41% of households" */
   highlight?: { text: string; tone: TileDelta['tone'] };

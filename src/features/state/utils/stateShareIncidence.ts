@@ -49,8 +49,8 @@ export interface IncomeDistribution {
   /** Households per bracket, by town id */
   towns: Map<number, number[]>;
   topShape: number;
-  /** The sums of y^profile over every household in the state, by profile, filled as profiles are asked for */
-  stateTotals: Map<number, number>;
+  /** Each town's sum of y^profile, and the state's, by profile (to three decimals), filled as profiles are asked for */
+  weights: Map<number, { towns: Map<number, number>; state: number }>;
 }
 
 export const incomeDistribution = (towns: ShareTown[]): IncomeDistribution => {
@@ -61,7 +61,7 @@ export const incomeDistribution = (towns: ShareTown[]): IncomeDistribution => {
   const lower = counted.reduce((sum, town) => sum + MIDPOINTS.reduce((s, mid, i) => s + mid * (town.income_brackets as number[])[i], 0), 0);
   const top = counted.reduce((sum, town) => sum + (town.income_brackets as number[])[MIDPOINTS.length], 0);
   const topMean = top > 0 ? Math.min(Math.max((totalIncome - lower) / top, 1.4 * TOP_FLOOR), 15 * TOP_FLOOR) : 1.4 * TOP_FLOOR;
-  return { towns: byTown, topShape: fitShape(topMean), stateTotals: new Map() };
+  return { towns: byTown, topShape: fitShape(topMean), weights: new Map() };
 };
 
 /** The sum of y^profile over one town's households (0 for a town the Census doesn't count) */
@@ -72,22 +72,25 @@ export const townWeight = (dist: IncomeDistribution, townId: number, profile: nu
   return lower + counts[MIDPOINTS.length] * paretoMoment(dist.topShape, profile);
 };
 
-/** The sum of y^profile over every household in the state */
-export const stateWeight = (dist: IncomeDistribution, profile: number): number => {
+/** Every town's sum of y^profile and the state's, worked out once per profile */
+const weightsAt = (dist: IncomeDistribution, profile: number) => {
   const key = Math.round(profile * 1000) / 1000;
-  const known = dist.stateTotals.get(key);
-  if (known !== undefined) return known;
-  let total = 0;
-  for (const townId of dist.towns.keys()) total += townWeight(dist, townId, key);
-  dist.stateTotals.set(key, total);
-  return total;
+  const known = dist.weights.get(key);
+  if (known) return known;
+  const towns = new Map([...dist.towns.keys()].map(townId => [townId, townWeight(dist, townId, key)]));
+  const made = { towns, state: [...towns.values()].reduce((sum, weight) => sum + weight, 0) };
+  dist.weights.set(key, made);
+  return made;
 };
+
+/** The sum of y^profile over every household in the state */
+export const stateWeight = (dist: IncomeDistribution, profile: number): number => weightsAt(dist, profile).state;
 
 /** One part of what a tax's New Hampshire residents pay: its dollars and their income profile, and the tax's code */
 export interface ResidentPart {
   amount: number;
   profile: number;
-  code?: string;
+  code: string;
 }
 
 /** A household's share of the parts: each part's dollars times its income to the profile, over the state's sum */
@@ -100,6 +103,6 @@ export const householdShare = (dist: IncomeDistribution, parts: ResidentPart[], 
 /** A town's share of the parts, over all its households */
 export const townShare = (dist: IncomeDistribution, parts: ResidentPart[], townId: number): number =>
   parts.reduce((sum, part) => {
-    const total = stateWeight(dist, part.profile);
-    return sum + (total > 0 ? (part.amount * townWeight(dist, townId, part.profile)) / total : 0);
+    const weights = weightsAt(dist, part.profile);
+    return sum + (weights.state > 0 ? (part.amount * (weights.towns.get(townId) ?? 0)) / weights.state : 0);
   }, 0);

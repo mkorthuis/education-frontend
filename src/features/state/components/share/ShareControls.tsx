@@ -41,10 +41,11 @@ interface ShareControlsProps {
 
 const townLabel = (town: ShareTown) => town.name;
 const districtsOf = (town: ShareTown) => town.districts.filter(name => name !== town.name).join(', ');
-const withCommas = (text: string) => {
-  const digits = Number(text.replace(/[^0-9]/g, ''));
-  return digits ? digits.toLocaleString('en-US') : '';
-};
+/** A typed dollar amount as a number: "158,000" is 158000; null when there's none */
+export const parseAmount = (text: string): number | null => Number(text.replace(/[^0-9]/g, '')) || null;
+/** A dollar amount with commas, as the fields show it; blank for none */
+export const formatAmount = (amount: number | null | undefined): string => (amount ? Math.round(amount).toLocaleString('en-US') : '');
+const withCommas = (text: string) => formatAmount(parseAmount(text));
 
 /** A term that reads as a link and, when clicked, explains itself in a tooltip; a click anywhere else closes it */
 const Term: React.FC<{ term: string; explanation: string }> = ({ term, explanation }) => {
@@ -155,20 +156,16 @@ const ShareControls: React.FC<ShareControlsProps> = ({
             onChange={(_, next) => next && onScenario(next)}
             aria-labelledby="scenario-label"
           >
-            {SCENARIOS.map(option => {
-              const description = option.description(sweptPct);
-              return (
-                <ToggleButton key={option.value} value={option.value} sx={{ textTransform: 'none', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 1, textAlign: 'left', py: 1 }}>
-                  {option.value === scenario
-                    ? <CheckCircleIcon fontSize="small" color="primary" sx={{ mt: 0.25 }} />
-                    : <RadioButtonUncheckedIcon fontSize="small" sx={{ mt: 0.25, color: 'text.secondary' }} />}
-                  <Box>
-                    <Typography component="span" sx={{ display: 'block', fontWeight: 600, fontSize: '0.9375rem', color: 'text.primary' }}>{option.label}</Typography>
-                    {description && <Typography component="span" variant="body2" sx={{ display: 'block', color: 'text.secondary' }}>{description}</Typography>}
-                  </Box>
-                </ToggleButton>
-              );
-            })}
+            {SCENARIOS.map(option => (
+              <ToggleButton key={option.value} value={option.value} sx={{ textTransform: 'none', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 1, textAlign: 'left', py: 1 }}>
+                {option.value === scenario
+                  ? <CheckCircleIcon fontSize="small" color="primary" sx={{ mt: 0.25 }} />
+                  : <RadioButtonUncheckedIcon fontSize="small" sx={{ mt: 0.25, color: 'text.secondary' }} />}
+                <Box>
+                  <Typography component="span" sx={{ display: 'block', fontWeight: 600, fontSize: '0.9375rem', color: 'text.primary' }}>{option.label}</Typography>
+                </Box>
+              </ToggleButton>
+            ))}
           </ToggleButtonGroup>
         </Step>
 

@@ -52,11 +52,11 @@ export const notesSheet = (subtitle: string, paragraphs: string[]): ExcelSheet =
 });
 
 // The site's colors: brand blue headers, light grey rules and bands
-const BRAND = '#1976d2';
+export const BRAND = '#1976d2';
 const RULE = '#d9d9d9';
 const BAND = '#f5f8fc';
-const TOTAL_FILL = '#eeeeee';
-const MUTED = '#666666';
+export const TOTAL_FILL = '#eeeeee';
+export const MUTED = '#666666';
 
 // Excel's default row height, in points, for one line of 11pt text
 const LINE_HEIGHT = 15;

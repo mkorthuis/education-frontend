@@ -1,8 +1,8 @@
 import React from 'react';
 import { Alert, Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { color } from '@/theme/tokens';
-import { SourceResult, StatewideResult } from '../../utils/stateShareModel';
-import { formatDollarsShort } from '../../utils/phrases';
+import { SMALL_REVENUE, SourceResult, StatewideResult } from '../../utils/stateShareModel';
+import { formatDollarsShort, shortYear } from '../../utils/phrases';
 import { ChartHeader } from '../chartText';
 import { titleCase } from '../../utils/labels';
 
@@ -27,7 +27,7 @@ export const formatRate = (value: number, unit: string | null): string => {
   }
 };
 
-const signedShort = (value: number) => (Math.abs(value) < 5e4 ? '—' : `${value > 0 ? '+' : '−'}${formatDollarsShort(Math.abs(value))}`);
+const signedShort = (value: number) => (Math.abs(value) < SMALL_REVENUE ? '—' : `${value > 0 ? '+' : '−'}${formatDollarsShort(Math.abs(value))}`);
 const ruled = { borderTop: `2px solid ${color.rule}`, fontWeight: 600 };
 
 /** Why a source raises what it does, under its name */
@@ -49,7 +49,6 @@ const RevenueSources: React.FC<RevenueSourcesProps> = ({ statewide, sources, fis
   const raisable = shown.filter(result => result.source.kind !== 'fixed');
   const fixed = shown.filter(result => result.source.kind === 'fixed');
   const fixedTotal = fixed.reduce((sum, result) => sum + result.source.total, 0);
-  const shortYear = fiscalYear ? `${String(fiscalYear - 1).slice(-2)}/${String(fiscalYear).slice(-2)}` : null;
 
   // Phones show two columns: the rate change goes under the source's name ("Rate: 7.5% → 10.45%")
   const row = (key: string, name: React.ReactNode, note: string | null, today: number | null, extra: number, before: string, after: string | null, bold = false) => {
@@ -79,7 +78,7 @@ const RevenueSources: React.FC<RevenueSourcesProps> = ({ statewide, sources, fis
       <ChartHeader
         titleId="sources-title"
         title="Where State Money Would Come From"
-        subtitle={stateTaxes && shortYear ? `Using ${shortYear} Data` : 'The Extra the Statewide Property Tax Would Raise a Year'}
+        subtitle={stateTaxes && fiscalYear ? `Using ${shortYear(fiscalYear)} Data` : 'The Extra the Statewide Property Tax Would Raise a Year'}
       />
       <TableContainer>
         <Table size="small" aria-labelledby="sources-title">
@@ -110,16 +109,16 @@ const RevenueSources: React.FC<RevenueSourcesProps> = ({ statewide, sources, fis
                 source.total,
                 result.extraRevenue,
                 hasRate ? formatRate(source.rate as number, source.rate_unit) : '—',
-                hasRate && result.newRate !== null && Math.abs(result.extraRevenue) >= 5e4 ? formatRate(result.newRate, source.rate_unit) : null,
+                hasRate && result.newRate !== null && Math.abs(result.extraRevenue) >= SMALL_REVENUE ? formatRate(result.newRate, source.rate_unit) : null,
               );
             })}
-            {stateTaxes && statewide.unfunded > 5e4 && row('new', 'A New Tax', 'What existing taxes can’t raise within their limits; charged to households by income, as an income tax would be', null, statewide.unfunded, '—', null)}
+            {stateTaxes && statewide.unfunded > SMALL_REVENUE && row('new', 'A New Tax', 'What existing taxes can’t raise within their limits; charged to households by income, as an income tax would be', null, statewide.unfunded, '—', null)}
             {stateTaxes && fixed.length > 0 && row('fixed', "Revenue That Can't Be Raised", fixed.map(result => result.source.name).join(', '), fixedTotal, 0, '—', null)}
             {row('total', 'Extra for Schools', null, null, statewide.extraStateMoney, '', null, true)}
           </TableBody>
         </Table>
       </TableContainer>
-      {stateTaxes && statewide.unfunded > 5e4 && (
+      {stateTaxes && statewide.unfunded > SMALL_REVENUE && (
         <Alert severity="warning" sx={{ mt: 2 }}>
           New Hampshire's existing taxes can't raise {formatDollarsShort(statewide.unfunded)} of the {formatDollarsShort(statewide.extraFromStateTaxes)} asked of them within their limits. That part would take a new tax, such as an income or sales tax; the household figures charge it by income.
         </Alert>

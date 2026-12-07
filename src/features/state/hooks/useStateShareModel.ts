@@ -15,8 +15,7 @@ export const useStateShareModel = (): { status: PageLoadStatus; data: ShareModel
     (financeApi.getStateShareModel(attempt > 0) as Promise<ShareModelData>)
       .then(model => {
         if (!current) return;
-        // The DOE's valuations report taxes Penacook, the part of Concord in the Merrimack Valley district, on its own
-        setData({ ...model, towns: model.towns.map(town => (town.name === 'Penacook' ? { ...town, part_of: 'Concord' } : town)) });
+        setData(model);
         setStatus('ready');
       })
       .catch(() => {

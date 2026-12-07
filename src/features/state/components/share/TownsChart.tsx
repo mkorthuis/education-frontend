@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { color, series } from '@/theme/tokens';
 import { ABOUT_SAME, homeTaxChange, TownResult, typicalHome, StatewideResult } from '../../utils/stateShareModel';
-import { formatDollars } from '../../utils/stateMetrics';
+import { formatSignedDollars, niceAxis } from '../../utils/stateMetrics';
 import { useElementWidth } from '../../hooks/useElementWidth';
 import { ChartHeader, visuallyHidden } from '../chartText';
 import StateTable from '../StateTable';
@@ -12,8 +12,8 @@ import StateTable from '../StateTable';
 // value, which towns set at different shares of market value. Every town's figures are in a table for screen
 // readers, after the chart.
 
-export const LESS_COLOR = series[0];
-export const MORE_COLOR = series[1];
+const LESS_COLOR = series[0];
+const MORE_COLOR = series[1];
 const SAME_COLOR = color.trend;
 
 const HEIGHT = 260;
@@ -40,15 +40,8 @@ interface Row {
 
 const signed = (value: number, digits = 2) =>
   `${value >= 0.005 ? '+' : value <= -0.005 ? '\u2212' : ''}$${Math.abs(value).toFixed(digits)}`;
-const signedDollars = (value: number | null) =>
-  value === null ? '—' : `${value >= 0.5 ? '+' : value <= -0.5 ? '\u2212' : ''}${formatDollars(Math.abs(Math.round(value)))}`;
+const signedDollars = (value: number | null) => (value === null ? '—' : formatSignedDollars(value));
 const inkOf = (change: number) => (change <= -ABOUT_SAME ? LESS_COLOR : change >= ABOUT_SAME ? MORE_COLOR : SAME_COLOR);
-
-const niceStep = (span: number) => {
-  const raw = span / 4;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  return [1, 2, 2.5, 5, 10].map(m => m * power).find(step => step >= raw) ?? raw;
-};
 
 const TownsChart: React.FC<TownsChartProps> = ({ results, statewide, selected, onSelect, stateTaxes }) => {
   const { ref, width } = useElementWidth<HTMLDivElement>();
@@ -66,14 +59,10 @@ const TownsChart: React.FC<TownsChartProps> = ({ results, statewide, selected, o
       stateTax,
       overall: homeChange === null ? null : homeChange + (stateTax ?? 0),
     };
-  }).sort((a, b) => a.rateChange - b.rateChange), [results, statewide, stateTaxes]);
+  }).sort((a, b) => a.rateChange - b.rateChange), [results, stateTaxes]);
 
   const values = rows.map(row => row.rateChange);
-  const step = niceStep(Math.max(Math.max(...values, 0) - Math.min(...values, 0), 0.5));
-  const top = Math.ceil(Math.max(...values, 0) / step) * step;
-  const bottom = Math.floor(Math.min(...values, 0) / step) * step;
-  const ticks: number[] = [];
-  for (let tick = bottom; tick <= top + step / 2; tick += step) ticks.push(Math.round(tick * 100) / 100);
+  const { domain: [bottom, top], ticks, step } = niceAxis(Math.min(...values, 0), Math.max(...values, 0));
   const plot = Math.max(width - LEFT - 8, 100);
   const band = plot / Math.max(rows.length, 1);
   const y = (value: number) => TOP + ((top - value) / (top - bottom || 1)) * (HEIGHT - TOP - BOTTOM);
@@ -85,7 +74,7 @@ const TownsChart: React.FC<TownsChartProps> = ({ results, statewide, selected, o
     { ink: MORE_COLOR, label: `Pays More (${statewide.townsPayingMore})` },
   ];
 
-  const columns = [
+  const columns = useMemo(() => [
     { key: 'town', label: 'Town', value: (row: Row) => row.name },
     { key: 'rate', label: 'Per $1,000 of market value', shortLabel: 'Per $1,000', align: 'right' as const, format: (row: Row) => signed(row.rateChange), value: (row: Row) => Number(row.rateChange.toFixed(2)) },
     { key: 'bill', label: 'Total tax rate, with change', align: 'right' as const, format: (row: Row) => (row.result.totalRateAfter === null ? '—' : `$${row.result.totalRateAfter.toFixed(2)}`), value: (row: Row) => row.result.totalRateAfter, hideOnPhone: true },
@@ -94,7 +83,16 @@ const TownsChart: React.FC<TownsChartProps> = ({ results, statewide, selected, o
       { key: 'state', label: 'State taxes, median-income household', align: 'right' as const, format: (row: Row) => signedDollars(row.stateTax), value: (row: Row) => row.stateTax, hideOnPhone: true },
       { key: 'overall', label: 'Overall, a year', shortLabel: 'Overall', align: 'right' as const, format: (row: Row) => signedDollars(row.overall), value: (row: Row) => row.overall },
     ] : []),
-  ];
+  ], [stateTaxes]);
+  // The screen readers' table: 237 rows, so it renders again only when they change, not as a pointer moves
+  const table = useMemo(() => (
+    <StateTable
+      caption="Every town's change in school property taxes"
+      columns={columns}
+      rows={rows}
+      isHighlighted={row => row.result.town.town_id === selected}
+    />
+  ), [columns, rows, selected]);
 
   return (
     <Box component="figure" sx={{ m: 0, mb: 4 }}>
@@ -164,16 +162,9 @@ const TownsChart: React.FC<TownsChartProps> = ({ results, statewide, selected, o
           </svg>
         )}
       </Box>
-      <Box sx={visuallyHidden}>
-        <StateTable
-          caption="Every town's change in school property taxes"
-          columns={columns}
-          rows={rows}
-          isHighlighted={row => row.result.town.town_id === selected}
-        />
-      </Box>
+      <Box sx={visuallyHidden}>{table}</Box>
     </Box>
   );
 };
 
-export default TownsChart;
+export default React.memo(TownsChart);

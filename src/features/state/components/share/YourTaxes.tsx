@@ -1,41 +1,35 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  Box, Button, Collapse, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography, useMediaQuery,
-  useTheme,
+  Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { color, radius } from '@/theme/tokens';
 import {
-  groupedTaxes, rentChange, ShareAssumptions, SourceResult,
-  StatewideResult, TownResult,
+  groupShares, rentChange, ShareAssumptions, SMALL_REVENUE, SourceResult, StatewideResult, TownResult,
 } from '../../utils/stateShareModel';
-import { householdShare } from '../../utils/stateShareIncidence';
 import { titleCase } from '../../utils/labels';
-import { formatDollars, formatDollarsInWords } from '../../utils/stateMetrics';
+import { formatDollars, formatDollarsInWords, formatSignedDollars } from '../../utils/stateMetrics';
 import { formatRate } from './RevenueSources';
-import { HousingChoice } from './ShareControls';
+import { HousingChoice, parseAmount } from './ShareControls';
 import { visuallyHidden } from '../chartText';
 import { useElementWidth } from '../../hooks/useElementWidth';
 
 // The results column's answer to "what happens to me?": the household's taxes first, then its property tax,
-// then its state taxes. Details that only some visitors want sit behind a "See ..." button.
+// then its state taxes.
 
-const digits = (text: string) => Number(text.replace(/[^0-9]/g, '')) || 0;
+const amount = (text: string) => parseAmount(text) ?? 0;
 const dollars = (value: number) => formatDollars(Math.abs(Math.round(value)));
 // Changes under $5 a year are rounding, not a change
 const SAME = 5;
 const inkFor = (value: number) => (value <= -SAME ? color.good : value >= SAME ? color.bad : color.neutral);
-/** A change with its sign: +$80, \u2212$12, or $0 */
-const signedDollars = (value: number) => (Math.round(value) === 0 ? '$0' : `${value > 0 ? '+' : '\u2212'}${dollars(value)}`);
 
 /** One household's figures under one way of paying */
 export const householdFigures = (
   result: TownResult, statewide: StatewideResult, assumptions: ShareAssumptions, stateTaxes: boolean, home: HousingChoice,
 ) => {
   const renting = home.housing === 'rent';
-  const assessed = digits(home.homeValue);
-  const rent = digits(home.rent);
-  const income = digits(home.income);
+  const assessed = amount(home.homeValue);
+  const rent = amount(home.rent);
+  const income = amount(home.income);
   const rentPerMonth = rentChange(result, assumptions, rent) ?? 0;
   // A home's property tax change by the school lines of its bill, each rounded so the lines add up to the whole;
   // the town and county lines change only where a town returns SWEPT it doesn't need, and then show as one line
@@ -49,61 +43,18 @@ export const householdFigures = (
       ? [{ label: `${countyReturned !== 0 ? 'Town and County Tax' : 'Town Tax'} (SWEPT Returned)`, value: townReturned + countyReturned }]
       : []),
   ];
-  const property = renting ? Math.round(rentPerMonth * 12) : lines.reduce((sum, entry) => sum + entry.value, 0);
-  // Each kind of state tax, rounded as the state taxes section lists it, so the two agree
+  // Each kind of state tax, rounded as the state taxes section lists it
   const stateLines = stateTaxes
-    ? groupedTaxes(statewide.residentTaxes).map(group => ({
-        label: group.label, tip: GROUP_TIPS[group.key], value: Math.round(householdShare(statewide.residentTaxes.distribution, group.parts, income)),
-      }))
+    ? groupShares(statewide.residentTaxes, income).map(group => ({ label: group.label, tip: group.tip, value: Math.round(group.amount) }))
     : [];
-  const state = stateLines.reduce((sum, entry) => sum + entry.value, 0);
-  return {
-    renting, assessed, rent, income, rentPerMonth, lines, property, stateLines, state, overall: property + state,
-  };
+  const property = renting ? Math.round(rentPerMonth * 12) : lines.reduce((sum, entry) => sum + entry.value, 0);
+  return { renting, assessed, rent, income, lines, property, stateLines, overall: property + stateLines.reduce((sum, entry) => sum + entry.value, 0) };
 };
 
-/** A section's heading; a small one, in bold, for details under a larger section */
-const Heading: React.FC<{ id: string; small?: boolean; children: React.ReactNode }> = ({ id, small, children }) => (
-  <Typography
-    id={id}
-    component="h2"
-    sx={small ? { fontSize: '1rem', fontWeight: 600, mb: 1 } : { fontSize: { xs: '1.25rem', sm: '1.375rem' }, fontWeight: 500, mb: 1.5 }}
-  >
-    {children}
-  </Typography>
+/** A details section's heading: small, in bold */
+const Heading: React.FC<{ id: string; children: React.ReactNode }> = ({ id, children }) => (
+  <Typography id={id} component="h2" sx={{ fontSize: '1rem', fontWeight: 600, mb: 1 }}>{children}</Typography>
 );
-
-/** A button that opens details under it */
-export const Disclosure: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => {
-  const [open, setOpen] = useState(false);
-  return (
-    <Box sx={{ mt: 1.5 }}>
-      <Button
-        onClick={() => setOpen(current => !current)}
-        aria-expanded={open}
-        endIcon={<ExpandMoreIcon sx={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }} />}
-        sx={{ textTransform: 'none', px: 0, fontWeight: 500 }}
-      >
-        {label}
-      </Button>
-      <Collapse in={open} unmountOnExit>
-        <Box sx={{ pt: 1.5 }}>{children}</Box>
-      </Collapse>
-    </Box>
-  );
-};
-
-/**
- * A waterfall: each change a bar that starts where the one before it ended, savings in green and increases in
- * red, then the overall change as a bar from zero. Where it's narrow, the figures alone.
- */
-/** What each kind of state tax is, and who pays it */
-export const GROUP_TIPS: Record<string, string> = {
-  business: 'The business profits tax and the business enterprise tax. Part falls on business owners; part on workers, through lower pay; and part on customers and landowners.',
-  sin: 'The tobacco and beer taxes, Liquor Commission profits, the Lottery and charitable gaming. They take a larger share of smaller incomes.',
-  other: 'The meals and rooms tax, the real estate transfer tax, and the taxes on insurance premiums, phone and internet service, and utility property.',
-  new: 'What the existing taxes can\u2019t raise within their limits. It\u2019s charged to households in proportion to income, like a flat income tax.',
-};
 
 /** A label that explains itself on hover, keyboard focus or tap */
 export const Explained: React.FC<{ label: string; tip?: string; strong?: boolean }> = ({ label, tip, strong }) => (
@@ -116,6 +67,10 @@ export const Explained: React.FC<{ label: string; tip?: string; strong?: boolean
   </Typography>
 );
 
+/**
+ * A waterfall: each change a bar that starts where the one before it ended, savings in green and increases in
+ * red, then the overall change as a bar from zero. Where it's narrow, the figures alone.
+ */
 const Waterfall: React.FC<{ steps: { label: string; value: number; tip?: string }[]; total: number }> = ({ steps, total }) => {
   // The bars only where there's room for them beside the labels and figures
   const { ref, width } = useElementWidth<HTMLDivElement>();
@@ -201,38 +156,34 @@ export const YourTaxes: React.FC<SummaryProps> = ({ result, statewide, assumptio
 
 interface PropertyTaxProps {
   result: TownResult;
-  statewide: StatewideResult;
-  assumptions: ShareAssumptions;
   home: HousingChoice;
   taxYear: number;
 }
 
-/** The household's property tax, or rent, today and with the change; why the town comes out as it does; its rates */
-export const YourPropertyTax: React.FC<PropertyTaxProps> = ({ result, statewide, assumptions, home, taxYear }) => {
+/** The town's tax rates today and new, and for an owner, the tax on each line of the bill and its change */
+export const YourPropertyTax: React.FC<PropertyTaxProps> = ({ result, home, taxYear }) => {
   const town = result.town;
-  const mine = householdFigures(result, statewide, assumptions, false, home);
+  const renting = home.housing === 'rent';
+  const assessed = amount(home.homeValue);
   const isPhone = useMediaQuery(useTheme().breakpoints.down('sm'));
-  const rows = [
+  const rate = (value: number | null) => (value === null ? '—' : `$${value.toFixed(2)}`);
+  // An owner's tax a year on each line at the new rates, and its change, each rounded; the total is the lines' sum
+  const yearly = (value: number | null) => Math.round((assessed * (value ?? 0)) / 1000);
+  const lines = [
     { label: isPhone ? 'Town' : 'Town (Municipal)', before: town.municipal_rate, after: result.municipalRateAfter },
     { label: 'County', before: town.county_rate, after: result.countyRateAfter },
     { label: 'Local School', before: result.localRateBefore, after: result.localRateAfter },
     { label: 'Statewide School', before: result.stateRateBefore, after: result.stateRateAfter },
-    { label: 'Total', before: result.totalRateBefore, after: result.totalRateAfter },
-  ];
-  const rate = (value: number | null) => (value === null ? '—' : `$${value.toFixed(2)}`);
-  // An owner's tax a year on each line at the new rates, and its change, each rounded; the total is the lines' sum
-  const yearly = (value: number | null) => Math.round((mine.assessed * (value ?? 0)) / 1000);
-  const lines = rows.slice(0, -1).map(row => ({ ...row, tax: yearly(row.after), change: yearly(row.after) - yearly(row.before) }));
-  const bill = [...lines, {
-    ...rows[rows.length - 1],
+  ].map(row => ({ ...row, tax: yearly(row.after), change: yearly(row.after) - yearly(row.before) }));
+  const totalLine = {
+    label: 'Total', before: result.totalRateBefore, after: result.totalRateAfter,
     tax: lines.reduce((sum, row) => sum + row.tax, 0),
     change: lines.reduce((sum, row) => sum + row.change, 0),
-  }];
-  const totalLine = bill[bill.length - 1];
+  };
 
   return (
     <Box component="section" aria-labelledby="property-tax-title" sx={{ mb: 5 }}>
-      <Heading id="property-tax-title" small>Property Tax Details</Heading>
+      <Heading id="property-tax-title">Property Tax Details</Heading>
       {result.surplus > 0.5 && (
         <Typography variant="body1" sx={{ mb: 2 }}>
           {`${town.name}'s statewide property tax alone would raise ${formatDollarsInWords(result.surplus)} more than its schools now get from all property taxes. No law says what a town would do with it; this page assumes ${town.name} returns it to its taxpayers by lowering its town tax`}
@@ -242,7 +193,7 @@ export const YourPropertyTax: React.FC<PropertyTaxProps> = ({ result, statewide,
       )}
       <Box>
         {/* Phones leave out the table's taxes column, so the total goes in a sentence */}
-        {isPhone && !mine.renting && (
+        {isPhone && !renting && (
           <Typography variant="body2" sx={{ mb: 1 }}>
             {totalLine.change === 0
               ? `Your property taxes would stay at ${formatDollars(totalLine.tax)} a year.`
@@ -252,7 +203,7 @@ export const YourPropertyTax: React.FC<PropertyTaxProps> = ({ result, statewide,
         <TableContainer>
           <Table
             size="small"
-            aria-label={`${town.name} tax rates per $1,000 of assessed value, ${taxYear} and new${mine.renting ? '' : ', your taxes a year at the new rates, and the change'}`}
+            aria-label={`${town.name} tax rates per $1,000 of assessed value, ${taxYear} and new${renting ? '' : ', your taxes a year at the new rates, and the change'}`}
             sx={{ '& .MuiTableCell-root': { px: { xs: 1, sm: 2 } } }}
           >
             <TableHead>
@@ -260,22 +211,22 @@ export const YourPropertyTax: React.FC<PropertyTaxProps> = ({ result, statewide,
                 <TableCell><Box component="span" sx={visuallyHidden}>Tax</Box></TableCell>
                 <TableCell align="right">{taxYear}</TableCell>
                 <TableCell align="right">New</TableCell>
-                {!mine.renting && !isPhone && <TableCell align="right">Your Taxes</TableCell>}
-                {!mine.renting && <TableCell align="right">Change</TableCell>}
+                {!renting && !isPhone && <TableCell align="right">Your Taxes</TableCell>}
+                {!renting && <TableCell align="right">Change</TableCell>}
               </TableRow>
             </TableHead>
             <TableBody>
-              {bill.map(row => {
-                const total = row.label === 'Total';
+              {[...lines, totalLine].map(row => {
+                const total = row === totalLine;
                 return (
                   <TableRow key={row.label}>
                     <TableCell component="th" scope="row" sx={{ fontWeight: total ? 600 : 400 }}>{row.label}</TableCell>
                     <TableCell align="right" sx={{ fontWeight: total ? 600 : 400 }}>{rate(row.before)}</TableCell>
                     <TableCell align="right" sx={{ fontWeight: total ? 600 : 400 }}>{rate(row.after)}</TableCell>
-                    {!mine.renting && !isPhone && <TableCell align="right" sx={{ fontWeight: total ? 600 : 400 }}>{formatDollars(row.tax)}</TableCell>}
-                    {!mine.renting && (
+                    {!renting && !isPhone && <TableCell align="right" sx={{ fontWeight: total ? 600 : 400 }}>{formatDollars(row.tax)}</TableCell>}
+                    {!renting && (
                       <TableCell align="right" sx={{ fontWeight: total ? 600 : 500, color: inkFor(row.change), whiteSpace: 'nowrap' }}>
-                        {row.change === 0 ? 'No change' : `${row.change > 0 ? '+' : '\u2212'}${dollars(row.change)}`}
+                        {formatSignedDollars(row.change, 'No change')}
                       </TableCell>
                     )}
                   </TableRow>
@@ -293,23 +244,20 @@ interface StateTaxProps {
   statewide: StatewideResult;
   sources: SourceResult[];
   home: HousingChoice;
-  children?: React.ReactNode;
 }
 
 /** The household's share of the higher state taxes, by kind of tax, and the rates the state would need */
-export const YourStateTaxes: React.FC<StateTaxProps> = ({ statewide, sources, home, children }) => {
-  const income = digits(home.income);
-  const groups = groupedTaxes(statewide.residentTaxes).map(group => ({
-    ...group, amount: Math.round(householdShare(statewide.residentTaxes.distribution, group.parts, income)),
-  }));
+export const YourStateTaxes: React.FC<StateTaxProps> = ({ statewide, sources, home }) => {
+  const income = amount(home.income);
+  const groups = groupShares(statewide.residentTaxes, income).map(group => ({ ...group, amount: Math.round(group.amount) }));
   const total = groups.reduce((sum, group) => sum + group.amount, 0);
   const changes = sources
-    .filter(result => result.source.kind === 'rate' && result.newRate !== null && result.source.rate !== null && result.extraRevenue >= 5e4)
+    .filter(result => result.source.kind === 'rate' && result.newRate !== null && result.source.rate !== null && result.extraRevenue >= SMALL_REVENUE)
     .sort((a, b) => b.extraRevenue - a.extraRevenue);
 
   return (
     <Box component="section" aria-labelledby="state-taxes-title" sx={{ mb: 5 }}>
-      <Heading id="state-taxes-title" small>Addl. State Tax Details</Heading>
+      <Heading id="state-taxes-title">Addl. State Tax Details</Heading>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1fr)' }, gap: 3 }}>
         <Box>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1, fontStyle: 'italic' }}>
@@ -318,12 +266,12 @@ export const YourStateTaxes: React.FC<StateTaxProps> = ({ statewide, sources, ho
           {groups.map(group => (
             <Box key={group.key} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.5, borderBottom: `1px solid ${color.border}` }}>
               <Typography variant="body2">{group.label}</Typography>
-              <Typography variant="body2" sx={{ fontWeight: 500, color: inkFor(group.amount) }}>{signedDollars(group.amount)}</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 500, color: inkFor(group.amount) }}>{formatSignedDollars(group.amount)}</Typography>
             </Box>
           ))}
           <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.5, borderBottom: `1px solid ${color.border}` }}>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>Total</Typography>
-            <Typography variant="body2" sx={{ fontWeight: 600, color: inkFor(total) }}>{signedDollars(total)}</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600, color: inkFor(total) }}>{formatSignedDollars(total)}</Typography>
           </Box>
         </Box>
         {/* The rates only on wide screens */}
@@ -338,7 +286,7 @@ export const YourStateTaxes: React.FC<StateTaxProps> = ({ statewide, sources, ho
             </Box>
           ))}
           {/* What the existing taxes can't raise within their limits, as a line of its own */}
-          {statewide.unfunded > 5e5 && (
+          {statewide.unfunded > SMALL_REVENUE && (
             <>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.5, borderBottom: `1px solid ${color.border}` }}>
                 <Typography variant="body2">New Tax</Typography>
@@ -351,7 +299,6 @@ export const YourStateTaxes: React.FC<StateTaxProps> = ({ statewide, sources, ho
           )}
         </Box>
       </Box>
-      {children && <Disclosure label="See every source">{children}</Disclosure>}
     </Box>
   );
 };

@@ -9,7 +9,7 @@ const MINOR_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'o
 
 /** "Extra: low-income (free or reduced-price meals)" as "Extra: Low-Income (Free or Reduced-Price Meals)"; acronyms stay as they are. */
 export const titleCase = (text: string): string =>
-  text.replace(/[A-Za-z]+/g, (word, offset: number) =>
+  text.replace(/[A-Za-z]+(?:['\u2019][A-Za-z]+)*/g, (word, offset: number) =>
     offset > 0 && text[offset - 1] === ' ' && MINOR_WORDS.has(word.toLowerCase())
       ? word.toLowerCase()
       : word.charAt(0).toUpperCase() + word.slice(1));

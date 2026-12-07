@@ -1,23 +1,13 @@
-import { currentSweptShare, ShareAssumptions, ShareBaseline, ShareNational, SourceAssumption } from './stateShareModel';
+import { currentSweptShare, latestNational, ShareAssumptions, ShareBaseline, ShareNational, SourceAssumption } from './stateShareModel';
 
 // The state share page's starting assumptions. Every one can be changed on the page; the evidence for
 // each is in `why`, shown beside it.
 
 export type Scenario = 'swept' | 'mix';
 
-export const SCENARIOS: { value: Scenario; label: string; shortLabel: string; description: (sweptPct: number) => string | null }[] = [
-  {
-    value: 'swept',
-    label: 'Increase the Statewide Education Property Tax',
-    shortLabel: 'Raising SWEPT Alone',
-    description: () => null,
-  },
-  {
-    value: 'mix',
-    label: 'Raise State Taxes for the General Fund and SWEPT',
-    shortLabel: 'Raising State Taxes and SWEPT',
-    description: () => null,
-  },
+export const SCENARIOS: { value: Scenario; label: string }[] = [
+  { value: 'swept', label: 'Increase the Statewide Education Property Tax' },
+  { value: 'mix', label: 'Raise State Taxes for the General Fund and SWEPT' },
 ];
 
 // Sources that grow only by selling more, or that can't be raised at all, are marked by their kind in the
@@ -120,25 +110,17 @@ export const defaultAssumptions = (baseline: ShareBaseline, targetShare: number,
 /** The comparisons the share can be set to: New Hampshire today, the U.S. average, the highest state */
 export interface SharePreset {
   key: string;
-  label: string;
   shortLabel: string;
   value: number;
   detail: string;
 }
 
-export const sharePresets = (baseline: ShareBaseline, national: ShareNational[]): { year: number; presets: SharePreset[] } => {
-  const year = Math.max(...national.map(row => row.year));
-  const latest = national.filter(row => row.year === year);
-  const states = latest.filter(row => row.kind === 'state' && row.code !== 'DC');
-  const us = latest.find(row => row.code === 'US');
-  const highest = states.reduce((top, row) => (row.state_share > top.state_share ? row : top), states[0]);
-  // Whole percents, as the chart, the chips and the slider show them
-  return {
-    year,
-    presets: [
-      { key: 'today', label: 'New Hampshire Today', shortLabel: 'NH Today', value: Math.round(baseline.state_share), detail: `${baseline.school_year}, estimated` },
-      ...(us ? [{ key: 'us', label: 'U.S. Average', shortLabel: 'U.S. Average', value: Math.round(us.state_share), detail: 'All states’ school revenue together' }] : []),
-      ...(highest ? [{ key: 'highest', label: `Highest: ${highest.name}`, shortLabel: highest.name, value: Math.round(highest.state_share), detail: 'The highest state share' }] : []),
-    ],
-  };
+/** Whole percents, as the chart, the chips and the slider show them */
+export const sharePresets = (baseline: ShareBaseline, national: ShareNational[]): SharePreset[] => {
+  const { us, highest } = latestNational(national);
+  return [
+    { key: 'today', shortLabel: 'NH Today', value: Math.round(baseline.state_share), detail: `${baseline.school_year}, estimated` },
+    ...(us ? [{ key: 'us', shortLabel: 'U.S. Average', value: Math.round(us.state_share), detail: 'All states’ school revenue together' }] : []),
+    ...(highest ? [{ key: 'highest', shortLabel: highest.name, value: Math.round(highest.state_share), detail: 'The highest state share' }] : []),
+  ];
 };

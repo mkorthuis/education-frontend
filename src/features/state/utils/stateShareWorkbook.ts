@@ -18,8 +18,11 @@
 
 import { trackEvent } from '@/utils/analytics';
 import {
-  currentSweptShare, NEW_TAX_PROFILE, ShareAssumptions, ShareModelData, SourceAssumption, STATE_TAX_GROUPS,
+  currentSweptShare, latestNational, NEW_TAX, NEW_TAX_PROFILE, ShareAssumptions, ShareModelData, SourceAssumption,
+  STATE_TAX_GROUPS, taxGroupOf,
 } from './stateShareModel';
+import { BRAND, COUNT, DOLLARS, MUTED, PERCENT, TOTAL_FILL } from './excel';
+import { titleCase } from './labels';
 import { INCOME_BRACKETS } from './stateShareIncidence';
 import { Scenario } from './stateShareDefaults';
 
@@ -46,23 +49,16 @@ interface CellStyle {
 
 type Cell = ({ value: CellValue | boolean; type?: 'Formula' | StringConstructor | NumberConstructor } & CellStyle) | null;
 
-const BRAND = '#1976d2';
 const INPUT = '#fff2cc';
 const DATA_HEAD = '#757575';
 const STEP_HEAD = BRAND;
 const RESULT_HEAD = '#2e7d32';
-const RULE = '#d9d9d9';
-const MUTED = '#666666';
-const TOTAL_FILL = '#eeeeee';
 
-const DOLLARS = '$#,##0';
 const SIGNED = '+$#,##0;-$#,##0;$0';
 const RATE = '$0.00';
 const SIGNED_RATE = '+$0.00;-$0.00;$0.00';
 // Percents typed as numbers (45 for 45%), labeled "(%)": a "%" in the format reads as x100 in some apps
 const PERCENT_NUMBER = '0.0';
-const PERCENT = '0.0%';
-const COUNT = '#,##0';
 const DECIMAL = '0.000';
 // The largest extra revenue a source with no limit can give: far more than any state's taxes raise
 const NO_LIMIT = 1e15;
@@ -120,17 +116,12 @@ const formula = (expression: string, style: CellStyle = {}): Cell => ({ value: e
 const input = (value: number | string | null, style: CellStyle = {}): Cell => ({
   value, type: typeof value === 'number' ? Number : String, backgroundColor: INPUT, borderStyle: 'thin', borderColor: '#bf9000', ...style,
 });
-// Titles, headings and column headers in title case, as on the site; small words stay lowercase after the first
-const MINOR = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'per', 'the', 'to', 'with']);
-const titled = (value: string) => value.split(' ').map((word, i) => {
-  const bare = word.replace(/^[(\u201c"]+/, '').replace(/[),:;.\u201d"]+$/, '').toLowerCase();
-  return i > 0 && MINOR.has(bare) ? word : word.replace(/^([(\u201c"]*)([a-z])/, (_, lead, first) => lead + first.toUpperCase());
-}).join(' ');
-const heading = (value: string): Cell => text(titled(value), { fontWeight: 'bold', fontSize: 12, height: 20 });
-const title = (value: string): Cell => text(titled(value), { fontWeight: 'bold', fontSize: 14, height: 22 });
+// Titles, headings and column headers in title case, as on the site
+const heading = (value: string): Cell => text(titleCase(value), { fontWeight: 'bold', fontSize: 12, height: 20 });
+const title = (value: string): Cell => text(titleCase(value), { fontWeight: 'bold', fontSize: 14, height: 22 });
 const note = (value: string): Cell => text(value, { textColor: MUTED, fontStyle: 'italic' });
 const head = (value: string, fill = BRAND, height = 32): Cell =>
-  text(titled(value), { fontWeight: 'bold', textColor: '#ffffff', backgroundColor: fill, wrap: true, alignVertical: 'center', borderStyle: 'thin', borderColor: fill, height });
+  text(titleCase(value), { fontWeight: 'bold', textColor: '#ffffff', backgroundColor: fill, wrap: true, alignVertical: 'center', borderStyle: 'thin', borderColor: fill, height });
 
 const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
 
@@ -154,12 +145,6 @@ const INCOMES = [25000, 50000, 75000, 100000, 150000, 250000, 500000];
 const MIDPOINTS = INCOME_BRACKETS.slice(0, -1).map(([low, high]) => (low + (high as number)) / 2);
 const LADDER = 60;
 
-/** The kind of state tax a source counts as, as the page groups them */
-const groupOf = (code: string): string => {
-  const named = STATE_TAX_GROUPS.find(group => group.codes?.includes(code));
-  return (named ?? STATE_TAX_GROUPS.find(group => group.codes === null))!.label;
-};
-const NEW_TAX_LABEL = STATE_TAX_GROUPS.find(group => group.key === 'new')!.label;
 
 // ---- The workbook ------------------------------------------------------------------------------------------
 
@@ -168,6 +153,11 @@ export const buildShareWorkbook = (data: ShareModelData, assumptions: ShareAssum
   const { baseline } = data;
   const towns = data.towns;
   const sources = data.revenue_sources.filter(source => assumptions.sources[source.code]);
+
+  // Where the share stands: today's, the U.S. average and the highest state's
+  const { us, highest } = latestNational(data.national);
+  const shareHint = [`Today about ${Math.round(baseline.state_share)}%`, us && `the U.S. average ${Math.round(us.state_share)}%`, highest && `${highest.name} ${Math.round(highest.state_share)}%`]
+    .filter(Boolean).join('; ') + '.';
 
   const yours = book.add(new Sheet('Your Taxes', [46, 36, 18, 18, 18, 60]));
   const townSheet = book.add(new Sheet('Towns', [], { rows: 5, columns: 2 }));
@@ -581,13 +571,13 @@ export const buildShareWorkbook = (data: ShareModelData, assumptions: ShareAssum
       parts.push({
         name: source.name,
         label: `=${assume.ref(aRow, base)}`,
-        group: groupOf(source.code),
+        group: taxGroupOf(source.code).label,
         amount: `${taxes.at(firstSource + i, 10)}*${assume.ref(aRow, base + 1)}*${assume.ref(aRow, base + 2)}/10000`,
         profile: assume.ref(aRow, base + 3),
       });
     });
   });
-  parts.push({ name: 'A new tax', label: 'Every household, by income', group: NEW_TAX_LABEL, amount: 'Unfunded', profile: String(NEW_TAX_PROFILE) });
+  parts.push({ name: 'A new tax', label: 'Every household, by income', group: taxGroupOf(NEW_TAX).label, amount: 'Unfunded', profile: String(NEW_TAX_PROFILE) });
   const firstPart = partsStart + 1;
   parts.forEach((part, i) => {
     const r0 = firstPart + i;
@@ -617,7 +607,6 @@ export const buildShareWorkbook = (data: ShareModelData, assumptions: ShareAssum
       ? `SUMPRODUCT(Parts_Coef*INDEX(Br_Mid,${k + 1})^Parts_Profile)`
       : 'SUMPRODUCT(Parts_Coef*Parts_TopMoment)';
     solver.set(factorRow + 1, k, formula(expression, { format: DOLLARS }));
-    solver.set(factorRow, k + (k === 0 ? 1 : 0), k === 0 ? null : null);
   });
   book.name('Tax_BracketFactor', solver, factorRow + 1, 0, factorRow + 1, INCOME_BRACKETS.length - 1);
 
@@ -633,7 +622,7 @@ export const buildShareWorkbook = (data: ShareModelData, assumptions: ShareAssum
   yours.set(1, 0, note(`The model from ${choices.pageUrl}. Change the yellow cells; everything recalculates. Downloaded ${choices.downloaded.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}.`));
   yours.set(3, 0, heading('Your choices'));
   const inputs: [string, string, Cell, string, string?][] = [
-    ['Input_Share', 'The state’s share of school revenue (%)', input(choices.share, { format: PERCENT_NUMBER }), 'Today about 28%; the U.S. average 45%; Vermont 87%.'],
+    ['Input_Share', 'The state’s share of school revenue (%)', input(choices.share, { format: PERCENT_NUMBER }), shareHint],
     ['Input_Way', 'How the state raises the money', input(WAYS[choices.scenario]), 'Statewide property tax only, or state taxes too (the split is on Assumptions).', `${WAYS.swept},${WAYS.mix}`],
     ['Input_Town', 'Your town', input(choices.townName ?? townNames[0]), 'Choose from the list.', 'TownList'],
     ['Input_Housing', 'Own or rent', input(choices.housing === 'rent' ? 'Rent' : 'Own'), '', 'Own,Rent'],

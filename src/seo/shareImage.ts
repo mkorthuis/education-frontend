@@ -69,7 +69,7 @@ export const shareFigures = (groups: TileGroupModel[], kind: keyof typeof FIGURE
     const tile = tiles.get(label)!;
     // The state's own image doesn't compare it with itself
     const state = kind === 'state' ? undefined : statewide(tile);
-    return { value: tile.value, label, period: shareYear(tile.period), ...(state ? { state } : {}) };
+    return { value: tile.value, label, period: shareYear(tile.period ?? ''), ...(state ? { state } : {}) };
   });
 };
 

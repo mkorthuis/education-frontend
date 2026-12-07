@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Box } from '@mui/material';
 import { color } from '@/theme/tokens';
-import { ShareNational } from '../../utils/stateShareModel';
+import { latestNational, ShareNational } from '../../utils/stateShareModel';
 import { formatSchoolYear } from '../../utils/stateMetrics';
 import { useElementWidth } from '../../hooks/useElementWidth';
 import { visuallyHidden } from '../chartText';
@@ -44,12 +44,7 @@ interface NationalStripProps {
 
 const NationalStrip: React.FC<NationalStripProps> = ({ national, target }) => {
   const { ref, width } = useElementWidth<HTMLDivElement>();
-  const year = Math.max(...national.map(row => row.year));
-  const latest = useMemo(() => national.filter(row => row.year === year && row.code !== 'DC'), [national, year]);
-  const states = latest.filter(row => row.kind === 'state');
-  const us = latest.find(row => row.code === 'US');
-  const nh = states.find(row => row.code === 'NH');
-  const rank = nh ? states.filter(row => row.state_share > nh.state_share).length + 1 : null;
+  const { year, states, us, nh, rank } = useMemo(() => latestNational(national), [national]);
 
   const plot = Math.max(width - 2 * SIDE, 100);
   const x = (share: number) => SIDE + (share / 100) * plot;

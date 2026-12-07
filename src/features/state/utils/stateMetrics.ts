@@ -637,6 +637,12 @@ export const formatDollarsInWords = (value: number | null | undefined): string =
 };
 
 /** "+12%", "−4%" (a true minus sign), "0%". */
+/** A change in whole dollars with its sign and a true minus: "+$80", "\u2212$1,037"; `zero` when it rounds to none */
+export const formatSignedDollars = (value: number, zero = '$0'): string => {
+  const rounded = Math.round(value);
+  return rounded === 0 ? zero : `${rounded > 0 ? '+' : '\u2212'}${formatDollars(Math.abs(rounded))}`;
+};
+
 export const formatSignedPercent = (value: number | null | undefined, digits = 0): string => {
   if (value === null || value === undefined || isNaN(value)) return '—';
   const rounded = Number(value.toFixed(digits));

@@ -56,9 +56,9 @@ export interface ShareNational {
 export interface ShareTown {
   town_id: number;
   name: string;
-  /** Set for a part of a town the state taxes on its own (Penacook, in Concord): its money counts in the state's
+  /** Set for a part of a town the DOE reports on its own (Penacook, in Concord): its money counts in the state's
   totals, but it isn't a town to choose or count */
-  part_of?: string;
+  part_of?: string | null;
   districts: string[];
   resident_students: number | null;
   cost_adequate_education: number | null;
@@ -174,7 +174,6 @@ export interface TownResult {
   sweptBefore: number;
   sweptAfter: number;
   /** The state's money for the town's schools: SWEPT it keeps plus its grant */
-  stateMoneyBefore: number;
   stateMoneyAfter: number;
   /** SWEPT the town sends to the state (only when towns don't keep the excess) */
   sweptSentToState: number;
@@ -189,18 +188,13 @@ export interface TownResult {
   refundMunicipal: number;
   refundCounty: number;
   surplusKept: number;
-  /** Change in the town's property tax for schools: SWEPT plus local, less what it returns; dollars, and per $1,000 of market value */
+  /** Change in the town's property tax for schools: SWEPT plus local, less what it returns */
   schoolTaxChange: number;
-  fullValueRateChange: number;
   /** Change in the school rates a home pays: per $1,000 of assessed value (the bill), and of market value */
   homeRateChange: number;
   homeMarketRateChange: number;
   /** The SWEPT raised beyond the town's formula amount: kept under current law, or sent to the state */
   excessSwept: number;
-  /** The share of the town's assessed value that is utility property, which pays the local school tax but not SWEPT */
-  utilityShare: number;
-  /** Market value of property per resident student */
-  valuePerStudent: number | null;
   /** Rates per $1,000 of assessed value, as on a tax bill */
   municipalRateAfter: number | null;
   countyRateAfter: number | null;
@@ -232,21 +226,15 @@ export const exportedPct = (assumption: SourceAssumption): number =>
 export interface SourceResult {
   source: ShareRevenueSource;
   assumption: SourceAssumption;
-  /** The share of today's General Fund and Education Trust Fund revenue it raises */
-  currentShare: number;
   extraRevenue: number;
-  /** The most it could raise, and whether it hit that limit */
-  maxExtra: number;
+  /** Whether it raised as much as its limit allows */
   limited: boolean;
   /** For a rate: the rate needed. Null for sources that grow only by selling more */
   newRate: number | null;
-  /** The extra the state's residents pay */
-  residentsPay: number;
 }
 
 export interface StatewideResult {
-  /** The share asked for, and the one reached (lower when it's more than the local school tax can give) */
-  targetShare: number;
+  /** The share reached (lower than the one asked for when that's more than the local school tax can give) */
   shareReached: number;
   stateBefore: number;
   stateAfter: number;
@@ -255,7 +243,6 @@ export interface StatewideResult {
   sweptAfter: number;
   sweptRateBefore: number;
   sweptRateAfter: number;
-  grantsBefore: number;
   grantsAfter: number;
   /** New money asked of the state's General Fund and Education Trust Fund taxes */
   extraFromStateTaxes: number;
@@ -272,26 +259,18 @@ export interface StatewideResult {
   townsPayingLess: number;
   townsPayingMore: number;
   townsAboutSame: number;
-  householdsPayingLessPct: number;
   /** Counting the state taxes residents pay too: towns whose typical household pays less (ahead) or more (behind)
   overall, and the share of households in them */
   townsAhead: number;
   townsBehind: number;
   householdsAheadPct: number;
   householdsBehindPct: number;
-  /** Towns raising more SWEPT than their formula amount, and how much more (kept or sent, by the rule chosen) */
-  townsWithExcess: number;
-  excessSwept: number;
+  /** Under the donor-town rule: towns sending SWEPT above their formula amount to the state, and how much */
   townsSendingSwept: number;
   sweptSentToState: number;
-  townsWithSurplus: number;
-  /** SWEPT those towns raise beyond their schools' whole property tax need; what they return; what's left */
-  surplus: number;
-  surplusReturned: number;
+  /** SWEPT beyond towns' whole school property tax that they can't return through town and county taxes */
   surplusKept: number;
   residentTaxes: ResidentTaxes;
-  /** Market value of property per resident student, statewide */
-  valuePerStudent: number;
 }
 
 export interface ShareModelResult {
@@ -302,6 +281,26 @@ export interface ShareModelResult {
 
 /** A change in a school rate smaller than this, per $1,000 of market value ($20 on a $400,000 home), is "about the same" */
 export const ABOUT_SAME = 0.05;
+
+/** Statewide revenue too small to show: a source's change under this reads as none, and a new tax smaller is left out */
+export const SMALL_REVENUE = 5e4;
+
+/** The latest year of the Census's state shares: the 50 states (DC left out), the U.S., New Hampshire and the highest */
+export const latestNational = (national: ShareNational[]) => {
+  const year = Math.max(...national.map(row => row.year));
+  const latest = national.filter(row => row.year === year && row.code !== 'DC');
+  const states = latest.filter(row => row.kind === 'state');
+  const nh = states.find(row => row.code === 'NH') ?? null;
+  return {
+    year,
+    states,
+    us: latest.find(row => row.code === 'US') ?? null,
+    nh,
+    highest: states.length ? states.reduce((top, row) => (row.state_share > top.state_share ? row : top)) : null,
+    /** New Hampshire's rank from the top, 50 being the lowest */
+    rank: nh ? states.filter(row => row.state_share > nh.state_share).length + 1 : null,
+  };
+};
 
 /** The most the state's share can be: the state pays every town's whole local school tax */
 export const maxStateShare = (data: ShareModelData): number => {
@@ -467,7 +466,6 @@ export const runShareModel = (data: ShareModelData, assumptions: ShareAssumption
       town,
       sweptBefore: town.swept,
       sweptAfter: sweptAfter[i],
-      stateMoneyBefore: aid[i].stateMoney,
       stateMoneyAfter,
       sweptSentToState,
       localTaxBefore: town.local_education_tax,
@@ -477,13 +475,9 @@ export const runShareModel = (data: ShareModelData, assumptions: ShareAssumption
       refundCounty,
       surplusKept: surplus - refundMunicipal - refundCounty,
       schoolTaxChange,
-      fullValueRateChange: town.equalized_valuation_with_utilities > 0
-        ? (1000 * schoolTaxChange) / town.equalized_valuation_with_utilities : 0,
       homeRateChange,
       homeMarketRateChange: homeRateChange * assessmentLevel(town),
       excessSwept: Math.max(0, sweptAfter[i] - formulaAt(aid[i], increase)),
-      utilityShare: town.assessed_valuation_with_utilities > 0 ? 1 - town.assessed_valuation / town.assessed_valuation_with_utilities : 0,
-      valuePerStudent: town.resident_students ? town.equalized_valuation_with_utilities / town.resident_students : null,
       municipalRateAfter: plus(town.municipal_rate, municipalRateChange),
       countyRateAfter: plus(town.county_rate, countyRateChange),
       localRateBefore: town.local_education_rate,
@@ -510,19 +504,14 @@ export const runShareModel = (data: ShareModelData, assumptions: ShareAssumption
       return {
         source,
         assumption,
-        currentShare: 0,
         extraRevenue,
-        maxExtra: maxExtra[source.code] ?? 0,
         limited: assumption.include && extraRevenue > 0 && extraRevenue >= (maxExtra[source.code] ?? Infinity) - 1,
         // A rate raises its whole base; where others share an increase, it must raise more for the state to get its part
         newRate: source.kind === 'rate' && source.rate !== null && assumption.include
           ? rateFor(source.rate, source.rate_base_total ?? source.total, extraRevenue / ((source.state_share_of_increase ?? 100) / 100), assumption.baseResponse)
           : null,
-        residentsPay: extraRevenue * (1 - exportedPct(assumption) / 100),
       };
     });
-  const sourcesTotal = data.revenue_sources.reduce((sum, source) => sum + source.total, 0);
-  for (const result of sources) result.currentShare = sourcesTotal ? result.source.total / sourcesTotal : 0;
 
   // Residents' part of each tax, by who pays it and how that grows with income, spread over every household.
   // What existing taxes can't raise would take a new tax, charged to residents like a flat income tax.
@@ -556,7 +545,6 @@ export const runShareModel = (data: ShareModelData, assumptions: ShareAssumption
   const stateAfter = stateBefore + extraStateMoney;
   return {
     statewide: {
-      targetShare: assumptions.targetShare,
       shareReached: (100 * stateAfter) / baseline.total,
       stateBefore,
       stateAfter,
@@ -565,7 +553,6 @@ export const runShareModel = (data: ShareModelData, assumptions: ShareAssumption
       sweptAfter: sweptAfterTotal,
       sweptRateBefore: baseline.swept_rate,
       sweptRateAfter: baseline.swept_rate * sweptScale,
-      grantsBefore: baseline.adequacy_grant,
       grantsAfter,
       extraFromStateTaxes,
       unfunded,
@@ -578,22 +565,14 @@ export const runShareModel = (data: ShareModelData, assumptions: ShareAssumption
       townsPayingLess: paysLess.length,
       townsPayingMore: paysMore.length,
       townsAboutSame: wholeTowns.length - paysLess.length - paysMore.length,
-      householdsPayingLessPct: allHouseholds ? (100 * householdsOf(paysLess)) / allHouseholds : 0,
       townsAhead: ahead.length,
       townsBehind: behind.length,
       householdsAheadPct: allHouseholds ? (100 * householdsOf(ahead)) / allHouseholds : 0,
       householdsBehindPct: allHouseholds ? (100 * householdsOf(behind)) / allHouseholds : 0,
-      townsWithExcess: results.filter(r => r.excessSwept > 0.5).length,
-      excessSwept: results.reduce((sum, r) => sum + r.excessSwept, 0),
       townsSendingSwept: results.filter(r => r.sweptSentToState > 0.5).length,
       sweptSentToState: sweptSent,
-      townsWithSurplus: results.filter(r => r.surplus > 0.5).length,
-      surplus: results.reduce((sum, r) => sum + r.surplus, 0),
-      surplusReturned: results.reduce((sum, r) => sum + r.refundMunicipal + r.refundCounty, 0),
       surplusKept: results.reduce((sum, r) => sum + r.surplusKept, 0),
       residentTaxes: { parts, distribution },
-      valuePerStudent: towns.reduce((sum, town) => sum + town.equalized_valuation_with_utilities, 0)
-        / Math.max(towns.reduce((sum, town) => sum + (town.resident_students ?? 0), 0), 1),
     },
     towns: results,
     sources,
@@ -610,25 +589,38 @@ export const typicalHome = (town: ShareTown): number | null => {
 };
 
 /** The state taxes residents pay, by kind: which fall most on higher incomes (business) and which on lower */
-export const STATE_TAX_GROUPS: { key: string; label: string; codes: string[] | null }[] = [
-  { key: 'business', label: 'Business Taxes', codes: ['bpt', 'bet'] },
-  { key: 'sin', label: 'Tobacco, Alcohol, Gambling', codes: ['tobacco', 'liquor', 'beer', 'lottery', 'video_lottery'] },
-  { key: 'other', label: 'Meals, Real Estate Transfer and Other', codes: null },
-  { key: 'new', label: 'A New Tax', codes: [NEW_TAX] },
+export interface StateTaxGroup {
+  key: string;
+  label: string;
+  /** A word for a narrow column */
+  shortLabel: string;
+  /** What's in it, and who pays */
+  tip: string;
+  /** The sources in it; null for every source no other group names */
+  codes: string[] | null;
+}
+
+export const STATE_TAX_GROUPS: StateTaxGroup[] = [
+  { key: 'business', label: 'Business Taxes', shortLabel: 'Business', codes: ['bpt', 'bet'], tip: 'The business profits tax and the business enterprise tax. Part falls on business owners; part on workers, through lower pay; and part on customers and landowners.' },
+  { key: 'sin', label: 'Tobacco, Alcohol, Gambling', shortLabel: 'Tobacco', codes: ['tobacco', 'liquor', 'beer', 'lottery', 'video_lottery'], tip: 'The tobacco and beer taxes, Liquor Commission profits, the Lottery and charitable gaming. They take a larger share of smaller incomes.' },
+  { key: 'other', label: 'Meals, Real Estate Transfer and Other', shortLabel: 'Meals', codes: null, tip: 'The meals and rooms tax, the real estate transfer tax, and the taxes on insurance premiums, phone and internet service, and utility property.' },
+  { key: 'new', label: 'A New Tax', shortLabel: 'New Tax', codes: [NEW_TAX], tip: 'What the existing taxes can\u2019t raise within their limits. It\u2019s charged to households in proportion to income, like a flat income tax.' },
 ];
+
+/** The group a source's taxes count in */
+export const taxGroupOf = (code: string): StateTaxGroup =>
+  STATE_TAX_GROUPS.find(group => group.codes?.includes(code)) ?? STATE_TAX_GROUPS.find(group => group.codes === null)!;
 
 /** Each group of state taxes with its parts, leaving out groups with nothing in them (a dollar or more either way:
 when the state's share falls, its taxes do too) */
-export const groupedTaxes = (taxes: ResidentTaxes): { key: string; label: string; parts: ResidentPart[] }[] => {
-  const named = STATE_TAX_GROUPS.flatMap(group => group.codes ?? []);
-  return STATE_TAX_GROUPS
-    .map(group => ({
-      key: group.key,
-      label: group.label,
-      parts: taxes.parts.filter(part => (group.codes ? group.codes.includes(part.code ?? '') : !named.includes(part.code ?? ''))),
-    }))
+export const groupedTaxes = (taxes: ResidentTaxes): (StateTaxGroup & { parts: ResidentPart[] })[] =>
+  STATE_TAX_GROUPS
+    .map(group => ({ ...group, parts: taxes.parts.filter(part => taxGroupOf(part.code) === group) }))
     .filter(group => group.parts.some(part => Math.abs(part.amount) >= 1));
-};
+
+/** A household's state taxes at its income, by group: what the waterfall, the state tax list and the income table show */
+export const groupShares = (taxes: ResidentTaxes, income: number): (StateTaxGroup & { amount: number })[] =>
+  groupedTaxes(taxes).map(({ parts, ...group }) => ({ ...group, amount: householdShare(taxes.distribution, parts, income) }));
 
 /** One household's share of the state taxes residents pay, at its income */
 export const householdStateTax = (taxes: ResidentTaxes, income: number): number =>
