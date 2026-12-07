@@ -68,5 +68,9 @@ export const financeApi = {
         fetchData(buildFinanceUrl('special-education-aid/years'), forceRefresh),
 
     getDistrictSpecialEducationAid: (districtId: number, forceRefresh = false) =>
-        fetchData(buildFinanceUrl('special-education-aid/district', { district_id: districtId }), forceRefresh)
+        fetchData(buildFinanceUrl('special-education-aid/district', { district_id: districtId }), forceRefresh),
+
+    // The state share page's model: the state's school revenue, every state's share, each town's school taxes
+    getStateShareModel: (forceRefresh = false) =>
+        fetchData(buildFinanceUrl('state-share/model'), forceRefresh)
 };  

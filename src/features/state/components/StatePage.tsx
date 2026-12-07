@@ -8,7 +8,8 @@ import { keepYearsTogether, READING_WIDTH } from './chartText';
 export const STATE_NAME = 'New Hampshire';
 
 interface StatePageProps {
-  displayName: string;
+  /** The page's title; a node for a page with a shorter title on phones */
+  displayName: React.ReactNode;
   /** Shown after the title ("for New Hampshire"); the overview's title already says it */
   entityName?: string;
   status: PageLoadStatus;
@@ -24,6 +25,8 @@ interface StatePageProps {
   keyFiguresBesideIntro?: boolean;
   /** Saves everything on the page as one Excel file, from a button beside the title (tablets and up) */
   onDownload?: () => Promise<void> | void;
+  /** The download button's words; "Download Excel" when left out */
+  downloadLabel?: string;
   children: React.ReactNode;
 }
 
@@ -39,6 +42,7 @@ const StatePage: React.FC<StatePageProps> = ({
   keyFigures,
   keyFiguresBesideIntro = false,
   onDownload,
+  downloadLabel,
   children,
 }) => {
   const loaded = status !== 'failed' && status !== 'loading';
@@ -54,6 +58,7 @@ const StatePage: React.FC<StatePageProps> = ({
         showEntityOnPhone={false}
         onDownload={onDownload}
         downloadReady={status === 'ready'}
+        downloadLabel={downloadLabel}
       />
       <Box
         sx={besideIntro

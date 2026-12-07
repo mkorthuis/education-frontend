@@ -139,6 +139,7 @@ export const STATE_PAGE_DESCRIPTIONS: Record<string, string> = {
   academic: 'Test scores by subject, grade and student group',
   outcomes: 'Graduation, dropouts and graduates\' plans',
   financials: 'Cost per student, total spending and revenue',
+  share: 'What if the state paid more? Your town\'s taxes',
   safety: 'Truancy, bullying, restraint and serious incidents',
   staff: 'Teacher pay, staffing levels and class size',
   enrollment: 'Students by year, school level and grade',

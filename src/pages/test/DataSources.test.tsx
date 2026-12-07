@@ -22,13 +22,13 @@ describe('the Data Sources page', () => {
       'Adequacy Aid Calculation', 'American Community Survey', 'Child Care Programs', 'EFA Payments and Students By Provider',
       'NAEP Equivalents of State Proficiency Standards', 'Private School Enrollment By Grade', 'Private School Form 990 Filings',
       'Private School Restraints and Seclusions', 'Private School Survey', 'Property Tax Rates By Town', 'Question 2 Ballot Results',
-      'Special Education Aid',
+      'Special Education Aid', 'State Revenue By Source',
     ]));
-    expect(titles).toHaveLength(41);
+    expect(titles).toHaveLength(42);
     // In order, but for the state's average class size, kept with the district and school ones
     const sorted = titles.filter(title => title !== 'State Average Class Size');
     expect(sorted).toEqual([...sorted].sort((a, b) => a.replace(/:/g, '').localeCompare(b.replace(/:/g, ''))));
-    expect(screen.getAllByText('Original Source:')).toHaveLength(41);
+    expect(screen.getAllByText('Original Source:')).toHaveLength(42);
   });
 
   it("says which years are missing, and why", () => {

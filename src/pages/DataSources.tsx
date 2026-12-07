@@ -408,6 +408,7 @@ const DataSources: React.FC = () => {
         />
         <Divider sx={{ my: 2 }} />
 
+
         <DataSourceItem
           title="Special Education Aid"
           description="The state's aid to each school district for students whose special education costs more than three and a half times the state average cost per pupil (called catastrophic aid until 2017): each district's costs for those students, the share the state owed, and the aid it paid, which is less when the state's appropriation falls short. For fiscal years 2021 to 2026."
@@ -428,6 +429,18 @@ const DataSources: React.FC = () => {
           additionalSourceInfo="Table 1, 'Long-term goals and interim targets for all students in NH', shifted two years"
           loadedFrom="https://github.com/mkorthuis/education-backend/blob/main/backend/app/alembic/assets/state_targets.csv"
           loadedFromText="State Targets (CSV)"
+        />
+        <Divider sx={{ my: 2 }} />
+
+        <DataSourceItem
+          title="State Revenue By Source"
+          description="The State of New Hampshire's General Fund and Education Trust Fund revenue from each tax and other source, such as the business profits tax, the meals and rooms tax and the Lottery Commission, for fiscal years 2024 and 2025, with each tax's current rate from the law that sets it. Used by the State Share of School Funding page."
+          originalSource="https://www.das.nh.gov/accounting/FY%2025/FY_2025_Annual_Comprehensive_Financial_Report.pdf"
+          originalSourceText="State of New Hampshire Annual Comprehensive Financial Report, FY2025"
+          additionalSourceInfo="The audited Schedule of Unrestricted Revenue and the Education Trust Fund's schedule; rates from the RSAs"
+          loadedFrom="https://github.com/mkorthuis/education-backend/tree/main/backend/app/alembic/assets/state-revenue"
+          loadedFromText="State Revenue and Sources (CSV)"
+          additionalLoadedInfo="Each year's sources add up to the report's own total. Meals and rooms revenue is after towns' 30% share; the gross is kept for figuring a rate change."
         />
         <Divider sx={{ my: 2 }} />
 

@@ -63,6 +63,7 @@ const STATE_SHOWS: Record<string, string> = {
   academic: "New Hampshire's statewide test results in math, reading and science, by grade and student group",
   outcomes: "New Hampshire's statewide graduation rates, dropouts and graduates' plans after high school",
   financials: "New Hampshire's statewide cost per pupil and total school spending over time",
+  share: "What would change if New Hampshire's state government paid a larger share of school costs: the statewide property tax, the state's other taxes and each town's school taxes",
   safety: 'Bullying, harassment, suspensions and expulsions, restraints and seclusions, and truancy in New Hampshire schools statewide',
   staff: "New Hampshire's statewide teacher salaries, staff by role, teachers' education and average class size",
   enrollment: "New Hampshire's statewide enrollment by grade and year, with English learners and low-income students",
@@ -367,7 +368,7 @@ export const staticPages = (index: SiteIndex, figures: PageFigures = {}): Static
     pages.push({
       path: page.urlPatterns[0],
       title: pageTitle(page),
-      heading: overview ? 'New Hampshire Statewide Data' : `New Hampshire: ${page.displayName}`,
+      heading: overview ? 'New Hampshire Statewide Data' : page.displayName.includes('New Hampshire') ? page.displayName : `New Hampshire: ${page.displayName}`,
       description: `${STATE_SHOWS[pageKey(page)] ?? page.displayName}, ${SOURCE}.`,
       sections: [
         { heading: 'Statewide', links: statePages.map(statePage => pageLink(statePage)) },

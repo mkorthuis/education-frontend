@@ -41,6 +41,8 @@ export interface MetricTileProps {
   /** The value's year, e.g. "25/26" or "2025" */
   period: string;
   delta?: TileDelta;
+  /** A second figure under the value, in the change colors, e.g. "Up 52%" or "41% of households" */
+  highlight?: { text: string; tone: TileDelta['tone'] };
   /** Grey note under the figures; a list is one line each ("Statewide $22,699", "Up 31% after inflation") */
   detail?: string | string[];
   /** A shorter note for phones; phones show the note when left out */
@@ -107,7 +109,7 @@ const Responsive: React.FC<{ full?: string | string[]; short?: string }> = ({ fu
 
 const captionText = { ...type.caption, color: 'text.secondary', m: 0 } as const;
 
-const TileBody: React.FC<MetricTileProps> = ({ label, shortLabel, value, shortValue, period, delta, detail, shortDetail, hideDetailOnPhone, trend, to, linkLabel, onSelect }) => (
+const TileBody: React.FC<MetricTileProps> = ({ label, shortLabel, value, shortValue, period, delta, highlight, detail, shortDetail, hideDetailOnPhone, trend, to, linkLabel, onSelect }) => (
   <CardContent sx={{ p: space.tilePadding, '&:last-child': { pb: space.tilePadding }, fontVariantNumeric: 'tabular-nums' }}>
     {/* Two lines kept for the label from tablets up, so tiles in a row line up; phones use the
         short labels, which fit on one line */}
@@ -120,7 +122,12 @@ const TileBody: React.FC<MetricTileProps> = ({ label, shortLabel, value, shortVa
         <Typography component="p" sx={{ ...type.figure, m: 0, color: 'text.primary' }}>
           <Responsive full={value} short={shortValue} />
         </Typography>
-        <Typography component="p" sx={captionText}>{period}</Typography>
+        {highlight && (
+          <Typography component="p" sx={{ m: 0, fontSize: { xs: '1rem', sm: '1.125rem', md: '1rem' }, fontWeight: 600, color: deltaColor(highlight.tone) }}>
+            {highlight.text}
+          </Typography>
+        )}
+        {period && <Typography component="p" sx={captionText}>{period}</Typography>}
       </Box>
       {delta && (
         <Box>

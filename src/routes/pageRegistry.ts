@@ -67,6 +67,7 @@ const StateStaff = lazy(() => import('@/features/state/pages/StateStaff'));
 const StateEnrollment = lazy(() => import('@/features/state/pages/StateEnrollment'));
 const StateSafety = lazy(() => import('@/features/state/pages/StateSafety'));
 const StateEfa = lazy(() => import('@/features/state/pages/StateEfa'));
+const StateShare = lazy(() => import('@/features/state/pages/StateShare'));
 
 // School components
 const School = lazy(() => import('@/features/school/pages/School'));
@@ -198,6 +199,15 @@ export const PAGE_REGISTRY: PageRegistry = {
       displayName: 'Financials',
       shortName: 'Financials',
       order: 4,
+      enabled: true,
+    },
+    share: {
+      id: 'state.share',
+      component: StateShare,
+      urlPatterns: ['/state/state-share'],
+      displayName: 'What Happens When the State of New Hampshire Pays More for Schools?',
+      shortName: 'State Share',
+      order: 5,
       enabled: true,
     },
     safety: {

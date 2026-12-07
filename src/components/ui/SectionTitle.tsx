@@ -23,12 +23,14 @@ interface SectionTitleProps {
   onDownload?: () => Promise<void> | void;
   // The button waits for the page's data
   downloadReady?: boolean;
+  // The button's words, where "Download Excel" undersells what it saves
+  downloadLabel?: string;
   // A line in grey italics under the title, e.g. that a new school has little data yet
   notice?: string;
 }
 
 /** Saves the page's data as one Excel file; hidden on phones, where a spreadsheet is little use */
-const DownloadExcelButton: React.FC<{ onDownload: () => Promise<void> | void; ready?: boolean }> = ({ onDownload, ready = true }) => {
+const DownloadExcelButton: React.FC<{ onDownload: () => Promise<void> | void; ready?: boolean; label?: string }> = ({ onDownload, ready = true, label = 'Download Excel' }) => {
   const [downloading, setDownloading] = useState(false);
   const download = async () => {
     setDownloading(true);
@@ -46,7 +48,7 @@ const DownloadExcelButton: React.FC<{ onDownload: () => Promise<void> | void; re
       disabled={downloading || !ready}
       sx={{ display: { xs: 'none', sm: 'inline-flex' }, flexShrink: 0, mt: 1.25, textTransform: 'none' }}
     >
-      Download Excel
+      {label}
     </Button>
   );
 };
@@ -68,6 +70,7 @@ const SectionTitle: React.FC<SectionTitleProps> = ({
   showEntityOnPhone = true,
   onDownload,
   downloadReady = true,
+  downloadLabel,
   notice
 }) => {
   const theme = useTheme();
@@ -105,7 +108,7 @@ const SectionTitle: React.FC<SectionTitleProps> = ({
       {onDownload ? (
         <Box sx={{ display: 'flex', alignItems: 'flex-start', columnGap: 2 }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>{title}</Box>
-          <DownloadExcelButton onDownload={onDownload} ready={downloadReady} />
+          <DownloadExcelButton onDownload={onDownload} ready={downloadReady} label={downloadLabel} />
         </Box>
       ) : title}
       {!isMobile && withDivider && <Divider sx={{ mb: 2 }} /> }
