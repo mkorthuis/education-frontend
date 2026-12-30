@@ -78,12 +78,12 @@ describe("The Financials pages' year", () => {
     expect(headers().filter(header => header?.startsWith('State'))).toEqual(['State', 'State', 'State']);
   });
 
-  it("names the state's year beside it when the statewide totals are a year behind", async () => {
+  it("is beside the state's latest year when the statewide totals are a year behind", async () => {
     await showTab('overall', [...REPORTS, NEWEST], true);
 
     expect(await screen.findByText('24/25 Expenditures: $12.00M')).toBeInTheDocument();
-    // Its spending and its revenue are in 2023-24; cost per pupil is the same year as the district's
-    expect(headers().filter(header => header?.startsWith('State'))).toEqual(['State 23/24', 'State 23/24', 'State']);
+    // The state's spending and revenue are 2023-24's. Its columns don't say so, by choice
+    expect(headers().filter(header => header?.startsWith('State'))).toEqual(['State', 'State', 'State']);
     expect(screen.getByRole('row', { name: /^Instruction 75\.0% 80\.0%/ })).toBeInTheDocument();
     // 60% of the district's $15M is local, and 60% of the state's $10,000 in 2023-24
     expect(screen.getByRole('row', { name: /^Local 60\.0% 60\.0%/ })).toBeInTheDocument();

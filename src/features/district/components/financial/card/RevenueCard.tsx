@@ -14,7 +14,7 @@ import {
   isTransfer
 } from '@/store/slices/financeSlice';
 import { formatCompactNumber } from '@/utils/formatting';
-import { comparisonStartYear, formatFiscalYear, stateColumnLabel, stateYearBeside, yearsLabel } from '../../../utils/financialDataProcessing';
+import { comparisonStartYear, formatFiscalYear, stateYearBeside, yearsLabel } from '../../../utils/financialDataProcessing';
 import RevenuePieChart from './RevenuePieChart';
 import RevenueFundingComparisonTable from './RevenueFundingComparisonTable';
 import { selectCurrentDistrict } from '@/store/slices/locationSlice';
@@ -363,7 +363,6 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
                     districtData={districtFundingData}
                     stateData={stateFundingData}
                     showStateNA={showStateNA}
-                    stateLabel={stateColumnLabel(stateYear, currentYear)}
                     districtName={district?.name}
                   />)
                 }
@@ -379,7 +378,6 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
                 districtData={districtFundingData}
                 stateData={stateFundingData}
                 showStateNA={showStateNA}
-                stateLabel={stateColumnLabel(stateYear, currentYear)}
                 districtName={district?.name}
               />
             </>

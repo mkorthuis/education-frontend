@@ -31,7 +31,7 @@ import {
   selectStateADMData,
   fetchStateADM
 } from '@/store/slices/financeSlice';
-import { stateColumnLabel, stateYearBeside } from '../../../utils/financialDataProcessing';
+import { stateYearBeside } from '../../../utils/financialDataProcessing';
 import { formatCompactNumber } from '@/utils/formatting';
 import { costBreakdown, CostCategory } from '@/features/district/utils/costBreakdown';
 
@@ -211,7 +211,7 @@ const CostBreakdownTable: React.FC<CostBreakdownTableProps> = ({ data, districtN
               <TableRow>
                 <TableCell>Category</TableCell>
                 <TableCell align="right">District</TableCell>
-                <TableCell align="right">{stateColumnLabel(stateYear, reportYear)}</TableCell>
+                <TableCell align="right">State</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>

@@ -131,10 +131,9 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
 
   // The Overall tab's breakdown of the page's year, as shares and per student, beside the state's
   const breakdownReport = data.reports[data.breakdownYear];
-  // The state's in the same year, or its latest before it, which its columns then name
+  // The state's in the same year, or its latest before it
   const stateYear = stateYearBeside(data.stateExpenditure, data.breakdownYear);
   const stateItems = data.stateExpenditure.filter(item => item.year === stateYear);
-  const nhBreakdown = (header: string) => nh(header) + (stateYear !== null && stateYear !== data.breakdownYear ? `, ${formatSchoolYear(stateYear)}` : '');
   // As the page does, per student with the state's average daily membership that year, or its latest
   const breakdownStateADM = data.stateADM.find(row => row.year === stateYear)
     ?? data.stateADM.reduce<StateADM | null>((latest, row) => (!latest || row.year > latest.year ? row : latest), null);
@@ -149,9 +148,9 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
     columns: [
       { header: 'Category', width: 26 },
       { header: 'Share of Spending', width: 14, format: PERCENT },
-      { header: nhBreakdown('Share of Spending'), width: 14, format: PERCENT },
+      { header: nh('Share of Spending'), width: 14, format: PERCENT },
       { header: 'Per Student', width: 14, format: DOLLARS },
-      { header: nhBreakdown('Per Student'), width: 14, format: DOLLARS },
+      { header: nh('Per Student'), width: 14, format: DOLLARS },
     ],
     rows: shares.map((row, index) => [
       row.isSubcategory ? `    ${row.name}` : row.name,
@@ -279,7 +278,7 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
       'The Expenditure, Revenue, Assets, Liabilities and Fund Balance sheets hold every line the page\'s tables show, for every year on file rather than the two the page compares.',
       'The balance sheet is each fund\'s on June 30. In every fund, assets equal liabilities plus fund balance. It holds only short-term items: buildings and long-term debt such as bonds are in the district\'s audited financial statements instead. Money one fund owes another is counted in both funds.',
       'Fund balance types are in plain words. "Unassigned" is the form\'s Unassigned Fund Balance, which the form lists under "Assigned"; "Unassigned, Retained" is its Unassigned Fund Balance Retained, listed under "Committed".',
-      'Columns starting "NH" are New Hampshire\'s figures for the same school year, unless they name another. They cover school districts, not public charter schools.',
+      'Columns starting "NH" are New Hampshire\'s figures for the same school year, except in the Spending Breakdown when the statewide totals for it aren\'t in yet. They cover school districts, not public charter schools.',
     ]),
   ];
 };

@@ -513,10 +513,6 @@ export const stateYearBeside = (stateRows: { year: number }[], districtYear: num
   return years.length > 0 ? Math.max(...years) : null;
 };
 
-/** The heading of the state's column beside a district's: "State", or "State 24/25" when its year is another */
-export const stateColumnLabel = (stateYear: number | null, districtYear: number): string =>
-  stateYear === null || stateYear === districtYear ? 'State' : `State ${formatFiscalYear(stateYear)}`;
-
 /** "1 Year", "9 Years" */
 export const yearsLabel = (years: number): string => `${years} ${years === 1 ? 'Year' : 'Years'}`;
 

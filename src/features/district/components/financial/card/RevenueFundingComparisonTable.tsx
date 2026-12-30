@@ -17,8 +17,6 @@ interface RevenueFundingComparisonTableProps {
   districtData: RevenueFundingData | null;
   stateData: RevenueFundingData | null;
   showStateNA?: boolean;
-  /** The state column's heading, with its year when it isn't the district's */
-  stateLabel?: string;
   districtName?: string;
 }
 
@@ -34,7 +32,6 @@ const RevenueFundingComparisonTable: React.FC<RevenueFundingComparisonTableProps
   districtData, 
   stateData,
   showStateNA = false,
-  stateLabel = 'State',
   districtName
 }) => {
   const theme = useTheme();
@@ -95,7 +92,7 @@ const RevenueFundingComparisonTable: React.FC<RevenueFundingComparisonTableProps
               <TableRow>
                 <TableCell>Source</TableCell>
                 <TableCell align="right">District</TableCell>
-                <TableCell align="right">{stateLabel}</TableCell>
+                <TableCell align="right">State</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
