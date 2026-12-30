@@ -31,6 +31,7 @@ import {
   selectStateADMData,
   fetchStateADM
 } from '@/store/slices/financeSlice';
+import { stateColumnLabel, stateYearBeside } from '../../../utils/financialDataProcessing';
 import { formatCompactNumber } from '@/utils/formatting';
 import { costBreakdown, CostCategory } from '@/features/district/utils/costBreakdown';
 
@@ -118,14 +119,15 @@ const CostBreakdownTable: React.FC<CostBreakdownTableProps> = ({ data, districtN
   };
 
   // Get data from Redux store
-  // The district's newest report's year, and the state's spending and students in the same year
+  // The district's newest report's year, and the state's spending and students that year, or its latest before it
   const reportYear = useAppSelector(selectReportYear);
   const stateExpenditureAllData = useAppSelector(selectStateExpenditureAllData);
-  const stateExpenditureDetails = useMemo(() => stateExpenditureAllData.filter(item => item.year === reportYear), [stateExpenditureAllData, reportYear]);
+  const stateYear = stateYearBeside(stateExpenditureAllData, reportYear);
+  const stateExpenditureDetails = useMemo(() => stateExpenditureAllData.filter(item => item.year === stateYear), [stateExpenditureAllData, stateYear]);
   const entryTypes = useAppSelector(selectExpenditureEntryTypes);
   const districtFinancialReports = useAppSelector(selectFinancialReports);
   const latestStateADM = useAppSelector(selectLatestStateADM);
-  const stateADM = useAppSelector(selectStateADMData).find(row => row.year === reportYear) ?? latestStateADM;
+  const stateADM = useAppSelector(selectStateADMData).find(row => row.year === stateYear) ?? latestStateADM;
   
   // Shares of spending, and cost per student, beside the state's
   const breakdownInput = {
@@ -209,7 +211,7 @@ const CostBreakdownTable: React.FC<CostBreakdownTableProps> = ({ data, districtN
               <TableRow>
                 <TableCell>Category</TableCell>
                 <TableCell align="right">District</TableCell>
-                <TableCell align="right">State</TableCell>
+                <TableCell align="right">{stateColumnLabel(stateYear, reportYear)}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>

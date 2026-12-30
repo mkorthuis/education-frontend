@@ -25,6 +25,7 @@ import {
   sortBalanceComparisonItems,
   sortExpenditureComparisonItems,
   sortRevenueComparisonItems,
+  stateYearBeside,
 } from '../utils/financialDataProcessing';
 
 export interface FinancialsData {
@@ -130,9 +131,12 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
 
   // The Overall tab's breakdown of the page's year, as shares and per student, beside the state's
   const breakdownReport = data.reports[data.breakdownYear];
-  const stateItems = data.stateExpenditure.filter(item => item.year === data.breakdownYear);
+  // The state's in the same year, or its latest before it, which its columns then name
+  const stateYear = stateYearBeside(data.stateExpenditure, data.breakdownYear);
+  const stateItems = data.stateExpenditure.filter(item => item.year === stateYear);
+  const nhBreakdown = (header: string) => nh(header) + (stateYear !== null && stateYear !== data.breakdownYear ? `, ${formatSchoolYear(stateYear)}` : '');
   // As the page does, per student with the state's average daily membership that year, or its latest
-  const breakdownStateADM = data.stateADM.find(row => row.year === data.breakdownYear)
+  const breakdownStateADM = data.stateADM.find(row => row.year === stateYear)
     ?? data.stateADM.reduce<StateADM | null>((latest, row) => (!latest || row.year > latest.year ? row : latest), null);
   const breakdownInput = { stateItems, entryTypes: data.expenditureEntryTypes, districtReport: breakdownReport, stateADM: breakdownStateADM };
   const shares = costBreakdown('percentage', breakdownInput);
@@ -145,9 +149,9 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
     columns: [
       { header: 'Category', width: 26 },
       { header: 'Share of Spending', width: 14, format: PERCENT },
-      { header: nh('Share of Spending'), width: 14, format: PERCENT },
+      { header: nhBreakdown('Share of Spending'), width: 14, format: PERCENT },
       { header: 'Per Student', width: 14, format: DOLLARS },
-      { header: nh('Per Student'), width: 14, format: DOLLARS },
+      { header: nhBreakdown('Per Student'), width: 14, format: DOLLARS },
     ],
     rows: shares.map((row, index) => [
       row.isSubcategory ? `    ${row.name}` : row.name,
@@ -268,14 +272,14 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
       'Sources: NH Department of Education DOE-25 district annual financial reports (spending, revenue and balance sheet) and cost per pupil reports; for New Hampshire, the statewide expenditure summary (total spending), DOE-25 totals and average daily membership.',
       'Dollar figures are as reported, in each year\'s dollars. Columns "In ... Dollars" are adjusted with the consumer price index (CPI-U, U.S. city average), as the page\'s Adjust For Inflation button does.',
       'Instruction and support services are the totals the Overall tab charts; support services include food service. The page compares the growth of total spending over ten years (or since the district\'s earliest report, if later) with New Hampshire\'s total spending over the same years, through the latest year with both: NH DOE\'s total expenditures for elementary and secondary education.',
-      `The spending breakdown is for ${formatSchoolYear(data.breakdownYear)}, the year the page shows. Per student, it divides spending by average daily membership, leaving out the district's spending for a school level it has no students in; New Hampshire's is divided by the state's average daily membership that year.`,
+      `The spending breakdown is for ${formatSchoolYear(data.breakdownYear)}, the year the page shows. Per student, it divides spending by average daily membership, leaving out the district's spending for a school level it has no students in; New Hampshire's is divided by the state's average daily membership, both in the same school year or, until the statewide totals for it are in, the latest before it.`,
       'Revenue sources follow the DOE-25\'s revenue categories. Other sources include borrowing (bond sales). Local revenue is mostly property taxes.',
       'Transfers between the district\'s own funds, such as deposits into or withdrawals from its trust funds, aren\'t counted as revenue or spending, for the district or New Hampshire: the money is counted when it comes in and when it\'s spent.',
       'Cost per student is NH DOE\'s cost per pupil: current spending less tuition and transportation, divided by average daily membership.',
       'The Expenditure, Revenue, Assets, Liabilities and Fund Balance sheets hold every line the page\'s tables show, for every year on file rather than the two the page compares.',
       'The balance sheet is each fund\'s on June 30. In every fund, assets equal liabilities plus fund balance. It holds only short-term items: buildings and long-term debt such as bonds are in the district\'s audited financial statements instead. Money one fund owes another is counted in both funds.',
       'Fund balance types are in plain words. "Unassigned" is the form\'s Unassigned Fund Balance, which the form lists under "Assigned"; "Unassigned, Retained" is its Unassigned Fund Balance Retained, listed under "Committed".',
-      'Columns starting "NH" are New Hampshire\'s figures for the same school year.',
+      'Columns starting "NH" are New Hampshire\'s figures for the same school year, unless they name another. They cover school districts, not public charter schools.',
     ]),
   ];
 };

@@ -504,6 +504,19 @@ export const comparisonStartYear = (years: Iterable<number | string>, latestYear
   return earlier.length > 0 ? Math.min(...earlier) : null;
 };
 
+/**
+ * The year of the state's figures to set beside a district's: the same year, or the state's latest before
+ * it. Statewide totals wait for every large district's report, so they can be a year behind a district's.
+ */
+export const stateYearBeside = (stateRows: { year: number }[], districtYear: number): number | null => {
+  const years = stateRows.map(row => row.year).filter(year => year <= districtYear);
+  return years.length > 0 ? Math.max(...years) : null;
+};
+
+/** The heading of the state's column beside a district's: "State", or "State 24/25" when its year is another */
+export const stateColumnLabel = (stateYear: number | null, districtYear: number): string =>
+  stateYear === null || stateYear === districtYear ? 'State' : `State ${formatFiscalYear(stateYear)}`;
+
 /** "1 Year", "9 Years" */
 export const yearsLabel = (years: number): string => `${years} ${years === 1 ? 'Year' : 'Years'}`;
 

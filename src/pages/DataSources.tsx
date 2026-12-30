@@ -217,10 +217,10 @@ const DataSources: React.FC = () => {
 
         <DataSourceItem
           title="Financial Reports"
-          description="DOE-25 Financial Documents for districts by year"
+          description="DOE-25 Financial Documents for districts and public charter schools by year. Statewide totals cover school districts only."
           originalSource="https://my.doe.nh.gov/iPlatform/DOE25/DOE25Reports"
           originalSourceText="NH DOE iPlatform DOE-25 Reports (XLSX)"
-          additionalSourceInfo="One form downloaded for each district for each fiscal year"
+          additionalSourceInfo="One form downloaded for each district or charter school for each fiscal year"
           loadedFrom="https://github.com/mkorthuis/education-backend/tree/main/backend/app/alembic/assets/finance"
           loadedFromText="DOE-25 Forms (XLSX)"
         />

@@ -6,7 +6,7 @@ import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { store } from '@/store/store';
 import { fetchAllDistrictData } from '@/store/slices/locationSlice';
-import { clearFinanceState } from '@/store/slices/financeSlice';
+import { clearFinanceState, fetchStateADM, fetchStateExpenditure, fetchStateRevenue } from '@/store/slices/financeSlice';
 import Financials from '@/features/district/components/Financials';
 import { FINANCE_FIXTURES, report, STATE_AID_FIXTURES } from './financialsFixtures';
 
@@ -20,7 +20,7 @@ const REPORTS = FINANCE_FIXTURES['finance/report?district_id=111'] as unknown[];
 const NEWEST = report(2025, [6000000, 3000000, 2000000, 1000000], [9000000, 5000000, 1000000], [3000000, 6000000]);
 const rows = (path: string) => FINANCE_FIXTURES[path] as Record<string, unknown>[];
 
-const showTab = async (tab: string, reports: unknown[]) => {
+const showTab = async (tab: string, reports: unknown[], stateIsBehind = false) => {
   answerFrom({
     ...FINANCE_FIXTURES,
     ...STATE_AID_FIXTURES,
@@ -28,11 +28,19 @@ const showTab = async (tab: string, reports: unknown[]) => {
     // New Hampshire's lines and students have the newer year; its total spending doesn't yet
     'finance/state-expenditure': [
       ...rows('finance/state-expenditure'),
-      { id: 11, year: 2025, entry_type_id: 1, value: 500000000 },
-      { id: 12, year: 2025, entry_type_id: 3, value: 500000000 },
+      ...(stateIsBehind ? [] : [
+        { id: 11, year: 2025, entry_type_id: 1, value: 500000000 },
+        { id: 12, year: 2025, entry_type_id: 3, value: 500000000 },
+      ]),
+    ],
+    'finance/state-revenue': [
+      ...rows('finance/state-revenue'),
+      ...(stateIsBehind ? [] : [{ id: 21, year: 2025, entry_type_id: 1, value: 1000 }]),
     ],
     'finance/state-adm': [...rows('finance/state-adm'), { year: 2025, elementary: 50000, middle: 20000, high: 20000, total: 90000 }],
   });
+  // The store keeps the state's figures from one district to the next, so each test loads its own
+  await Promise.all([fetchStateExpenditure({}), fetchStateRevenue({}), fetchStateADM({})].map(load => store.dispatch(load as any)));
   await store.dispatch(fetchAllDistrictData(DISTRICT_ID));
   render(
     <Provider store={store}>
@@ -67,6 +75,18 @@ describe("The Financials pages' year", () => {
     expect(pageText()).toContain('District Annual Change of 25.0% vs. State Avg. 5.3%.');
     // The breakdown is beside the state's in 2024-25: 75% on instruction, and the state's 50%
     expect(screen.getByRole('row', { name: /^Instruction 75\.0% 50\.0%/ })).toBeInTheDocument();
+    expect(headers().filter(header => header?.startsWith('State'))).toEqual(['State', 'State', 'State']);
+  });
+
+  it("names the state's year beside it when the statewide totals are a year behind", async () => {
+    await showTab('overall', [...REPORTS, NEWEST], true);
+
+    expect(await screen.findByText('24/25 Expenditures: $12.00M')).toBeInTheDocument();
+    // Its spending and its revenue are in 2023-24; cost per pupil is the same year as the district's
+    expect(headers().filter(header => header?.startsWith('State'))).toEqual(['State 23/24', 'State 23/24', 'State']);
+    expect(screen.getByRole('row', { name: /^Instruction 75\.0% 80\.0%/ })).toBeInTheDocument();
+    // 60% of the district's $15M is local, and 60% of the state's $10,000 in 2023-24
+    expect(screen.getByRole('row', { name: /^Local 60\.0% 60\.0%/ })).toBeInTheDocument();
   });
 
   it("is the site's fiscal year for a district whose newer report isn't in", async () => {

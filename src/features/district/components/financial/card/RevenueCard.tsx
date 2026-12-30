@@ -14,7 +14,7 @@ import {
   isTransfer
 } from '@/store/slices/financeSlice';
 import { formatCompactNumber } from '@/utils/formatting';
-import { comparisonStartYear, formatFiscalYear, yearsLabel } from '../../../utils/financialDataProcessing';
+import { comparisonStartYear, formatFiscalYear, stateColumnLabel, stateYearBeside, yearsLabel } from '../../../utils/financialDataProcessing';
 import RevenuePieChart from './RevenuePieChart';
 import RevenueFundingComparisonTable from './RevenueFundingComparisonTable';
 import { selectCurrentDistrict } from '@/store/slices/locationSlice';
@@ -170,7 +170,8 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
     return categorizeRevenuesBySource(currentYearReport.revenues);
   }, [currentYearReport]);
   
-  // Process state revenue data for funding comparison
+  // Process state revenue data for funding comparison: the same year's, or the state's latest before it
+  const stateYear = stateYearBeside(stateRevenueAllData, currentYear);
   const stateFundingData = useMemo(() => {
     // If we don't have state revenue data or entry types aren't loaded, return null
     if (!stateRevenueAllData?.length || !entryTypesLoaded || !revenueEntryTypes.length) {
@@ -196,15 +197,7 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
       other: 0
     };
     
-    // Filter to current fiscal year if available, or latest year
-    const currentYearData = stateRevenueAllData.filter(
-      item => item.year === currentYear
-    );
-    
-    // Use current year data if available, otherwise use all data
-    const dataToProcess = currentYearData.length > 0 ? currentYearData : stateRevenueAllData;
-    
-    dataToProcess.forEach(item => {
+    stateRevenueAllData.filter(item => item.year === stateYear).forEach(item => {
       if (transferIds.has(item.entry_type_id)) return;
       const categoryName = entryTypeCategories.get(item.entry_type_id) || "Uncategorized";
       
@@ -220,7 +213,7 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
     });
     
     return stateData;
-  }, [stateRevenueAllData, entryTypesLoaded, revenueEntryTypes, currentYear]);
+  }, [stateRevenueAllData, entryTypesLoaded, revenueEntryTypes, stateYear]);
   
   // Determine if we should display N/A for state data
   const showStateNA = useMemo(() => {
@@ -370,6 +363,7 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
                     districtData={districtFundingData}
                     stateData={stateFundingData}
                     showStateNA={showStateNA}
+                    stateLabel={stateColumnLabel(stateYear, currentYear)}
                     districtName={district?.name}
                   />)
                 }
@@ -385,6 +379,7 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
                 districtData={districtFundingData}
                 stateData={stateFundingData}
                 showStateNA={showStateNA}
+                stateLabel={stateColumnLabel(stateYear, currentYear)}
                 districtName={district?.name}
               />
             </>
