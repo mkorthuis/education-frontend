@@ -627,6 +627,14 @@ export const selectEntryTypesLoaded = (state: RootState) => state.finance.entryT
 
 // Financial reports selectors
 export const selectFinancialReports = (state: RootState) => state.finance.processedReports;
+/**
+ * The year the district's Financials pages show: the newest it has a DOE-25 report for, as districts'
+ * reports don't all come in at once. The site's fiscal year until its reports load, or if it has none.
+ */
+export const selectReportYear = (state: RootState): number => {
+  const years = Object.keys(state.finance.processedReports).map(Number);
+  return years.length > 0 ? Math.max(...years) : parseInt(FISCAL_YEAR);
+};
 export const selectProcessedReportDistrictId = (state: RootState) => state.finance.processedReportDistrictId;
 
 // Per pupil expenditure selectors
@@ -679,25 +687,12 @@ export const selectStatePerPupilExpenditureByYear = (state: RootState, year: num
 export const selectLatestStateExpenditureRollupDetails = (state: RootState) => latestByYear(state.finance.stateExpenditureRollupData);
 export const selectStateExpenditureRollupsByYear = (state: RootState, year: number) => findByYear(state.finance.stateExpenditureRollupData, year);
 
-// State Revenue Selectors
-export const selectLatestStateRevenueDetails = (state: RootState) => {
-  const allData = state.finance.stateRevenueAllData;
-  if (!allData || allData.length === 0) return [];
-  // Find all entries for the current fiscal year
-  return allData.filter(item => item.year === parseInt(FISCAL_YEAR));
-};
-
 // State Expenditure Selectors
-export const selectLatestStateExpenditureDetails = (state: RootState) => {
-  const allData = state.finance.stateExpenditureAllData;
-  if (!allData || allData.length === 0) return [];
-  
-  // Find all entries for the current fiscal year
-  return allData.filter(item => item.year === parseInt(FISCAL_YEAR));
-};
+export const selectStateExpenditureAllData = (state: RootState) => state.finance.stateExpenditureAllData;
 
 // State ADM Selectors
 export const selectLatestStateADM = (state: RootState) => latestByYear(state.finance.stateADMData);
+export const selectStateADMData = (state: RootState) => state.finance.stateADMData;
 
 // Inflation adjustment selector
 export const selectAdjustForInflation = (state: RootState) => state.finance.adjustForInflation;

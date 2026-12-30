@@ -7,8 +7,7 @@ import {
   formatFiscalYear,
   prepareDetailedExpenditureComparisonData 
 } from '../../utils/financialDataProcessing';
-import { selectFinancialReports, selectAdjustForInflation } from '@/store/slices/financeSlice';
-import { FISCAL_YEAR } from '@/utils/environment';
+import { selectFinancialReports, selectAdjustForInflation, selectReportYear } from '@/store/slices/financeSlice';
 
 interface ExpendituresTabProps {
   districtId?: string;
@@ -23,8 +22,8 @@ const ExpendituresTab: React.FC<ExpendituresTabProps> = ({
   // Get inflation adjustment state from Redux
   const adjustForInflation = useAppSelector(selectAdjustForInflation);
   
-  // Set current year from environment variable
-  const currentYear = FISCAL_YEAR;
+  // The district's newest report's year
+  const currentYear = useAppSelector(selectReportYear).toString();
   
   // Generate available comparison years from financial reports, excluding current year
   const availableComparisonYears = useMemo(() => {

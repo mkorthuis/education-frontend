@@ -4,6 +4,7 @@ import { useAppSelector } from '@/store/hooks';
 import { 
   selectTotalRevenuesByYear, 
   selectFinancialReports, 
+  selectReportYear,
   ProcessedReport, 
   Revenue, 
   selectStateRevenueAllData,
@@ -14,7 +15,6 @@ import {
 } from '@/store/slices/financeSlice';
 import { formatCompactNumber } from '@/utils/formatting';
 import { comparisonStartYear, formatFiscalYear, yearsLabel } from '../../../utils/financialDataProcessing';
-import { FISCAL_YEAR } from '@/utils/environment';
 import RevenuePieChart from './RevenuePieChart';
 import RevenueFundingComparisonTable from './RevenueFundingComparisonTable';
 import { selectCurrentDistrict } from '@/store/slices/locationSlice';
@@ -80,16 +80,16 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
   const revenueEntryTypes = useAppSelector(selectRevenueEntryTypes);
   const stateRevenueAllData = useAppSelector(selectStateRevenueAllData);
   
-  // Get revenue data for the current year, the year before, and the year the longest comparison starts:
+  // Get revenue data for the current year (the district's newest report's), the year before, and the year the longest comparison starts:
   // ten years back, or the district's earliest report since then
-  const currentYear = parseInt(FISCAL_YEAR);
+  const currentYear = useAppSelector(selectReportYear);
   const previousYear = (currentYear - 1).toString();
   const hasPreviousYear = Boolean(financialReports[previousYear]);
   const startYear = comparisonStartYear(Object.keys(financialReports), currentYear);
   const startYearKey = startYear?.toString() ?? '';
   const yearsCompared = startYear !== null ? currentYear - startYear : null;
 
-  const totalCurrentRevenues = useAppSelector(state => selectTotalRevenuesByYear(state, FISCAL_YEAR));
+  const totalCurrentRevenues = useAppSelector(state => selectTotalRevenuesByYear(state, currentYear.toString()));
 
   // Get previous year and start year values from Redux
   const rawPreviousRevenues = useAppSelector(state => selectTotalRevenuesByYear(state, previousYear));
@@ -143,7 +143,7 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
   }, [totalCurrentRevenues, revenuesAtStart, yearsCompared]);
 
   // Get current year and start year processed reports
-  const currentYearReport = financialReports[FISCAL_YEAR];
+  const currentYearReport = financialReports[currentYear];
   const startYearReport = startYear !== null ? financialReports[startYearKey] : undefined;
 
   // Calculate local funding proportions and changes
@@ -198,7 +198,7 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
     
     // Filter to current fiscal year if available, or latest year
     const currentYearData = stateRevenueAllData.filter(
-      item => item.year === parseInt(FISCAL_YEAR)
+      item => item.year === currentYear
     );
     
     // Use current year data if available, otherwise use all data
@@ -220,7 +220,7 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
     });
     
     return stateData;
-  }, [stateRevenueAllData, entryTypesLoaded, revenueEntryTypes]);
+  }, [stateRevenueAllData, entryTypesLoaded, revenueEntryTypes, currentYear]);
   
   // Determine if we should display N/A for state data
   const showStateNA = useMemo(() => {
@@ -267,7 +267,7 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ className }) => {
     >
       <CardContent>
           <Typography variant="h6">
-            {formatFiscalYear(FISCAL_YEAR)} Revenue: {formatCompactNumber(totalCurrentRevenues || 0)}
+            {formatFiscalYear(currentYear)} Revenue: {formatCompactNumber(totalCurrentRevenues || 0)}
           </Typography>
         
         <Box component="ul" sx={{ mt: 1, pl: 2 }}>

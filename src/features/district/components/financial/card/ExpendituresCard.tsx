@@ -1,10 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Typography, Card, CardContent, Box, Divider, Button, useTheme, useMediaQuery, Chip } from '@mui/material';
 import { useAppSelector } from '@/store/hooks';
-import { selectFinancialReports, selectStateExpenditureRollupsByYear, selectTotalExpendituresByYear, selectAdjustForInflation } from '@/store/slices/financeSlice';
+import { selectFinancialReports, selectLatestStateExpenditureRollupDetails, selectStateExpenditureRollupsByYear, selectTotalExpendituresByYear, selectAdjustForInflation, selectReportYear } from '@/store/slices/financeSlice';
 import { formatCompactNumber } from '@/utils/formatting';
 import { comparisonStartYear, formatFiscalYear, yearsLabel } from '../../../utils/financialDataProcessing';
-import { FISCAL_YEAR } from '@/utils/environment';
 import InstructionalVsSupportTrendChart from './InstructionalVsSupportTrendChart';
 import CostBreakdownTable from './CostBreakdownTable';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
@@ -23,19 +22,26 @@ const ExpendituresCard: React.FC<ExpendituresCardProps> = ({ className, district
   // Get inflation adjustment state from Redux
   const adjustForInflation = useAppSelector(selectAdjustForInflation);
 
-  const currentYear = parseInt(FISCAL_YEAR);
+  // The district's newest report's year
+  const currentYear = useAppSelector(selectReportYear);
   const previousYear = (currentYear - 1).toString();
   // The longest comparison starts ten years back, or at the district's earliest report since then
   const financialReports = useAppSelector(selectFinancialReports);
   const hasPreviousYear = Boolean(financialReports[previousYear]);
   const startYear = comparisonStartYear(Object.keys(financialReports), currentYear);
   const yearsCompared = startYear !== null ? currentYear - startYear : null;
-  // Get the total expenditures for the current fiscal year
-  const totalCurrentExpenditures = useAppSelector(state => selectTotalExpendituresByYear(state, FISCAL_YEAR));
+  // Get the total expenditures for the current year
+  const totalCurrentExpenditures = useAppSelector(state => selectTotalExpendituresByYear(state, currentYear.toString()));
   const rawPreviousExpenditures = useAppSelector(state => selectTotalExpendituresByYear(state, previousYear));
-  // The state's spending in the same two years
-  const currentStateExpenditureRollupData = useAppSelector(state => selectStateExpenditureRollupsByYear(state, currentYear));
-  const startStateExpenditureRollupData = useAppSelector(state => startYear !== null ? selectStateExpenditureRollupsByYear(state, startYear) : null);
+  // Growth beside the state's. The state's total spending comes out after districts' reports, so both are
+  // compared through the latest year it covers, over the ten years to it
+  const latestStateYear = useAppSelector(selectLatestStateExpenditureRollupDetails)?.year ?? currentYear;
+  const compareYear = Math.min(currentYear, latestStateYear);
+  const compareStartYear = comparisonStartYear(Object.keys(financialReports), compareYear);
+  const compareExpenditures = useAppSelector(state => selectTotalExpendituresByYear(state, compareYear.toString()));
+  const compareExpendituresAtStart = useAppSelector(state => selectTotalExpendituresByYear(state, compareStartYear?.toString() ?? ''));
+  const compareStateRollup = useAppSelector(state => selectStateExpenditureRollupsByYear(state, compareYear));
+  const compareStateRollupAtStart = useAppSelector(state => compareStartYear !== null ? selectStateExpenditureRollupsByYear(state, compareStartYear) : null);
   
   // Apply inflation adjustment if needed
   const totalPreviousExpenditures = useMemo(() => {
@@ -95,41 +101,31 @@ const ExpendituresCard: React.FC<ExpendituresCardProps> = ({ className, district
     };
   }, [totalCurrentExpenditures, expendituresAtStart, yearsCompared]);
 
-  // Calculate the state's average change over the same years
+  // The district's and the state's average change a year, over the same years
   const stateComparisonText = useMemo(() => {
-    if (!currentStateExpenditureRollupData?.total || !startStateExpenditureRollupData?.total ||
-        !longTermChange || !yearsCompared || startYear === null) {
+    if (!compareStateRollup?.total || !compareStateRollupAtStart?.total || !compareExpenditures ||
+        !compareExpendituresAtStart || compareStartYear === null) {
       return null;
     }
 
-    // Get state data with inflation adjustment if needed
-    const latestStateTotal = currentStateExpenditureRollupData.total;
-    const previousStateTotal = adjustForInflation
-      ? calculateInflationAdjustedAmount(
-          startStateExpenditureRollupData.total,
-          startYear,
-          currentYear
-        )
-      : startStateExpenditureRollupData.total;
+    const years = compareYear - compareStartYear;
+    const averageAnnualChange = (total: number, totalAtStart: number) => {
+      const start = adjustForInflation ? calculateInflationAdjustedAmount(totalAtStart, compareStartYear, compareYear) : totalAtStart;
+      return (Math.pow(total / start, 1 / years) - 1) * 100;
+    };
+    const districtChange = averageAnnualChange(compareExpenditures, compareExpendituresAtStart);
+    const stateChange = averageAnnualChange(compareStateRollup.total, compareStateRollupAtStart.total);
+    const comparison = districtChange > stateChange ? 'Faster' : 'Slower';
 
-    // Calculate state average annual change over the same years
-    const stateAverageAnnualChange = (Math.pow(
-      latestStateTotal / previousStateTotal,
-      1/yearsCompared
-    ) - 1) * 100;
-    
-    // Compare district growth to state growth
-    const comparison = longTermChange.averageAnnualChange > stateAverageAnnualChange ? 'Faster' : 'Slower';
-    const districtRate = Math.abs(longTermChange.averageAnnualChange).toFixed(1);
-    const stateRate = Math.abs(stateAverageAnnualChange).toFixed(1);
-    
     return {
+      years,
       comparison,
       isFaster: comparison === 'Faster',
-      districtRate,
-      stateRate
+      // Signed: after inflation, either can have gone down
+      districtRate: districtChange.toFixed(1),
+      stateRate: stateChange.toFixed(1)
     };
-  }, [currentStateExpenditureRollupData, startStateExpenditureRollupData, longTermChange, adjustForInflation, startYear, yearsCompared, currentYear]);
+  }, [compareStateRollup, compareStateRollupAtStart, compareExpenditures, compareExpendituresAtStart, compareStartYear, compareYear, adjustForInflation]);
 
   // Handle chart toggle for mobile view
   const handleToggleChart = () => {
@@ -168,7 +164,7 @@ const ExpendituresCard: React.FC<ExpendituresCardProps> = ({ className, district
     >
       <CardContent>
           <Typography variant="h6">
-            {formatFiscalYear(FISCAL_YEAR)} Expenditures: {formatCompactNumber(totalCurrentExpenditures || 0)}
+            {formatFiscalYear(currentYear)} Expenditures: {formatCompactNumber(totalCurrentExpenditures || 0)}
           </Typography>
         
         <Box component="ul" sx={{ mt: 1, pl: 2 }}>
@@ -209,10 +205,10 @@ const ExpendituresCard: React.FC<ExpendituresCardProps> = ({ className, district
               {').'}
             </Typography>
           )}
-          {stateComparisonText && yearsCompared !== null && (
+          {stateComparisonText && (
             <>
               <Typography component="li" variant="body2">
-                Over {yearsLabel(yearsCompared)}, Costs{' '}
+                Over {yearsLabel(stateComparisonText.years)}{compareYear !== currentYear && ` to ${formatFiscalYear(compareYear)}`}, Costs{' '}
                 <Typography
                   component="span"
                   variant="body2"
@@ -227,7 +223,7 @@ const ExpendituresCard: React.FC<ExpendituresCardProps> = ({ className, district
               </Typography>
               <Typography component="li" sx={{ ml: 3, listStyleType: 'circle' }}>
                 <Typography variant="body2" sx={{ fontStyle: 'italic' }}>
-                  District Annual Increase of {stateComparisonText.districtRate}% vs. State Avg. {stateComparisonText.stateRate}%.
+                  District Annual Change of {stateComparisonText.districtRate}% vs. State Avg. {stateComparisonText.stateRate}%.
                 </Typography>
               </Typography>
             </>

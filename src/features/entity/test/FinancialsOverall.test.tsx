@@ -38,7 +38,7 @@ describe('Financials overall tab', () => {
     // Spending: $5M to $10M over 8 years, beside the state's $1.5B to $2B over the same years
     expect(text).toContain('Increased 9.1% Annually Over 8 Years');
     expect(text).toContain('Over 8 Years, Costs Increased Faster than the State Average.');
-    expect(text).toContain('District Annual Increase of 9.1% vs. State Avg. 3.7%.');
+    expect(text).toContain('District Annual Change of 9.1% vs. State Avg. 3.7%.');
     // Last year's changes, from 2022-23
     expect(text).toContain('Increased 68.8% Last Year');
     expect(text).toContain('Increased 25.0% Last Year');

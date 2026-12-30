@@ -15,7 +15,7 @@ import PerPupilExpenditureTrendChart from './PerPupilExpenditureTrendChart';
 import PerPupilCostBreakdownTable from './PerPupilCostBreakdownTable';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 import { FISCAL_YEAR } from '@/utils/environment';
-import { comparisonStartYear, yearsLabel } from '../../../utils/financialDataProcessing';
+import { comparisonStartYear, formatFiscalYear, yearsLabel } from '../../../utils/financialDataProcessing';
 
 interface CostPerPupilCardProps {
   className?: string;
@@ -289,7 +289,8 @@ const CostPerPupilCard: React.FC<CostPerPupilCardProps> = ({ className }) => {
           >
             <Box sx={{ display: 'flex', alignItems: 'center', cursor: 'help' }}>
               <Typography variant="h6">
-                Cost Per Pupil: {latestPerPupilExpenditureDetails?.total 
+                {/* Its year, which can be before the reports' on the cards beside it: NH DOE figures it later */}
+                {latestYear !== null && `${formatFiscalYear(latestYear)} `}Cost Per Pupil: {latestPerPupilExpenditureDetails?.total 
                   ? formatCompactNumber(latestPerPupilExpenditureDetails.total) 
                   : ''}
               </Typography>

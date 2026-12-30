@@ -23,13 +23,14 @@ import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useAppSelector, useAppDispatch } from '@/store/hooks';
 import { 
-  selectLatestStateExpenditureDetails, 
+  selectStateExpenditureAllData, 
   selectExpenditureEntryTypes,
   selectFinancialReports,
+  selectReportYear,
   selectLatestStateADM,
+  selectStateADMData,
   fetchStateADM
 } from '@/store/slices/financeSlice';
-import { FISCAL_YEAR } from '@/utils/environment';
 import { formatCompactNumber } from '@/utils/formatting';
 import { costBreakdown, CostCategory } from '@/features/district/utils/costBreakdown';
 
@@ -117,23 +118,27 @@ const CostBreakdownTable: React.FC<CostBreakdownTableProps> = ({ data, districtN
   };
 
   // Get data from Redux store
-  const stateExpenditureDetails = useAppSelector(selectLatestStateExpenditureDetails);
+  // The district's newest report's year, and the state's spending and students in the same year
+  const reportYear = useAppSelector(selectReportYear);
+  const stateExpenditureAllData = useAppSelector(selectStateExpenditureAllData);
+  const stateExpenditureDetails = useMemo(() => stateExpenditureAllData.filter(item => item.year === reportYear), [stateExpenditureAllData, reportYear]);
   const entryTypes = useAppSelector(selectExpenditureEntryTypes);
   const districtFinancialReports = useAppSelector(selectFinancialReports);
-  const stateADM = useAppSelector(selectLatestStateADM);
+  const latestStateADM = useAppSelector(selectLatestStateADM);
+  const stateADM = useAppSelector(selectStateADMData).find(row => row.year === reportYear) ?? latestStateADM;
   
   // Shares of spending, and cost per student, beside the state's
   const breakdownInput = {
     stateItems: stateExpenditureDetails,
     entryTypes,
-    districtReport: districtFinancialReports[FISCAL_YEAR],
+    districtReport: districtFinancialReports[reportYear],
     stateADM,
   };
   const processedData = useMemo((): CostCategory[] => costBreakdown('percentage', breakdownInput),
-    [stateExpenditureDetails, entryTypes, districtFinancialReports]);
+    [stateExpenditureDetails, entryTypes, districtFinancialReports, reportYear]);
 
   const admProcessedData = useMemo((): CostCategory[] => costBreakdown('admCost', breakdownInput),
-    [stateExpenditureDetails, entryTypes, districtFinancialReports, stateADM]);
+    [stateExpenditureDetails, entryTypes, districtFinancialReports, reportYear, stateADM]);
   
   // Without entry types nothing can be categorized; without state details the State column is unknown
   const hasEntryTypes = entryTypes.length > 0;

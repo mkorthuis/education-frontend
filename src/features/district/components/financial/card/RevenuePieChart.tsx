@@ -11,9 +11,8 @@ import {
   TooltipProps as RechartsTooltipProps
 } from 'recharts';
 import { useAppSelector } from '@/store/hooks';
-import { selectFinancialReports, Revenue } from '@/store/slices/financeSlice';
+import { selectFinancialReports, selectReportYear, Revenue } from '@/store/slices/financeSlice';
 import { formatCompactNumber } from '@/utils/formatting';
-import { FISCAL_YEAR } from '@/utils/environment';
 
 interface RevenuePieChartProps {
   className?: string;
@@ -51,9 +50,9 @@ const RevenuePieChart: React.FC<RevenuePieChartProps> = ({ className }) => {
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const isXL = useMediaQuery(theme.breakpoints.up('xl'));
   
-  // Get current year's financial report
-  const financialReports = useAppSelector(selectFinancialReports);
-  const currentYearReport = financialReports[FISCAL_YEAR];
+  // The district's newest financial report
+  const reportYear = useAppSelector(selectReportYear);
+  const currentYearReport = useAppSelector(selectFinancialReports)[reportYear];
 
   // Define colors for the pie chart segments
   const COLORS = useMemo(() => [

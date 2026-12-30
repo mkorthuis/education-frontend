@@ -176,7 +176,10 @@ const FinancialComparisonTable: React.FC<FinancialComparisonTableProps> = ({
   const [expandedSubCategories, setExpandedSubCategories] = useState<Record<string, boolean>>({});
 
   // State to track view mode (comparison or percentage)
-  const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode);
+  const [chosenViewMode, setViewMode] = useState<ViewMode>(initialViewMode);
+  // With no other year on file there's nothing to compare: the year's lines and their shares alone
+  const canCompare = availableComparisonYears.length > 0;
+  const viewMode = canCompare ? chosenViewMode : 'percentage';
 
   // Initial comparison year is the previous fiscal year if available
   const [selectedComparisonYear, setSelectedComparisonYear] = useState(() => {
@@ -400,7 +403,7 @@ const FinancialComparisonTable: React.FC<FinancialComparisonTableProps> = ({
         title={hideTitle ? '' : title}
         actions={(
           <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 1 }}>
-            <Tooltip title="Show as percentage of total budget">
+            {canCompare && <Tooltip title="Show as percentage of total budget">
               <ToggleButton
                 value="percentage"
                 size="small"
@@ -411,7 +414,7 @@ const FinancialComparisonTable: React.FC<FinancialComparisonTableProps> = ({
               >
                 % Budget
               </ToggleButton>
-            </Tooltip>
+            </Tooltip>}
             {availableComparisonYears.length > 0 && selectedComparisonYear && (
               <CompareYearPicker
                 years={availableComparisonYears.map(Number)}

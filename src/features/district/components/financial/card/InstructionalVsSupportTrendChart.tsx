@@ -3,10 +3,9 @@ import { useTheme } from '@mui/material/styles';
 import { Typography, Box, useMediaQuery } from '@mui/material';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { useAppSelector } from '@/store/hooks';
-import { selectFinancialReports, selectAdjustForInflation } from '@/store/slices/financeSlice';
+import { selectFinancialReports, selectAdjustForInflation, selectReportYear } from '@/store/slices/financeSlice';
 import { formatCompactNumber } from '@/utils/formatting';
 import { formatFiscalYear, instructionAndSupport } from '../../../utils/financialDataProcessing';
-import { FISCAL_YEAR } from '@/utils/environment';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 
 interface InstructionalVsSupportTrendChartProps {
@@ -30,13 +29,13 @@ const InstructionalVsSupportTrendChart: React.FC<InstructionalVsSupportTrendChar
   
   // Get all financial reports from Redux
   const financialReports = useAppSelector(selectFinancialReports);
+  const currentYear = useAppSelector(selectReportYear);
   
   // Prepare chart data for the last 10 years
   const chartData = useMemo<ChartDataPoint[]>(() => {
     if (!financialReports || Object.keys(financialReports).length === 0) return [];
     
-    // Get the current fiscal year and calculate 10 years ago
-    const currentYear = parseInt(FISCAL_YEAR);
+    // Ten years before the district's newest report
     const startYear = currentYear - 10;
     
     // Create an array to store all years we want to process
@@ -67,7 +66,7 @@ const InstructionalVsSupportTrendChart: React.FC<InstructionalVsSupportTrendChar
         };
       })
       .sort((a, b) => parseInt(a.year) - parseInt(b.year)); // Ensure ascending order by year
-  }, [financialReports, adjustForInflation]);
+  }, [financialReports, adjustForInflation, currentYear]);
   
   // Find min values to set the Y-axis domain
   const minValue = useMemo(() => {

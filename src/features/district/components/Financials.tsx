@@ -16,6 +16,7 @@ import {
   fetchPerPupilExpenditure,
   fetchStatePerPupilExpenditure,
   selectFinancialReports,
+  selectReportYear,
   fetchFinancialReports,
   selectAnyFinanceLoading,
   selectFinanceError,
@@ -23,17 +24,16 @@ import {
   selectProcessedReportDistrictId,
   selectLatestStateExpenditureRollupDetails,
   fetchStateExpenditureRollups,
-  selectLatestStateRevenueDetails,
+  selectStateRevenueAllData,
   fetchStateRevenue,
   fetchStateExpenditure,
-  selectLatestStateExpenditureDetails,
+  selectStateExpenditureAllData,
   selectLatestStateADM,
   fetchStateADM,
   selectAdjustForInflation,
   toggleInflationAdjustment
 } from '@/store/slices/financeSlice';
 import { LoadingState } from '@/store/utils/loadingState';
-import { FISCAL_YEAR } from '@/utils/environment';
 import { downloadWorkbook } from '@/features/state/utils/excel';
 import { entityFileName } from '@/features/entity/excel';
 import { financialsWorkbook } from '../workbooks/financialsWorkbook';
@@ -73,12 +73,9 @@ function useDistrictFinancialData(districtId?: number) {
   const latestPerPupilData = useAppSelector(selectLatestPerPupilExpenditureDetails);
   const latestStatePerPupilData = useAppSelector(selectLatestStatePerPupilExpenditureDetails);
   const latestStateRollupData = useAppSelector(selectLatestStateExpenditureRollupDetails);
-  const latestStateRevenueData = useAppSelector(selectLatestStateRevenueDetails);
-  const latestStateExpenditureData = useAppSelector(selectLatestStateExpenditureDetails);
   const latestStateAdmData = useAppSelector(selectLatestStateADM);
-  // The state revenue and expenditure selectors return [] when there is no data
-  const hasStateRevenueData = latestStateRevenueData.length > 0;
-  const hasStateExpenditureData = latestStateExpenditureData.length > 0;
+  const hasStateRevenueData = useAppSelector(selectStateRevenueAllData).length > 0;
+  const hasStateExpenditureData = useAppSelector(selectStateExpenditureAllData).length > 0;
   // Initial load state tracking
   const [hasInitiatedLoads, setHasInitiatedLoads] = useState(false);
   
@@ -221,6 +218,7 @@ const Financials: React.FC = () => {
   // The page's four report tabs as one workbook, once all of it has loaded for this district. The State Aid
   // tab isn't in it; its state revenue is, in the Revenues tab's lines
   const finance = useAppSelector(state => state.finance);
+  const reportYear = useAppSelector(selectReportYear);
   const downloadReady = !!district && !isLoading && !financeError
     && finance.processedReportDistrictId === district.id
     && Object.values(finance.loadingStates).every(status => status === LoadingState.SUCCEEDED);
@@ -229,7 +227,7 @@ const Financials: React.FC = () => {
     return downloadWorkbook(entityFileName('district', district.name, 'financials'), financialsWorkbook({
       name: district.name,
       displayName: PAGE_REGISTRY.district.financials.displayName,
-      breakdownYear: parseInt(FISCAL_YEAR),
+      breakdownYear: reportYear,
       reports: finance.processedReports,
       perPupil: finance.perPupilExpenditureAllData,
       statePerPupil: finance.statePerPupilExpenditureAllData,

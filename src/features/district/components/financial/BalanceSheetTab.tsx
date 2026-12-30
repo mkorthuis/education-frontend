@@ -6,8 +6,7 @@ import ChartSelect from '@/features/state/components/ChartSelect';
 import { shortYear } from '@/features/state/utils/phrases';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 import { balanceSheetLines } from '../../utils/financialDataProcessing';
-import { selectFinancialReports, selectAdjustForInflation } from '@/store/slices/financeSlice';
-import { FISCAL_YEAR } from '@/utils/environment';
+import { selectFinancialReports, selectAdjustForInflation, selectReportYear } from '@/store/slices/financeSlice';
 import BalanceSheetSummary from './BalanceSheetSummary';
 import FundBalanceChart, { FundBalanceYear, fundGroup } from './FundBalanceChart';
 import FundBalanceChange from './FundBalanceChange';
@@ -16,11 +15,8 @@ import FundBalanceChange from './FundBalanceChange';
 // (liabilities) and what's left (fund balance), each by fund, so trust funds' money isn't mixed with the
 // general fund's. Then how fund balance has changed: every year's by fund, and why it changed since an
 // earlier year. The balance sheet can show any year on file (clicking a year on the chart shows it too);
-// why it changed is to the site's fiscal year, from a year of its own picker. With Adjust For Inflation,
-// every figure is in the site's fiscal year's dollars.
-
-// The site's fiscal year, whose dollars the tab's figures are in with Adjust For Inflation
-const DOLLARS_YEAR = parseInt(FISCAL_YEAR);
+// why it changed is to the district's newest report's year, from a year of its own picker. With Adjust For
+// Inflation, every figure is in that year's dollars.
 
 interface BalanceSheetTabProps {
   districtId?: string;
@@ -36,13 +32,14 @@ const BalanceSheetTab: React.FC<BalanceSheetTabProps> = ({
   const adjustForInflation = useAppSelector(selectAdjustForInflation);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // The year fund balance changed to: the site's fiscal year, else the district's latest
+  // The year fund balance changed to, and whose dollars figures are in: the district's newest report's
+  const reportYear = useAppSelector(selectReportYear);
+  const currentYear = reportYear.toString();
   const years = useMemo(() => Object.keys(financialReports)
     .filter(year => financialReports[year] !== null)
     .sort((a, b) => parseInt(b) - parseInt(a)), [financialReports]);
-  const currentYear = years.includes(FISCAL_YEAR) ? FISCAL_YEAR : years[0];
 
-  // The balance sheet's year: the one in the URL (?year=2023), else the site's
+  // The balance sheet's year: the one in the URL (?year=2023), else the newest
   const asked = searchParams.get('year');
   const balanceSheetYear = asked && years.includes(asked) ? asked : currentYear;
   const chooseYear = (year: string) => {
@@ -57,12 +54,12 @@ const BalanceSheetTab: React.FC<BalanceSheetTabProps> = ({
     const row: FundBalanceYear = { year: parseInt(year), general: 0, trust: 0, other: 0 };
     balanceSheetLines(financialReports[year])
       .filter(line => line.part === 'fundBalance')
-      .forEach(line => { row[fundGroup(line.fund)] += adjustForInflation ? calculateInflationAdjustedAmount(line.value, row.year, DOLLARS_YEAR) : line.value; });
+      .forEach(line => { row[fundGroup(line.fund)] += adjustForInflation ? calculateInflationAdjustedAmount(line.value, row.year, reportYear) : line.value; });
     return row;
-  }), [years, financialReports, adjustForInflation]);
+  }), [years, financialReports, adjustForInflation, reportYear]);
 
-  const report = balanceSheetYear ? financialReports[balanceSheetYear] : null;
-  if (!balanceSheetYear || !report) {
+  const report = financialReports[balanceSheetYear];
+  if (!report) {
     return <Typography>No balance sheet available.</Typography>;
   }
 
@@ -71,7 +68,7 @@ const BalanceSheetTab: React.FC<BalanceSheetTabProps> = ({
       <BalanceSheetSummary
         year={parseInt(balanceSheetYear)}
         report={report}
-        dollarsYear={adjustForInflation ? DOLLARS_YEAR : null}
+        dollarsYear={adjustForInflation ? reportYear : null}
         yearPicker={(
           <ChartSelect
             label="School year"
@@ -91,7 +88,7 @@ const BalanceSheetTab: React.FC<BalanceSheetTabProps> = ({
       <Box sx={{ mt: 4 }}>
         <FundBalanceChange
           reports={financialReports}
-          toYear={parseInt(currentYear)}
+          toYear={reportYear}
           years={years.map(year => parseInt(year))}
           adjustForInflation={adjustForInflation}
         />

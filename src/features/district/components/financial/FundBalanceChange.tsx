@@ -14,7 +14,7 @@ import { FUND_GROUPS, fundGroup } from './FundBalanceChart';
 
 // Why the district's fund balance changed, as the State Aid tab explains why the grant changed: from an
 // earlier year's fund balance (the year before, unless the reader picks another), each fund's types that
-// went up or down, to the site's fiscal year's. With Adjust For Inflation, the earlier year is restated in
+// went up or down, to the newest report's. With Adjust For Inflation, the earlier year is restated in
 // the later year's dollars, so the steps are the change beyond inflation.
 
 // The title, and a shorter one for phones, where it sits beside the Compare picker
@@ -23,7 +23,7 @@ const PHONE_TITLE = 'Why It Changed';
 
 interface FundBalanceChangeProps {
   reports: Record<string, ProcessedReport>;
-  /** The year the change is to: the site's fiscal year, or the district's latest */
+  /** The year the change is to: the district's newest report's */
   toYear: number;
   /** Every year on file */
   years: number[];

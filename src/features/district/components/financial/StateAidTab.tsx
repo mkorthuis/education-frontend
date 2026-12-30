@@ -2,13 +2,12 @@ import React, { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Box, CircularProgress, Divider } from '@mui/material';
 import { useAppSelector } from '@/store/hooks';
-import { selectAdjustForInflation, selectFinancialReports } from '@/store/slices/financeSlice';
+import { selectAdjustForInflation, selectFinancialReports, selectReportYear } from '@/store/slices/financeSlice';
 import { Note } from '@/components/ds';
 import ChartSelect from '@/features/state/components/ChartSelect';
 import { ChartHeader } from '@/features/state/components/chartText';
 import { formatSchoolYear } from '@/features/state/utils/stateMetrics';
 import { shortYear } from '@/features/state/utils/phrases';
-import { FISCAL_YEAR } from '@/utils/environment';
 import { projectInflation } from '@/utils/calculations';
 import { DistrictStateAid, residentStudents, restateRow, stateAidRows } from '../../utils/stateAid';
 import StateAidSummary from './StateAidSummary';
@@ -24,12 +23,9 @@ import StateAidChart from './StateAidChart';
 // property tax the town raises and keeps, is the grant); why the grant changed since last year; who paid for
 // its high-cost students' special education; and the other aid, a line each. The DOE's full calculations are
 // folded under each part. The year is in the URL (?year=2025), so the Revenues tab can link to the year it
-// shows; without one, the fiscal year the site shows (or the latest, if it has no aid that year). With Adjust
-// For Inflation, the years' chart is in the site's fiscal year's dollars; the year's own figures stay as the
-// DOE and the district reported them.
-
-// The site's fiscal year, whose dollars the years' chart is in with Adjust For Inflation
-const DOLLARS_YEAR = parseInt(FISCAL_YEAR);
+// shows; without one, the year of the district's newest financial report, as on the other tabs (or the latest,
+// if it has no aid that year). With Adjust For Inflation, the years' chart is in that report's year's dollars;
+// the year's own figures stay as the DOE and the district reported them.
 
 interface StateAidTabProps {
   districtName: string;
@@ -39,10 +35,11 @@ interface StateAidTabProps {
 const StateAidTab: React.FC<StateAidTabProps> = ({ districtName, aid }) => {
   const adjustForInflation = useAppSelector(selectAdjustForInflation);
   const reports = useAppSelector(selectFinancialReports);
+  const reportYear = useAppSelector(selectReportYear);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const latest = aid.years[aid.years.length - 1];
-  const fallback = aid.years.find(entry => entry.fiscal_year === DOLLARS_YEAR) ?? latest;
+  const fallback = aid.years.find(entry => entry.fiscal_year === reportYear) ?? latest;
   const asked = Number(searchParams.get('year'));
   const year = aid.years.find(entry => entry.fiscal_year === asked) ?? fallback;
   const chooseYear = (fiscalYear: number) => {
@@ -54,10 +51,10 @@ const StateAidTab: React.FC<StateAidTabProps> = ({ districtName, aid }) => {
 
   const rows = useMemo(() => stateAidRows(aid, reports), [aid, reports]);
   const students = useMemo(() => residentStudents(aid.years), [aid.years]);
-  // The years' chart, with Adjust For Inflation, in the site's fiscal year's dollars
+  // The years' chart, with Adjust For Inflation, in the newest report's year's dollars
   const chartRows = useMemo(
-    () => (adjustForInflation ? rows.map(entry => restateRow(entry, projectInflation(1, entry.year, DOLLARS_YEAR))) : rows),
-    [adjustForInflation, rows],
+    () => (adjustForInflation ? rows.map(entry => restateRow(entry, projectInflation(1, entry.year, reportYear))) : rows),
+    [adjustForInflation, rows, reportYear],
   );
 
   if (aid.status === 'loading') {

@@ -131,9 +131,10 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
   // The Overall tab's breakdown of the page's year, as shares and per student, beside the state's
   const breakdownReport = data.reports[data.breakdownYear];
   const stateItems = data.stateExpenditure.filter(item => item.year === data.breakdownYear);
-  // As the page does, per student with the state's latest average daily membership
-  const latestStateADM = data.stateADM.reduce<StateADM | null>((latest, row) => (!latest || row.year > latest.year ? row : latest), null);
-  const breakdownInput = { stateItems, entryTypes: data.expenditureEntryTypes, districtReport: breakdownReport, stateADM: latestStateADM };
+  // As the page does, per student with the state's average daily membership that year, or its latest
+  const breakdownStateADM = data.stateADM.find(row => row.year === data.breakdownYear)
+    ?? data.stateADM.reduce<StateADM | null>((latest, row) => (!latest || row.year > latest.year ? row : latest), null);
+  const breakdownInput = { stateItems, entryTypes: data.expenditureEntryTypes, districtReport: breakdownReport, stateADM: breakdownStateADM };
   const shares = costBreakdown('percentage', breakdownInput);
   const perStudent = costBreakdown('admCost', breakdownInput);
   const hasState = stateItems.length > 0;
@@ -266,8 +267,8 @@ export const financialsWorkbook = (data: FinancialsData): ExcelSheet[] => {
     notesSheet(`${data.displayName} for ${title}`, [
       'Sources: NH Department of Education DOE-25 district annual financial reports (spending, revenue and balance sheet) and cost per pupil reports; for New Hampshire, the statewide expenditure summary (total spending), DOE-25 totals and average daily membership.',
       'Dollar figures are as reported, in each year\'s dollars. Columns "In ... Dollars" are adjusted with the consumer price index (CPI-U, U.S. city average), as the page\'s Adjust For Inflation button does.',
-      'Instruction and support services are the totals the Overall tab charts; support services include food service. The page compares the growth of total spending over ten years (or since the district\'s earliest report, if later) with New Hampshire\'s total spending over the same years, NH DOE\'s total expenditures for elementary and secondary education.',
-      `The spending breakdown is for ${formatSchoolYear(data.breakdownYear)}, the year the page shows. Per student, it divides spending by average daily membership, leaving out the district's spending for a school level it has no students in; New Hampshire's is divided by the state's latest average daily membership.`,
+      'Instruction and support services are the totals the Overall tab charts; support services include food service. The page compares the growth of total spending over ten years (or since the district\'s earliest report, if later) with New Hampshire\'s total spending over the same years, through the latest year with both: NH DOE\'s total expenditures for elementary and secondary education.',
+      `The spending breakdown is for ${formatSchoolYear(data.breakdownYear)}, the year the page shows. Per student, it divides spending by average daily membership, leaving out the district's spending for a school level it has no students in; New Hampshire's is divided by the state's average daily membership that year.`,
       'Revenue sources follow the DOE-25\'s revenue categories. Other sources include borrowing (bond sales). Local revenue is mostly property taxes.',
       'Transfers between the district\'s own funds, such as deposits into or withdrawals from its trust funds, aren\'t counted as revenue or spending, for the district or New Hampshire: the money is counted when it comes in and when it\'s spent.',
       'Cost per student is NH DOE\'s cost per pupil: current spending less tuition and transportation, divided by average daily membership.',

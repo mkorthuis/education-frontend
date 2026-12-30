@@ -299,7 +299,7 @@ export const instructionAndSupport = (report: ProcessedReport): { instruction: n
  * Processes expenditure data to prepare for comparison display
  * 
  * @param processedReport - Current year's processed financial report
- * @param comparisonYearProcessedReport - Comparison year's processed financial report
+ * @param comparisonYearProcessedReport - Comparison year's processed financial report; without one, the current year's lines alone
  * @param adjustForInflation - Whether to adjust previous year values for inflation
  * @param currentYear - The fiscal year of the current report
  * @param comparisonYear - The fiscal year of the comparison report
@@ -312,12 +312,12 @@ export const prepareDetailedExpenditureComparisonData = (
   currentYear: number = parseInt(FISCAL_YEAR),
   comparisonYear: number = parseInt(FISCAL_YEAR) - 1
 ): FinancialComparisonItem[] => {
-  if (!processedReport || !comparisonYearProcessedReport) {
+  if (!processedReport) {
     return [];
   }
   return sortExpenditureComparisonItems(comparisonRows(
     processedReport.expenditures,
-    comparisonYearProcessedReport.expenditures,
+    comparisonYearProcessedReport?.expenditures ?? [],
     expenditureLine,
     { adjustForInflation, currentYear, comparisonYear }
   ));
@@ -387,7 +387,7 @@ export const sortExpenditureComparisonItems = (
  * Processes revenue data to prepare for comparison display
  * 
  * @param processedReport - Current year's processed financial report
- * @param comparisonYearProcessedReport - Comparison year's processed financial report
+ * @param comparisonYearProcessedReport - Comparison year's processed financial report; without one, the current year's lines alone
  * @param adjustForInflation - Whether to adjust previous year values for inflation
  * @param currentYear - The fiscal year of the current report
  * @param comparisonYear - The fiscal year of the comparison report
@@ -400,12 +400,12 @@ export const prepareDetailedRevenueComparisonData = (
   currentYear: number = parseInt(FISCAL_YEAR),
   comparisonYear: number = parseInt(FISCAL_YEAR) - 1
 ): FinancialComparisonItem[] => {
-  if (!processedReport || !comparisonYearProcessedReport) {
+  if (!processedReport) {
     return [];
   }
   return sortRevenueComparisonItems(comparisonRows(
     processedReport.revenues,
-    comparisonYearProcessedReport.revenues,
+    comparisonYearProcessedReport?.revenues ?? [],
     revenueLine,
     { adjustForInflation, currentYear, comparisonYear }
   ));
