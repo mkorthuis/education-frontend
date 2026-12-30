@@ -130,7 +130,7 @@ const PerPupilExpenditureTrendChart: React.FC<PerPupilExpenditureTrendChartProps
           }}
         >
           <Typography variant="subtitle2" gutterBottom>
-            Fiscal Year {formatFiscalYear(label) || label}
+            Fiscal Year {label}
           </Typography>
           {payload.map((entry: any, index: number) => (
             <Typography
