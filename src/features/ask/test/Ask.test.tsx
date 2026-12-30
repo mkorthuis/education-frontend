@@ -494,6 +494,13 @@ describe('Home page', () => {
     });
   });
 
+  it('lists the statewide pages but the state share page', () => {
+    renderAt('/');
+    expect(screen.getByRole('link', { name: /Statewide Overview/ })).toHaveAttribute('href', '/state');
+    expect(screen.getByRole('link', { name: /Financials/ })).toHaveAttribute('href', '/state/financials');
+    expect(screen.queryByText(/Pays More for Schools/)).not.toBeInTheDocument();
+  });
+
   it('asks from the home page taking more time when it is switched on', async () => {
     ask.mockResolvedValue(answer());
     renderAt('/');

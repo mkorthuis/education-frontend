@@ -66,6 +66,9 @@ describe('State pages', () => {
     // (Role queries are slow on a page this size, so headings and links are checked by element)
     expect(screen.getByText('Explore Statewide Data').tagName).toBe('H1');
     expect(screen.queryByText(/^Figures for all of New Hampshire/)).not.toBeInTheDocument();
+    // A card for each statewide page but the state share page
+    expect(screen.getAllByText('Financials', { selector: 'h3' }).map(title => title.closest('a')?.getAttribute('href'))).toContain('/state/financials');
+    expect(screen.queryByText(/Pays More for Schools/)).not.toBeInTheDocument();
     expect(screen.getByText('Results', { selector: 'h3' }).tagName).toBe('H3');
     expect(screen.getByText('Proficient in Math').closest('a')).toHaveAttribute('href', '/state/academic');
     expect(within(screen.getByText('Proficient in Math').closest('a')!).getByText(/See test scores/)).toBeInTheDocument();

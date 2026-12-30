@@ -76,7 +76,8 @@ export default function Home() {
   const location = useLocation();
   const searchRef = useRef<HTMLInputElement>(null);
   const questionRef = useRef<HTMLTextAreaElement>(null);
-  const statePages = Object.values(PAGE_REGISTRY.state);
+  // Every statewide page but the state share page, which isn't listed here
+  const statePages = Object.values(PAGE_REGISTRY.state).filter(page => page.id !== PAGE_REGISTRY.state.share.id);
 
   useEffect(() => {
     if (location.hash === LOOK_UP_HASH) searchRef.current?.focus();

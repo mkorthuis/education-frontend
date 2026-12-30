@@ -69,10 +69,10 @@ const StateOverview: React.FC = () => {
       errorMessage="Statewide data could not be loaded."
       // The page link cards below go to the same pages as the phone section links
     >
-      {/* Links to each statewide page first; the page title already says "Explore Statewide Data" */}
+      {/* Links to each statewide page but the state share page first; the page title already says "Explore Statewide Data" */}
       <NavCardGrid>
         {Object.values(STATE_PAGES)
-          .filter(page => page.id !== STATE_PAGES.overview.id)
+          .filter(page => page.id !== STATE_PAGES.overview.id && page.id !== STATE_PAGES.share.id)
           .map(page => (
             <NavCard key={page.id} title={page.displayName} description={STATE_PAGE_DESCRIPTIONS[page.id.split('.')[1]]} to={page.urlPatterns[0]} />
           ))}

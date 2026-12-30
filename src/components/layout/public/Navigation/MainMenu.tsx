@@ -25,9 +25,9 @@ import {
 import { useNavigate, useLocation, matchPath } from 'react-router-dom';
 import { isGeneralPath, isHomePath, PAGE_REGISTRY } from '@/routes/pageRegistry';
 
-// State section pages after the overview, in menu order
+// State section pages after the overview, but the state share page, in menu order
 const statePages = Object.values(PAGE_REGISTRY.state)
-  .filter(page => page.id !== PAGE_REGISTRY.state.overview.id)
+  .filter(page => page.id !== PAGE_REGISTRY.state.overview.id && page.id !== PAGE_REGISTRY.state.share.id)
   .sort((a, b) => a.order - b.order);
 
 interface MainMenuProps {
