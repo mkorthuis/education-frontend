@@ -169,7 +169,7 @@ const Enrollment: React.FC = () => {
       </Typography>
 
       <Typography variant="body2" sx={{ mb: 2 }}>
-        These numbers are often different from each another. Many districts send/recieve students to/from other districts. This is especially true in rural areas and higher grades.
+        These numbers often differ. Many districts send students to, or receive them from, other districts, especially in rural areas and higher grades.
       </Typography>
 
 
