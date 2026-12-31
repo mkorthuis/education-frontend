@@ -502,7 +502,7 @@ const DataSources: React.FC = () => {
         
         <DataSourceItem
           title="Town Enrollments"
-          description="Number of students by town. Enrollment totals include out of state students attending NH schools, NH students attending out of state schools and parent paid."
+          description="Number of public school students by the town they live in, as of October 1. Home-schooled students and students at private or out-of-state schools are not included."
           originalSource="https://my.doe.nh.gov/iPlatform/Report/Report?path=%2FBDMQ%2FiPlatform%20Reports%2FEnrollment%20Data%2FEnrollments%20by%20Grade%2FTown%20Level%20Enrollment%20By%20Grade&name=Town%20Enrollment%20By%20Grade&categoryName=Enrollments%20by%20Grade&categoryId=10"
           originalSourceText="NH DOE Town Enrollment By Grade"
           additionalSourceInfo="Export function used to download a report for each year"
