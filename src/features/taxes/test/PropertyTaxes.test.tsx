@@ -146,24 +146,34 @@ describe('Tax dollars', () => {
 });
 
 describe('Notes on what school taxes pay for', () => {
-  const conway: NoteFacts = { district_id: 113, name: 'Conway', year: 2026, amounts: { teaching: 13671494, principals: 2126233, benefits: 3191398 }, total: 38168656, savings: 2771429 };
+  const repairs = 'Buildings is higher than usual because of about $1.3M in repairs paid from savings.';
+  const conway: NoteFacts = {
+    name: 'Conway', year: 2026, amounts: { teaching: 13671494, principals: 2126233, benefits: 3191398 }, total: 38168656, savings: 2771429, written: [{ kind: 'note', year: 2026, text: repairs }],
+  };
+  const jackson: NoteFacts = {
+    name: 'Jackson', year: 2026, amounts: { teaching: 728559, tuition: 906550, principals: 262505 }, total: 3479033, savings: 103000,
+    written: [{ kind: 'tuition', year: 2026, text: "Bartlett's school (grades 7 and 8) and Kennett High" }],
+  };
 
-  it("says Conway's benefits and savings, the last by hand for the year it was checked", () => {
-    expect(spendingNotes(conway)).toEqual([
-      'Conway reports staff benefits on their own line. Most districts count them under Teaching and other lines.',
-      'Buildings is higher than usual because of about $1.3M in repairs paid from savings.',
-    ]);
-    expect(spendingNotes({ ...conway, year: 2027 }).pop()).toBe("Conway also put $2.8M into savings, equal to 7% of its spending. It isn't included.");
+  it("says staff benefits on their own line, and what's written about the report's year", () => {
+    expect(spendingNotes(conway)).toEqual(['Conway reports some staff benefits on their own line. Most districts count them under Teaching and other lines.', repairs]);
+    expect(spendingNotes({ ...conway, year: 2027 })).toHaveLength(1);
+    // A town that pays into two districts is told whose it is
+    expect(spendingNotes(conway, false)[1]).toBe(`Conway: ${repairs}`);
+    expect(spendingNotes(jackson)).toEqual([]);
   });
 
-  it('has none where the figures speak for themselves', () => {
-    expect(spendingNotes({ district_id: 271, name: 'Jackson', year: 2026, amounts: { teaching: 728559, tuition: 906550, principals: 262505 }, total: 3479033, savings: 103000 })).toEqual([]);
+  it('says when a lot went into savings', () => {
+    expect(spendingNotes({ name: "Hart's Location", year: 2026, amounts: { tuition: 28251, district: 7144 }, total: 35395, savings: 12000, written: [] }))
+      .toEqual(["Hart's Location also put $12K into savings, equal to 34% of its spending. It isn't included."]);
   });
 
   it('says where tuition goes, and that a town has no schools of its own', () => {
-    expect(tuitionTip({ district_id: 271, name: 'Jackson' }, { principals: 0.08 })).toBe("What Jackson pays for its students at Bartlett's school (grades 7 and 8) and Kennett High. It also covers buildings, offices and other costs there. Tuition for special education is under Special Education.");
-    expect(tuitionTip({ district_id: 5, name: 'Albany' }, {})).toMatch(/^Albany has no schools of its own, so it pays for its students at Conway's schools\. /);
-    expect(tuitionTip({ district_id: 1, name: 'Elsewhere' }, { principals: 0.1 })).toMatch(/^What Elsewhere pays for its students at other districts' schools\. /);
+    expect(tuitionTip(jackson)).toBe("What Jackson pays for its students at Bartlett's school (grades 7 and 8) and Kennett High. It also covers buildings, offices and other costs there. Tuition for special education is under Special Education.");
+    // Still so with a later report, until it's looked up again
+    expect(tuitionTip({ ...jackson, year: 2027 })).toBe(tuitionTip(jackson));
+    expect(tuitionTip({ ...jackson, name: 'Albany', amounts: {}, written: [{ kind: 'tuition', year: 2026, text: "Conway's schools" }] })).toMatch(/^Albany has no schools of its own, so it pays for its students at Conway's schools\. /);
+    expect(tuitionTip({ ...jackson, written: [] })).toMatch(/^What Jackson pays for its students at other districts' schools\. /);
   });
 });
 
@@ -277,6 +287,7 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     vi.spyOn(financeApi, 'getDistrictRevenueSources').mockResolvedValue([SOURCES(2016, 16.6e6, 6.65e6, 10.4e6, 1.06e6), SOURCES(2026, 27.3e6, 4.36e6, 12e6)]);
     vi.spyOn(financeApi, 'getDistrictTuitionPaid').mockResolvedValue([]);
     vi.spyOn(financeApi, 'getStateTuitionPaid').mockResolvedValue([]);
+    vi.spyOn(financeApi, 'getSpendingNotes').mockResolvedValue([]);
     vi.spyOn(financeApi, 'getStateRevenueSources').mockResolvedValue([SOURCES(2026, 72.2e6, 22.4e6, 5.4e6)]);
     vi.spyOn(financeApi, 'getTownHomeValues').mockResolvedValue([{ month: '2026-11-30', value: 445445 }]);
     vi.spyOn(financeApi, 'getStateHomeValues').mockResolvedValue([{ month: '2026-11-30', value: 501325 }]);

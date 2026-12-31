@@ -88,6 +88,10 @@ export const financeApi = {
     getStateTuitionPaid: (options: BaseFinanceOptions = {}, forceRefresh = false) =>
         fetchData(buildFinanceUrl('tuition-paid/state', options), forceRefresh),
 
+    // What a district's report can't say about its spending, written by hand
+    getSpendingNotes: (options: DistrictFinanceOptions, forceRefresh = false) =>
+        fetchData(buildFinanceUrl('spending-notes', options), forceRefresh),
+
     // Where school money comes from each year: property tax with SWEPT, state and federal, and the rest
     getDistrictRevenueSources: (options: DistrictFinanceOptions, forceRefresh = false) =>
         fetchData(buildFinanceUrl('revenue-sources/district', options), forceRefresh),

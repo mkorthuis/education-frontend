@@ -16,7 +16,7 @@ import Change from './Change';
 import Chapter from './Chapter';
 import FactTable, { Fact } from './FactTable';
 import SpendingList from './SpendingList';
-import { benefitsNote, spendingNotes, tuitionTip } from '../utils/spendingNotes';
+import { spendingNotes, tuitionTip } from '../utils/spendingNotes';
 import Tip from './Tip';
 
 const budgetPath = (districtId: number) => PAGE_REGISTRY.district.financials.urlPatterns[0].replace(':id', String(districtId)).replace(':tab?', 'expenditures');
@@ -67,8 +67,10 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
   const paysFor = formatSchoolYear(town.tax_year + 1);
   const known = districts.length > 0 && districts.every(district => district.spending !== null);
   const spending = known ? districts.map(district => ({ share: district.share, spending: district.spending! })) : [];
+  // The districts that pay tuition: the line can only say where one's students go
+  const payers = districts.filter(district => district.spending?.tuition && district.noteFacts);
   const rows = (known ? schoolDollars(bill.schools, spending) : [])
-    .map(row => (row.key === 'tuition' && districts.length === 1 ? { ...row, tip: tuitionTip(districts[0], spending[0].spending) } : row));
+    .map(row => (row.key === 'tuition' && payers.length === 1 ? { ...row, tip: tuitionTip(payers[0].noteFacts!) } : row));
   // Beside another year's or the state's, with tuition apart on both sides or neither
   const besides = (dollars: number, other: Record<string, number>) => {
     const [own, theirs] = bothAlike(combinedSpending(spending), other);
@@ -79,7 +81,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
   const spentIn = Math.min(reportYear, ...districts.map(district => district.year ?? reportYear));
   const schoolYear = formatSchoolYear(spentIn);
   const missing = districts.filter(district => district.spending === null);
-  // A district that reports staff benefits on their own line, which nearly every other counts in teaching and the rest
+  // A district that reports some staff benefits on their own line, which nearly every other counts in teaching and the rest
   const apart = districts.find(district => district.spending?.benefits);
 
   // This home ten years earlier
@@ -227,9 +229,8 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
   const hasState = stateTaxFacts.length > 0 || rowsState.length > 0 || schools.districts.some(district => fundingFacts(district).length > 0);
   const listed = (key: string) => rowsState.find(row => row.key === key)?.tip ?? '';
 
-  // What the numbers don't show by themselves. A town whose taxes go to two districts has none yet.
-  const [sole] = districts.length === 1 ? districts : [];
-  const notes = !known ? [] : sole?.noteFacts ? spendingNotes(sole.noteFacts) : apart ? [benefitsNote(apart.name)] : [];
+  // What the numbers don't show by themselves
+  const notes = known ? districts.flatMap(district => (district.noteFacts ? spendingNotes(district.noteFacts, districts.length === 1) : [])) : [];
   const assumptions = [
     paysFor === schoolYear
       ? `Spending in each category is from the ${formatFiscalYear(spentIn)} school year, as reported to the state (DOE-25).`

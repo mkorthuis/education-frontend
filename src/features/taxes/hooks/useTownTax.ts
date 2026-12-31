@@ -3,7 +3,7 @@ import { enrollmentApi } from '@/services/api/endpoints/enrollments';
 import { financeApi } from '@/services/api/endpoints/finances';
 import { EntryType } from '@/store/slices/financeSlice';
 import { PageLoadStatus } from '@/store/utils/loadingState';
-import { hasNotes, NoteFacts, TuitionPaid } from '../utils/spendingNotes';
+import { NoteFacts, TuitionPaid, WrittenNote } from '../utils/spendingNotes';
 import { combinedSpending, generalFund, generalFundShares, HomeValue, ReportSpending, TaxDistrict, taxDistricts, TownTaxYear } from '../utils/taxDollars';
 import { ThenNow } from '../utils/tenYears';
 
@@ -12,7 +12,7 @@ export interface DistrictSpending extends TaxDistrict {
   spending: Record<string, number> | null;
   /** The report's fiscal year (2026: 2025-26); null without one */
   year: number | null;
-  /** What the notes about its spending are written from, for the districts that have them */
+  /** What the notes about its spending are written from; null without a report */
   noteFacts: NoteFacts | null;
 }
 
@@ -223,14 +223,14 @@ export const useTownTax = (townId: number | null, taxYear: number | null): { sta
       const stateSpending = stateShares(taxYear + 1, types.expenditure_entry_types);
       const earlier = earlierSpending(years.find(entry => entry.tax_year === town.tax_year - YEARS_BACK), types.expenditure_entry_types);
       const districts = await Promise.all(taxDistricts(town).map(async (district): Promise<DistrictSpending> => {
-        const [report, paid] = await Promise.all([
+        const [report, paid, written] = await Promise.all([
           latestReport(district.district_id, taxYear + 1), tuitionPaid(financeApi.getDistrictTuitionPaid({ district_id: district.district_id })),
+          optional<WrittenNote[]>(financeApi.getSpendingNotes({ district_id: district.district_id })),
         ]);
         const tuition = report && paid(report.doe_form.year);
         return {
           ...district, spending: report && generalFundShares(report, types.expenditure_entry_types, tuition), year: report?.doe_form.year ?? null,
-          noteFacts: report && hasNotes(district.district_id)
-            ? { district_id: district.district_id, name: district.name, year: report.doe_form.year, ...generalFund(report, types.expenditure_entry_types, tuition) } : null,
+          noteFacts: report && { name: district.name, year: report.doe_form.year, ...generalFund(report, types.expenditure_entry_types, tuition), written: written ?? [] },
         };
       }));
       const [schools, homeValues, stateHomeValues] = await Promise.all([
