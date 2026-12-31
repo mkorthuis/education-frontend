@@ -1,9 +1,8 @@
 import React from 'react';
-import { Autocomplete, Box, InputAdornment, TextField, Typography } from '@mui/material';
+import { Autocomplete, Box, InputAdornment, TextField } from '@mui/material';
 import { color, radius } from '@/theme/tokens';
 import { formatAmount, parseAmount } from '@/features/state/components/share/ShareControls';
 import { ShareTown } from '@/features/state/utils/stateShareModel';
-import { formatDollars } from '@/features/state/utils/stateMetrics';
 import { DatedTown } from '../utils/taxDollars';
 
 interface TaxControlsProps {
@@ -13,12 +12,10 @@ interface TaxControlsProps {
   /** The home's assessed value as typed, with commas */
   homeValue: string;
   onHomeValue: (value: string) => void;
-  /** The town's typical home's assessed value, once loaded */
-  typical: number | null;
 }
 
 /** The page's two choices: the town, and the home's assessed value, which starts at the town's typical home */
-const TaxControls: React.FC<TaxControlsProps> = ({ towns, town, onTown, homeValue, onHomeValue, typical }) => (
+const TaxControls: React.FC<TaxControlsProps> = ({ towns, town, onTown, homeValue, onHomeValue }) => (
   <Box
     component="section"
     aria-label="Your home"
@@ -43,13 +40,6 @@ const TaxControls: React.FC<TaxControlsProps> = ({ towns, town, onTown, homeValu
       inputProps={{ inputMode: 'numeric' }}
       InputProps={{ startAdornment: <InputAdornment position="start">$</InputAdornment> }}
     />
-    {town && (
-      <Typography variant="body2" color="text.secondary">
-        Your assessed value is on your tax bill.
-        {typical !== null && ` A typical home in ${town.name} was assessed at about ${formatDollars(typical)} in ${town.tax_year}, by our estimate.`}
-        {town.revalued && ` Assessed values in ${town.name} changed in ${town.tax_year}, so use your newest bill.`}
-      </Typography>
-    )}
   </Box>
 );
 

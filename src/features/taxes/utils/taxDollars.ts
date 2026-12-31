@@ -22,6 +22,8 @@ export interface TownTaxYear {
   dra: (TaxRates & {
     /** The town's total assessed value, without utilities' property: a dam's or power plant's value says nothing of homes' */
     assessed_valuation: number | null;
+    /** The same with utilities' property, which pays the local taxes but not the statewide one */
+    assessed_valuation_with_utilities?: number | null;
     /** Assessments as a percent of market value; the state publishes a year's the next spring */
     equalization_ratio?: number | null;
   }) | null;
@@ -56,6 +58,8 @@ export const taxDistricts = (town: TownTaxYear): TaxDistrict[] => {
 export interface SpendingGroup {
   key: string;
   label: string;
+  /** A shorter name for phones */
+  short?: string;
   /** What it covers, in plain words */
   tip: string;
 }
@@ -69,8 +73,8 @@ export const SPENDING_GROUPS: (SpendingGroup & { accounts: string[] })[] = [
   { key: 'buses', label: 'Buses', accounts: ['2700'], tip: 'Getting students to and from school, sports and field trips.' },
   { key: 'principals', label: "Principals' Offices", accounts: ['2400'], tip: 'Principals, assistant principals and school office staff.' },
   // Together: many districts, in an SAU that does this work for several, report all of it as the superintendent's office
-  { key: 'district', label: 'District Offices and Technology', accounts: ['2300', '2500', '2800'], tip: "The superintendent's office (often shared with other districts in an SAU), the school board, payroll, purchasing, hiring, legal costs and computer systems." },
-  { key: 'libraries', label: 'Libraries and Teacher Training', accounts: ['2200'], tip: 'Libraries, classroom technology support, curriculum work and training for teachers.' },
+  { key: 'district', label: 'District Offices and Technology', short: 'District Offices + Tech', accounts: ['2300', '2500', '2800'], tip: "The superintendent's office (often shared with other districts in an SAU), the school board, payroll, purchasing, hiring, legal costs and computer systems." },
+  { key: 'libraries', label: 'Libraries and Teacher Training', short: 'Libraries + Teacher Training', accounts: ['2200'], tip: 'Libraries, classroom technology support, curriculum work and training for teachers.' },
   { key: 'loans', label: 'Loan Payments', accounts: ['5110', '5120'], tip: 'Principal and interest on money borrowed, mostly for school buildings.' },
   { key: 'construction', label: 'Construction', accounts: ['4000'], tip: 'Building projects and land paid for from the yearly budget rather than a loan.' },
   { key: 'benefits', label: 'Staff Benefits', accounts: [], tip: 'Benefits for staff across the district, which it reports together as a central cost. Includes a little other central spending.' },
@@ -148,6 +152,8 @@ export const taxBill = (rates: TaxRates, assessed: number): TaxBill => {
 
 export interface BillYear extends TaxBill {
   year: number;
+  /** The home's assessed value that year */
+  assessed: number;
 }
 
 // A town's total assessed value grows a few percent a year with new building; more than this is a revaluation
@@ -157,19 +163,55 @@ const REVALUED = 0.05;
 const revaluation = (before: number | null | undefined, after: number | null | undefined): number =>
   (before && after && Math.abs(after / before - 1) > REVALUED ? after / before : 1);
 
+/** A month's typical home value (market) in a town, from Zillow's Home Value Index; the month is its last day */
+export interface HomeValue {
+  month: string;
+  value: number;
+}
+
+/** What the revaluations after `from` multiplied the town's homes' assessed values by, to `to` */
+const revaluedSince = (dra: Map<number, TownTaxYear['dra']>, from: number, to: number): number => {
+  let times = 1;
+  for (let year = from + 1; year <= to; year += 1) times *= revaluation(dra.get(year - 1)?.assessed_valuation, dra.get(year)?.assessed_valuation);
+  return times;
+};
+
 /**
- * A typical home's assessed value in `taxYear`: the Census's median home value at the town's assessment level in the
- * middle year of its five-year survey, followed through the revaluations since. (At today's level it would come out
- * about a fifth low: home prices have risen since the survey.) Checked against nine places' own figures.
+ * A typical home's assessed value in `taxYear`: Zillow's value for it, at the town's assessment level. The state
+ * measures that level as of April 1, so it goes with that April's value (a later one would come out too high), then
+ * through any revaluation since. Zillow has no value for a few of the smallest towns: theirs is the Census's median
+ * home value, at the level of the middle year of its five-year survey, followed the same way.
  */
-export const typicalAssessed = (town: { median_home_value: number | null; acs_release: string | null }, years: TownTaxYear[], taxYear: number): number | null => {
-  const survey = Number(town.acs_release?.split('-')[1]) - 2;
+export const typicalAssessed = (
+  town: { median_home_value: number | null; acs_release: string | null }, years: TownTaxYear[], taxYear: number, homeValues: HomeValue[] = [],
+): number | null => {
   const dra = new Map(years.map(entry => [entry.tax_year, entry.dra]));
-  const level = dra.get(survey)?.equalization_ratio;
-  if (!town.median_home_value || !level) return null;
-  let value = (town.median_home_value * level) / 100;
-  for (let year = survey + 1; year <= taxYear; year += 1) value *= revaluation(dra.get(year - 1)?.assessed_valuation, dra.get(year)?.assessed_valuation);
-  return Math.round(value / 1000) * 1000;
+  const measured = Math.max(...years.filter(entry => entry.tax_year <= taxYear && entry.dra?.equalization_ratio).map(entry => entry.tax_year), 0);
+  const april = homeValues.find(entry => entry.month.startsWith(`${measured}-04`))?.value;
+  const survey = Number(town.acs_release?.split('-')[1]) - 2;
+  const [market, year] = april ? [april, measured] : [town.median_home_value, survey];
+  const level = dra.get(year)?.equalization_ratio;
+  if (!market || !level) return null;
+  return Math.round((market * level * revaluedSince(dra, year, taxYear)) / 100 / 1000) * 1000;
+};
+
+/** How much more property a town has to tax than in `from`, beyond revaluations, which add none: 0.14 is 14% more. Null without every year's total */
+export const addedProperty = (years: TownTaxYear[], from: number, to: number): number | null => {
+  const total = new Map(years.map(entry => [entry.tax_year, entry.dra?.assessed_valuation]));
+  let times = 1;
+  for (let year = from + 1; year <= to; year += 1) {
+    const [before, after] = [total.get(year - 1), total.get(year)];
+    if (!before || !after) return null;
+    if (revaluation(before, after) === 1) times *= after / before;
+  }
+  return times - 1;
+};
+
+/** All the property tax a town raises in a year, for its schools, itself and its county; null without its total value */
+export const taxesRaised = (dra: TownTaxYear['dra'] | undefined): number | null => {
+  if (!dra?.assessed_valuation) return null;
+  const local = dra.local_education_rate + dra.municipal_rate + dra.county_rate;
+  return (local * (dra.assessed_valuation_with_utilities ?? dra.assessed_valuation) + dra.state_education_rate * dra.assessed_valuation) / 1000;
 };
 
 /**
@@ -188,7 +230,7 @@ export const billHistory = (years: TownTaxYear[], taxYear: number, assessed: num
     if (!total) break;
     value /= revaluation(total, later);
     later = total;
-    history.unshift({ year: tax_year, ...taxBill(dra!, value) });
+    history.unshift({ year: tax_year, assessed: value, ...taxBill(dra!, value) });
   }
   return history;
 };
@@ -295,6 +337,9 @@ export interface SchoolDollar extends SpendingGroup {
   compareDollars: number | null;
   /** Its share of the schools' part, 0 to 100 */
   percent: number;
+  /** Both sides before rounding, so a small amount's change doesn't jump with the home's value */
+  exact: number;
+  compareExact: number | null;
 }
 
 /** Several districts' spending as one, each by its share of the town's school taxes */
@@ -307,8 +352,8 @@ export const combinedSpending = (districts: { share: number; spending: Record<st
 /**
  * What the schools' part of a home's tax pays for, largest first: each district's part spent as the district
  * spends its general fund. The statewide tax is divided between two districts as the local tax is. Each is
- * beside what `compare`'s dollars pay for, if given; a kind of spending the town's districts have none of is listed
- * when it's at least 1% of those.
+ * beside what `compare`'s dollars pay for, if given. Both sides add up to their totals, so a kind of spending only
+ * one of them has is listed too.
  */
 export const schoolDollars = (
   schools: number, districts: { share: number; spending: Record<string, number> }[], compare: { dollars: number; spending: Record<string, number> } | null = null,
@@ -316,12 +361,51 @@ export const schoolDollars = (
   const groups: SpendingGroup[] = [...SPENDING_GROUPS, OTHER];
   const percents = groups.map(group => 100 * districts.reduce((sum, district) => sum + district.share * (district.spending[group.key] ?? 0), 0));
   const dollars = roundToTotal(percents.map(percent => (schools * percent) / 100), schools);
+  const compared = compare && roundToTotal(groups.map(group => compare.dollars * (compare.spending[group.key] ?? 0)), compare.dollars);
   return groups
-    .map(({ key, label, tip }, index) => ({
-      key, label, tip, dollars: dollars[index], percent: percents[index],
+    .map(({ key, label, short, tip }, index) => {
       // Without a line of their own on the other side, benefits are in its other lines: not $0
-      compareDollars: compare && (key !== 'benefits' || compare.spending[key] !== undefined) ? Math.round(compare.dollars * (compare.spending[key] ?? 0)) : null,
-    }))
-    .filter(row => row.percent > 0 || (compare?.spending[row.key] ?? 0) >= 0.01)
-    .sort((a, b) => b.percent - a.percent);
+      const comparable = compare !== null && (key !== 'benefits' || compare.spending[key] !== undefined);
+      return {
+        key, label, short, tip, dollars: dollars[index], percent: percents[index],
+        compareDollars: comparable ? compared![index] : null,
+        exact: (schools * percents[index]) / 100,
+        compareExact: comparable ? compare.dollars * (compare.spending[key] ?? 0) : null,
+      };
+    })
+    .filter(row => row.percent > 0 || (row.compareDollars ?? 0) > 0)
+    .sort((a, b) => b.percent - a.percent || (b.compareDollars ?? 0) - (a.compareDollars ?? 0));
+};
+
+/** Several kinds of spending together, under a heading */
+export interface SpendingSection {
+  title: string;
+  rows: SchoolDollar[];
+  dollars: number;
+  /** Null without a comparison */
+  compareDollars: number | null;
+  exact: number;
+  /** Null where the sides don't count the same things: one has staff benefits on their own line and the other doesn't */
+  compareExact: number | null;
+}
+
+/** The spending in four sections. The last is named for what's in it: a district may have only loans. */
+export const spendingSections = (rows: SchoolDollar[]): SpendingSection[] => {
+  const last = [['benefits', 'Benefits'], ['loans', 'Loans'], ['other', 'Other']].filter(([key]) => rows.some(row => row.key === key)).map(([, name]) => name);
+  const sections: [string, string[]][] = [
+    ['Students and Teaching', ['teaching', 'special', 'students', 'libraries']],
+    ['Buildings and Buses', ['buildings', 'buses', 'construction']],
+    ['Running the Schools', ['principals', 'district']],
+    [last.length > 1 ? `${last.slice(0, -1).join(', ')} and ${last[last.length - 1]}` : last.join(''), ['benefits', 'loans', 'other']],
+  ];
+  return sections
+    .map(([title, keys]) => ({ title, rows: rows.filter(row => keys.includes(row.key)) }))
+    .filter(section => section.rows.length > 0)
+    .map(({ title, rows: own }) => ({
+      title, rows: own,
+      dollars: own.reduce((sum, row) => sum + row.dollars, 0),
+      compareDollars: rows.some(row => row.compareDollars !== null) ? own.reduce((sum, row) => sum + (row.compareDollars ?? 0), 0) : null,
+      exact: own.reduce((sum, row) => sum + row.exact, 0),
+      compareExact: own.every(row => row.compareExact !== null) ? own.reduce((sum, row) => sum + row.compareExact!, 0) : null,
+    }));
 };

@@ -126,7 +126,7 @@ export const PAGE_REGISTRY: PageRegistry = {
       id: 'general.propertyTaxes',
       component: PropertyTaxes,
       urlPatterns: ['/property-taxes'],
-      displayName: 'Where Do Your Property Taxes Go?',
+      displayName: 'How Your Property Taxes Fund Local Schools',
       shortName: 'Property Taxes',
       order: 5,
       enabled: true,

@@ -1,0 +1,99 @@
+import { calculateInflationAdjustedAmount } from '@/utils/calculations';
+
+// What changed in ten years, in numbers and in a few plain sentences that hold for any town: its bill can be up or
+// down, its schools can have more students or fewer, and each reason is said only where the town's figures show it.
+
+/** A figure ten years apart */
+export interface ThenNow {
+  then: number;
+  now: number;
+}
+
+/** How much `now` is above `then`: 0.34 is 34% more. Null from nothing */
+export const change = ({ then, now }: ThenNow): number | null => (then > 0 ? now / then - 1 : null);
+
+/** The same after inflation */
+export const realChange = ({ then, now }: ThenNow, thenYear: number, nowYear: number): number | null =>
+  change({ then: calculateInflationAdjustedAmount(then, thenYear, nowYear), now });
+
+const percent = (value: number) => `${Math.round(Math.abs(100 * value))}%`;
+
+// Smaller changes than these are "about the same"
+const FLAT = 0.02;
+const FLAT_BILL = 0.01;
+
+/** "$373K", "$1.2M" */
+export const compactDollars = (dollars: number): string =>
+  (Math.abs(dollars) >= 999500 ? `$${(dollars / 1e6).toFixed(1)}M` : `$${Math.round(dollars / 1000)}K`);
+
+export interface SchoolStory {
+  town: string;
+  /** Ten years before, as the page labels it: "15/16" */
+  since: string;
+  /** Public school students living in the town */
+  students: ThenNow | null;
+  /** Cost per student, after inflation; null where the town's taxes go to two districts */
+  cost: ThenNow | null;
+  /** Property tax's share of the schools' money, 0 to 100 */
+  taxShare: ThenNow | null;
+  /** State and federal money, in dollars */
+  aid: ThenNow | null;
+}
+
+/** "Conway has fewer students, but each one costs more. With less state and federal aid, property taxes now cover 62% of the schools' money, up from 49%." */
+export const schoolStory = ({ town, since, students, cost, taxShare, aid }: SchoolStory): string => {
+  const sentences: string[] = [];
+  const pupils = students && change(students);
+  const each = cost && change(cost);
+  if (pupils !== null) {
+    const count = pupils < -FLAT ? 'fewer students' : pupils > FLAT ? 'more students' : `about as many students as in ${since}`;
+    const costs = each === null ? null : each > FLAT ? 'costs more' : each < -FLAT ? 'costs less after inflation' : 'costs about the same after inflation';
+    if (costs === null) sentences.push(`${town} has ${count}${Math.abs(pupils) > FLAT ? ` than in ${since}` : ''}.`);
+    // "but" where the two pull apart
+    else sentences.push(`${town} has ${count}, ${pupils <= FLAT && each! > FLAT ? 'but' : 'and'} each one ${costs}.`);
+  }
+  if (taxShare) {
+    const [then, now] = [Math.round(taxShare.then), Math.round(taxShare.now)];
+    const lessAid = aid !== null && (change(aid) ?? 0) < -FLAT;
+    if (now - then >= 2) sentences.push(`${lessAid ? 'With less state and federal aid, property' : 'Property'} taxes now cover ${now}% of the schools' money, up from ${then}%.`);
+    else if (then - now >= 2) sentences.push(`Property taxes now cover ${now}% of the schools' money, down from ${then}%.`);
+    else sentences.push(`Property taxes cover ${now}% of the schools' money, about the same as in ${since}.`);
+  }
+  return sentences.join(' ');
+};
+
+export interface BillStory {
+  town: string;
+  /** The earlier bill's tax year */
+  since: number;
+  /** The home's bill, after inflation */
+  bill: ThenNow;
+  /** All the property tax the town raises, after inflation; null if it can't be had */
+  raised: ThenNow | null;
+  /** How much more property the town has to tax, beyond revaluations: 0.14 is 14% more */
+  added: number | null;
+  /** Whether property taxes cover more of the schools' money than they did */
+  schoolsRelyMore: boolean;
+}
+
+/**
+ * "Even so, we estimate your bill is 4% lower than in 2016 after inflation. Conway has about 14% more property to tax, so
+ * the cost is spread wider." An estimate, since it takes the home's value to have changed as much as the town's did.
+ */
+export const billStory = ({ town, since, bill, raised, added, schoolsRelyMore }: BillStory): string | null => {
+  const changed = change(bill);
+  if (changed === null) return null;
+  const more = added !== null && added >= FLAT ? percent(added) : null;
+  const total = raised && change(raised);
+  if (Math.abs(changed) < FLAT_BILL) return `We estimate your bill is about the same as in ${since} after inflation.`;
+  if (changed < 0) {
+    const reason = total !== null && total < -FLAT_BILL
+      ? ` The taxes ${town} raises have grown less than prices${more ? `, and it has about ${more} more property to tax` : ''}.`
+      : more ? ` ${town} has about ${more} more property to tax, so the cost is spread wider.` : '';
+    return `${schoolsRelyMore ? 'Even so, we' : 'We'} estimate your bill is ${percent(changed)} lower than in ${since} after inflation.${reason}`;
+  }
+  const reason = total !== null && total > FLAT_BILL
+    ? ` The taxes ${town} raises for its schools, town and county have grown faster than prices${more ? `, even with about ${more} more property to share them` : ''}.`
+    : '';
+  return `We estimate your bill is ${percent(changed)} higher than in ${since} after inflation.${reason}`;
+};

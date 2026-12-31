@@ -74,6 +74,27 @@ export const financeApi = {
     getTownPropertyTax: (options: { town_id?: number; year?: string }, forceRefresh = false) =>
         fetchData(buildFinanceUrl('property-tax/town', options), forceRefresh),
 
+    // Cost per student as districts' own DOE-25 forms work it out, for years the state hasn't published yet
+    getFormCostPerPupilForDistrict: (options: DistrictFinanceOptions, forceRefresh = false) =>
+        fetchData(buildFinanceUrl('per-pupil/form/district', options), forceRefresh),
+
+    getFormCostPerPupilForState: (options: BaseFinanceOptions = {}, forceRefresh = false) =>
+        fetchData(buildFinanceUrl('per-pupil/form/state', options), forceRefresh),
+
+    // Where school money comes from each year: property tax with SWEPT, state and federal, and the rest
+    getDistrictRevenueSources: (options: DistrictFinanceOptions, forceRefresh = false) =>
+        fetchData(buildFinanceUrl('revenue-sources/district', options), forceRefresh),
+
+    getStateRevenueSources: (options: BaseFinanceOptions = {}, forceRefresh = false) =>
+        fetchData(buildFinanceUrl('revenue-sources/state', options), forceRefresh),
+
+    // The typical home's market value by month, from Zillow's Home Value Index (credit Zillow wherever it's shown)
+    getTownHomeValues: (options: { town_id?: number; year?: string } = {}, forceRefresh = false) =>
+        fetchData(buildFinanceUrl('home-value/town', options), forceRefresh),
+
+    getStateHomeValues: (forceRefresh = false) =>
+        fetchData(buildFinanceUrl('home-value/state'), forceRefresh),
+
     // The state share page's model: the state's school revenue, every state's share, each town's school taxes
     getStateShareModel: (forceRefresh = false) =>
         fetchData(buildFinanceUrl('state-share/model'), forceRefresh)
