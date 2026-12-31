@@ -105,6 +105,8 @@ const SchoolSpending: React.FC<{ rows: ReturnType<typeof schoolDollars>; heading
 interface TaxResultsProps {
   data: TownTax;
   assessed: number;
+  /** The newest tax year any town has rates for */
+  newestYear: number;
   stateTax: StateTaxAverage | null;
   /** The town's assessments as a percent of market value */
   assessmentRatio: number | null;
@@ -112,22 +114,23 @@ interface TaxResultsProps {
   propertyPerStudent: number | null;
 }
 
-const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, stateTax, assessmentRatio, propertyPerStudent }) => {
-  const { town, years, districts, stateSpending, earlier } = data;
+const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, stateTax, assessmentRatio, propertyPerStudent }) => {
+  const { town, years, reportYear, districts, stateSpending, earlier } = data;
   const [compareWith, setCompareWith] = useState<'state' | 'earlier'>('state');
   const bill = taxBill(town.dra!, assessed);
-  const schoolYear = formatSchoolYear(town.tax_year + 1);
+  const schoolYear = formatSchoolYear(reportYear);
+  const paysFor = formatSchoolYear(town.tax_year + 1);
   const known = districts.length > 0 && districts.every(district => district.spending !== null);
   const history = useMemo(() => billHistory(years, town.tax_year, assessed), [years, town.tax_year, assessed]);
   const earlierBill = earlier ? history.find(entry => entry.year === earlier.town.tax_year) ?? null : null;
   // The same money spent as the state's districts spend theirs, or this home's school taxes ten years earlier
   const withEarlier = earlier !== null && earlierBill !== null && (compareWith === 'earlier' || !stateSpending);
   const compare = withEarlier ? { dollars: earlierBill.schools, spending: earlier.spending } : stateSpending && { dollars: bill.schools, spending: stateSpending };
-  const earlierYear = earlier ? formatSchoolYear(earlier.town.tax_year + 1) : '';
+  const earlierYear = earlier?.town.tax_year ?? '';
   const rows = known ? schoolDollars(bill.schools, districts.map(district => ({ share: district.share, spending: district.spending! })), compare) : [];
   const market = assessmentRatio ? assessed / (assessmentRatio / 100) : null;
   // Districts whose report for the year isn't in: their spending is the year before's
-  const behind = districts.filter(district => district.year !== null && district.year < town.tax_year + 1);
+  const behind = districts.filter(district => district.year !== null && district.year < reportYear);
   const missing = districts.filter(district => district.spending === null);
   // A district that reports staff benefits on their own line, beside spending that counts them in the others
   const apart = compare && compare.spending.benefits === undefined ? districts.find(district => district.spending?.benefits) : undefined;
@@ -138,6 +141,9 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, stateTax, asses
         <Typography id="tax-bill-title" component="h2" sx={{ ...type.sectionTitle, mb: 1.5 }}>
           Your {town.tax_year} Property Tax: {formatDollars(bill.total)}
         </Typography>
+        {town.tax_year < newestYear && (
+          <Typography sx={{ mb: 1.5, maxWidth: READING_WIDTH }}>{town.town_name}&apos;s {newestYear} tax rate isn&apos;t in yet, so this is its {town.tax_year} bill.</Typography>
+        )}
         <BillSplit bill={bill} stateTax={stateTax} />
         {bill.stateSchools > 0 && (
           <Typography sx={{ mt: 1.5, maxWidth: READING_WIDTH }}>
@@ -178,13 +184,14 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, stateTax, asses
             teaching and the other lines, so {apart.name}&apos;s other lines look smaller here than they are.
           </Typography>
         )}
-        {known ? <SchoolSpending rows={rows} heading={withEarlier ? schoolYear : town.town_name} compareHeading={withEarlier ? earlierYear : 'State Average'} /> : (
+        {known ? <SchoolSpending rows={rows} heading={withEarlier ? String(town.tax_year) : town.town_name} compareHeading={withEarlier ? String(earlierYear) : 'State Average'} /> : (
           <Typography sx={{ maxWidth: READING_WIDTH }}>
             The site has no spending report for {listNames(missing.map(district => districtTitle(district.name)))}, so it can&apos;t show what the schools&apos; part pays for.
           </Typography>
         )}
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2, maxWidth: READING_WIDTH }}>
-          The {town.tax_year} tax rate paid for the {schoolYear} school year.
+          {paysFor === schoolYear ? `The ${town.tax_year} tax rate paid for the ${paysFor} school year.`
+            : `The ${town.tax_year} tax rate pays for the ${paysFor} school year${known ? `, whose spending reports aren't in yet, so this uses ${schoolYear}'s` : ''}.`}
           {known && ' This assumes each tax dollar is spent like the rest of the school budget, which also gets state aid and other money. School lunches and federal grants are paid for separately, so they aren\'t here.'}
           {known && withEarlier && ` ${earlierYear} is what this home's ${formatDollars(earlierBill!.schools)} of school taxes paid for then, in that year's dollars. Prices have risen ${Math.round(100 * (calculateInflationAdjustedAmount(1, earlierBill!.year, town.tax_year) - 1))}% since. Districts sometimes change how they sort their costs, so part of a big change in one line may be that.`}
           {known && stateSpending && !withEarlier && ' State Average is the same amount spent as all of the state\'s school districts spend theirs. Districts don\'t all sort their costs the same way, so small differences may not mean much.'}

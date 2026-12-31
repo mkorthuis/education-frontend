@@ -15,9 +15,12 @@ export interface DistrictSpending extends TaxDistrict {
 export const YEARS_BACK = 10;
 
 export interface TownTax {
+  /** The town's newest rates, with the districts its school taxes went to in the last year the DOE has */
   town: TownTaxYear;
   /** Every year on file, the page's among them */
   years: TownTaxYear[];
+  /** The newest fiscal year of spending reports (2026: 2025-26), which can be a year behind the taxes */
+  reportYear: number;
   /** Ten years earlier, and how the town's districts then spent their general funds; null without either */
   earlier: { town: TownTaxYear; spending: Record<string, number> } | null;
   districts: DistrictSpending[];
@@ -25,7 +28,7 @@ export interface TownTax {
   stateSpending: Record<string, number> | null;
 }
 
-/** A district's report for the school year the taxes paid for, or the year before when it isn't in yet */
+/** A district's report for a fiscal year, or the year before when it isn't in yet */
 const latestReport = async (districtId: number, year: number): Promise<ReportSpending | null> => {
   for (const asked of [year, year - 1]) {
     try {
@@ -66,7 +69,10 @@ const earlierSpending = async (town: TownTaxYear | undefined, types: EntryType[]
   }
 };
 
-/** A town's tax rates for a year, and how the districts its school taxes go to spend them */
+/**
+ * A town's newest tax rates, and how the districts its school taxes go to spend them. `taxYear` is the last with every
+ * publisher's figures, whose school year has spending reports; a town's rates can be from the year after.
+ */
 export const useTownTax = (townId: number | null, taxYear: number | null): { status: PageLoadStatus | 'idle'; data: TownTax | null; retry: () => void } => {
   const [data, setData] = useState<TownTax | null>(null);
   const [status, setStatus] = useState<PageLoadStatus | 'idle'>('idle');
@@ -85,15 +91,18 @@ export const useTownTax = (townId: number | null, taxYear: number | null): { sta
         financeApi.getTownPropertyTax({ town_id: townId }) as Promise<TownTaxYear[]>,
         financeApi.getEntryTypes() as Promise<{ expenditure_entry_types: EntryType[] }>,
       ]);
-      const town = years.find(entry => entry.tax_year === taxYear);
-      if (!town?.dra) throw new Error(`No tax rates for town ${townId} in ${taxYear}`);
+      const newest = (has: 'dra' | 'doe') => years.filter(entry => entry[has] && entry.tax_year <= taxYear + 1).sort((a, b) => b.tax_year - a.tax_year)[0];
+      const rates = newest('dra');
+      const split = newest('doe');
+      if (!rates || !split) throw new Error(`No tax rates for town ${townId}`);
+      const town: TownTaxYear = { ...rates, district_id: split.district_id, district_name: split.district_name, doe: split.doe };
       const stateSpending = stateShares(taxYear + 1, types.expenditure_entry_types);
-      const earlier = earlierSpending(years.find(entry => entry.tax_year === taxYear - YEARS_BACK), types.expenditure_entry_types);
+      const earlier = earlierSpending(years.find(entry => entry.tax_year === town.tax_year - YEARS_BACK), types.expenditure_entry_types);
       const districts = await Promise.all(taxDistricts(town).map(async (district): Promise<DistrictSpending> => {
         const report = await latestReport(district.district_id, taxYear + 1);
         return { ...district, spending: report && generalFundShares(report, types.expenditure_entry_types), year: report?.doe_form.year ?? null };
       }));
-      return { town, years, districts, stateSpending: await stateSpending, earlier: await earlier };
+      return { town, years, reportYear: taxYear + 1, districts, stateSpending: await stateSpending, earlier: await earlier };
     })()
       .then(result => { if (current) { setData(result); setStatus('ready'); } })
       .catch(() => { if (current) { setData(null); setStatus('failed'); } });

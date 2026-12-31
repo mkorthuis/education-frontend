@@ -11,12 +11,13 @@ import { typicalHome } from '@/features/state/utils/stateShareModel';
 import { formatSchoolYear } from '@/features/state/utils/stateMetrics';
 import TaxControls from '../components/TaxControls';
 import TaxResults from '../components/TaxResults';
+import { useNewestRates } from '../hooks/useNewestRates';
 import { useTownTax } from '../hooks/useTownTax';
 import { stateTaxAverage, valuePerStudent } from '../utils/taxDollars';
 
 // Where a home's property tax goes: pick a town and a home's assessed value, and see how much goes to schools,
-// the town and the county, then what the schools' part pays for. It's for the latest tax year whose school year
-// has spending reports, a year behind the newest bills. The town and value are in the link (?town=113&home=400000),
+// the town and the county, then what the schools' part pays for. It uses each town's newest tax rate with the newest
+// school spending reports, which are for the school year before. The town and value are in the link (?town=113&home=400000),
 // so a post or an email can open it filled in. The towns, their rates and typical homes come with the State
 // Share page's model.
 
@@ -29,16 +30,18 @@ const FALLBACK_HOME = 400000;
 const PropertyTaxes: React.FC = () => {
   const { status, data, retry } = useStateShareModel();
   const [params, setParams] = useSearchParams();
-  const towns = useMemo(() => data?.towns.filter(entry => !entry.part_of && entry.total_rate !== null) ?? [], [data]);
+  const taxYear = data?.baseline.tax_year ?? null;
+  const dated = useNewestRates(data?.towns ?? null, taxYear);
+  const towns = useMemo(() => dated?.filter(entry => !entry.part_of && entry.total_rate !== null) ?? [], [dated]);
+  const newestYear = Math.max(taxYear ?? 0, ...towns.map(entry => entry.tax_year));
   // A town by its id, as the page writes it, or by its name in a link someone wrote (town=Conway)
   const asked = params.get('town');
   const town = useMemo(
     () => (asked ? towns.find(entry => entry.town_id === Number(asked) || entry.name.toLowerCase() === asked.trim().toLowerCase()) ?? null : null),
     [asked, towns],
   );
-  const taxYear = data?.baseline.tax_year ?? null;
   // What the average homeowner in the state pays
-  const stateTax = useMemo(() => (data ? stateTaxAverage(data.towns) : null), [data]);
+  const stateTax = useMemo(() => (dated ? stateTaxAverage(dated) : null), [dated]);
   const tax = useTownTax(town?.town_id ?? null, taxYear);
 
   // Changes the link in place, only when it would change (each change counts as a page view)
@@ -71,13 +74,13 @@ const PropertyTaxes: React.FC = () => {
     <StatePage
       displayName={PAGE.displayName}
       entityName=""
-      status={status}
+      status={status === 'ready' && !dated ? 'loading' : status}
       onRetry={retry}
       errorMessage="The tax rates couldn't be loaded."
       intro={taxYear ? (
         <>
           Pick your town and enter your home&apos;s value to see how much of your property tax goes to schools, what it pays for and how that compares with the state.
-          Figures are for the {taxYear} tax bill, which paid for the {formatSchoolYear(taxYear + 1)} school year: the latest with school spending reports.
+          Figures use each town&apos;s newest tax rate, {newestYear} for most, and the newest school spending reports, for {formatSchoolYear(taxYear + 1)}.
         </>
       ) : undefined}
     >
@@ -101,7 +104,7 @@ const PropertyTaxes: React.FC = () => {
           ) : tax.status === 'failed' ? (
             <LoadErrorAlert message={`${town!.name}'s taxes couldn't be loaded.`} onRetry={tax.retry} />
           ) : tax.data && tax.data.town.town_id === town!.town_id ? (
-            <TaxResults data={tax.data} assessed={assessed!} stateTax={stateTax} assessmentRatio={town!.equalization_ratio} propertyPerStudent={valuePerStudent(town!)} />
+            <TaxResults data={tax.data} assessed={assessed!} newestYear={newestYear} stateTax={stateTax} assessmentRatio={town!.equalization_ratio} propertyPerStudent={valuePerStudent(town!)} />
           ) : (
             <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}><CircularProgress aria-label="Loading" /></Box>
           )}

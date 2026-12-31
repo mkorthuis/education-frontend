@@ -318,13 +318,13 @@ const DataSources: React.FC = () => {
 
         <DataSourceItem
           title="Property Tax Rates By Town"
-          description="Each town's property tax rate and its parts (town, county, local school and state education), its equalization ratio and full value tax rate, and its assessed valuation, for tax years 2014 to 2025, from the NH Department of Revenue Administration."
+          description="Each town's property tax rate and its parts (town, county, local school and state education), its equalization ratio and full value tax rate, and its assessed valuation, for tax years 2014 to 2026, from the NH Department of Revenue Administration."
           originalSource="https://www.revenue.nh.gov/about-dra/municipal-and-property-division/municipal-and-property-reports/municipal-and-village"
           originalSourceText="NH DRA Municipal and Village District Tax Rates"
           additionalSourceInfo="Earlier years' files from the Internet Archive's copies of the department's site"
           loadedFrom="https://github.com/mkorthuis/education-backend/tree/main/backend/app/alembic/assets/property-tax"
           loadedFromText="Property Tax Rate Files (XLSX, PDF)"
-          additionalLoadedInfo="2026 rates will be added when the department publishes its final file."
+          additionalLoadedInfo="2026 has the 231 towns whose rates were set by December 28, 2026. The other six, and the 2026 equalization ratios, will be added when the department publishes them."
         />
         <Divider sx={{ my: 2 }} />
 

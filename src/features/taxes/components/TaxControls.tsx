@@ -4,14 +4,16 @@ import { color, radius } from '@/theme/tokens';
 import { formatAmount, parseAmount } from '@/features/state/components/share/ShareControls';
 import { ShareTown, typicalHome } from '@/features/state/utils/stateShareModel';
 import { formatDollars } from '@/features/state/utils/stateMetrics';
+import { DatedTown } from '../utils/taxDollars';
 
 interface TaxControlsProps {
-  towns: ShareTown[];
-  town: ShareTown | null;
-  onTown: (town: ShareTown | null) => void;
+  towns: DatedTown<ShareTown>[];
+  town: DatedTown<ShareTown> | null;
+  onTown: (town: DatedTown<ShareTown> | null) => void;
   /** The home's assessed value as typed, with commas */
   homeValue: string;
   onHomeValue: (value: string) => void;
+  /** The tax year of the state's newest assessment ratios */
   taxYear: number;
 }
 
@@ -47,7 +49,8 @@ const TaxControls: React.FC<TaxControlsProps> = ({ towns, town, onTown, homeValu
       <Typography variant="body2" color="text.secondary">
         Your assessed value is on your tax bill.
         {typical !== null && ` A typical home in ${town.name} is assessed at about ${formatDollars(typical)}.`}
-        {town.equalization_ratio !== null && ` Homes there were assessed at about ${Math.round(town.equalization_ratio)}% of market value in ${taxYear}.`}
+        {town.revalued && ` Assessed values in ${town.name} changed in ${town.tax_year}, so use your newest bill.`}
+        {!town.revalued && town.equalization_ratio !== null && ` Homes there were assessed at about ${Math.round(town.equalization_ratio)}% of market value in ${taxYear}.`}
       </Typography>
     )}
   </Box>

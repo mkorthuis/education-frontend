@@ -169,6 +169,38 @@ export const billHistory = (years: TownTaxYear[], taxYear: number, assessed: num
   return history;
 };
 
+/** A State Share model town with the tax year its rates are for */
+export type DatedTown<T> = T & {
+  tax_year: number;
+  /** Its values changed with the newest rates, so an older assessed value is out of date */
+  revalued: boolean;
+};
+
+/**
+ * The model's towns with next year's rates, where they're set: the model waits for the DOE's figures, which come months
+ * after DRA's rates. `rates` is DRA's for both years. The state publishes a year's equalization ratio the next spring,
+ * so a town that has revalued since has its last ratio moved by as much as its total value.
+ */
+export const withNewestRates = <T extends RatedTown & { town_id: number; total_rate: number | null }>(
+  towns: T[], taxYear: number, rates: TownTaxYear[],
+): DatedTown<T>[] => {
+  const find = (year: number) => new Map(rates.filter(entry => entry.tax_year === year && entry.dra).map(entry => [entry.town_id, entry.dra!]));
+  const before = find(taxYear);
+  const newest = find(taxYear + 1);
+  return towns.map(town => {
+    const dra = newest.get(town.town_id);
+    if (!dra) return { ...town, tax_year: taxYear, revalued: false };
+    const change = (dra.assessed_valuation_with_utilities || 1) / (before.get(town.town_id)?.assessed_valuation_with_utilities || dra.assessed_valuation_with_utilities || 1);
+    const revalued = Math.abs(change - 1) > REVALUED;
+    return {
+      ...town, tax_year: taxYear + 1, revalued,
+      municipal_rate: dra.municipal_rate, county_rate: dra.county_rate, total_rate: dra.total_rate,
+      local_education_rate: dra.local_education_rate, state_education_rate: dra.state_education_rate,
+      equalization_ratio: revalued && town.equalization_ratio ? town.equalization_ratio * change : town.equalization_ratio,
+    };
+  });
+};
+
 /** What the statewide averages need of each town (a State Share model town) */
 export interface RatedTown {
   part_of?: string | null;

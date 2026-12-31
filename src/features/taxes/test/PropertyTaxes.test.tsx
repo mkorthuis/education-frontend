@@ -6,7 +6,7 @@ import { BrowserRouter, useLocation } from 'react-router-dom';
 import { store } from '@/store/store';
 import { financeApi } from '@/services/api/endpoints/finances';
 import PropertyTaxes from '../pages/PropertyTaxes';
-import { billHistory, combinedSpending, generalFundShares, roundToTotal, schoolDollars, stateTaxAverage, taxBill, taxDistricts, TownTaxYear } from '../utils/taxDollars';
+import { billHistory, combinedSpending, generalFundShares, roundToTotal, schoolDollars, stateTaxAverage, taxBill, taxDistricts, TownTaxYear, withNewestRates } from '../utils/taxDollars';
 
 const type = (id: number, account: string, name: string, superCategory = 'General Fund - Elementary Expenditures') => ({
   id, name, page: '', line: '', account_no: account, category: { id: 1, name: '', super_category: { id: 1, name: superCategory } },
@@ -70,6 +70,14 @@ describe('Tax dollars', () => {
     expect(rows.map(row => [row.label, row.dollars, row.compareDollars])).toEqual([['Teaching', 700, 600], ['Buildings', 300, 200], ['Buses', 0, 195]]);
   });
 
+  it("puts next year's rates on the towns that have them, moving the assessment ratio where a town revalued", () => {
+    const year = (tax_year: number, town_id: number, value: number) => taxYear({ town_id, tax_year, dra: { ...CONWAY_2015, assessed_valuation_with_utilities: value } });
+    const [conway, berlin, penacook] = withNewestRates([TOWN, OTHER_TOWN, PART], 2025, [year(2025, 113, 2000e6), year(2026, 113, 2500e6), year(2025, 1, 1000e6), year(2026, 1, 1020e6)]);
+    expect([conway.tax_year, conway.total_rate, conway.revalued, conway.equalization_ratio]).toEqual([2026, 18, true, 100]);
+    expect([berlin.tax_year, berlin.revalued, berlin.equalization_ratio]).toEqual([2026, false, 100]);
+    expect(penacook).toEqual({ ...PART, tax_year: 2025, revalued: false });
+  });
+
   it('follows one home back through revaluations, but not through ordinary growth in the town', () => {
     const year = (tax_year: number, value: number | null, dra = {}) => taxYear({ tax_year, dra: { ...CONWAY, ...dra, assessed_valuation_with_utilities: value } });
     const history = billHistory([
@@ -104,12 +112,16 @@ const show = (entry: string) => {
   return render(<Provider store={store}><BrowserRouter><PropertyTaxes /><Address /></BrowserRouter></Provider>);
 };
 
+// The API's rows for a town, or every town in a year
+const rates = (...rows: TownTaxYear[]) => async ({ town_id, year }: { town_id?: number; year?: string }) =>
+  rows.filter(row => (town_id === undefined || row.town_id === town_id) && (year === undefined || row.tax_year === Number(year)));
+
 // The first renders can take more than the default waits while the rest of the suite runs
 const SLOW = { timeout: 8000 };
 describe('Where Do Your Property Taxes Go?', { timeout: 20000 }, () => {
   beforeEach(() => {
     vi.spyOn(financeApi, 'getStateShareModel').mockResolvedValue(MODEL);
-    vi.spyOn(financeApi, 'getTownPropertyTax').mockResolvedValue([taxYear()]);
+    vi.spyOn(financeApi, 'getTownPropertyTax').mockImplementation(rates(taxYear()));
     vi.spyOn(financeApi, 'getEntryTypes').mockResolvedValue({ expenditure_entry_types: TYPES });
     // No statewide totals yet for the year asked first
     vi.spyOn(financeApi, 'getStateExpenditure').mockResolvedValueOnce([]).mockResolvedValue([{ entry_type_id: 1, value: 50 }, { entry_type_id: 2, value: 30 }, { entry_type_id: 3, value: 20 }]);
@@ -141,7 +153,7 @@ describe('Where Do Your Property Taxes Go?', { timeout: 20000 }, () => {
   });
 
   it('shows the same home\'s bill by year, and what its school taxes paid for ten years earlier', async () => {
-    vi.mocked(financeApi.getTownPropertyTax).mockResolvedValue([taxYear({ tax_year: 2015, dra: CONWAY_2015 }), taxYear()]);
+    vi.mocked(financeApi.getTownPropertyTax).mockImplementation(rates(taxYear({ tax_year: 2015, dra: CONWAY_2015 }), taxYear()));
     vi.mocked(financeApi.getFinanceData).mockImplementation(async ({ year }: any) => [year === '2016' ? report(2016, { 1: 50, 2: 25, 3: 25 }) : report(2026, { 1: 60, 2: 25, 3: 15 })]);
     show('/property-taxes?town=113&home=400000');
     // $200,000 at $18 per $1,000 then
@@ -151,8 +163,27 @@ describe('Where Do Your Property Taxes Go?', { timeout: 20000 }, () => {
     expect(spending.getAllByRole('listitem')[0]).toHaveTextContent('State Average');
     await userEvent.click(spending.getByRole('button', { name: 'Ten Years Earlier' }));
     // $2,400 of school taxes then
-    expect(spending.getAllByRole('listitem').slice(0, 3).map(row => row.textContent)).toEqual(['Teaching$1,9752015-16 $1,200', 'Special Education$8232015-16 $600', 'Buildings$4942015-16 $600']);
-    expect(spending.getByText(/2015-16 is what this home's \$2,400 of school taxes paid for then, in that year's dollars\. Prices have risen \d+% since\./)).toBeInTheDocument();
+    expect(spending.getAllByRole('listitem').slice(0, 3).map(row => row.textContent)).toEqual(['Teaching$1,9752015 $1,200', 'Special Education$8232015 $600', 'Buildings$4942015 $600']);
+    expect(spending.getByText(/2015 is what this home's \$2,400 of school taxes paid for then, in that year's dollars\. Prices have risen \d+% since\./)).toBeInTheDocument();
+  });
+
+  it("uses the newest tax rate with the last year's districts and spending reports, and says so", async () => {
+    // Up to $12.23, with the town's value up 25%, a revaluation; the DOE's figures come later
+    const next = taxYear({ tax_year: 2026, district_id: null, district_name: null, doe: null,
+      dra: { municipal_rate: 3.52, county_rate: 0.93, local_education_rate: 6.63, state_education_rate: 1.15, total_rate: 12.23, assessed_valuation_with_utilities: 2500e6 } });
+    vi.mocked(financeApi.getTownPropertyTax).mockImplementation(rates(taxYear(), next, taxYear({ town_id: 1, town_name: 'Berlin' })));
+    show('/property-taxes?town=113&home=400000');
+    expect(await screen.findByRole('heading', { name: 'Your 2026 Property Tax: $4,892' }, SLOW)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What Your $3,112 for Schools Pays For' })).toBeInTheDocument();
+    expect(screen.getByText(/The 2026 tax rate pays for the 2026-27 school year, whose spending reports aren't in yet, so this uses 2025-26's\./)).toBeInTheDocument();
+    expect(financeApi.getFinanceData).toHaveBeenCalledWith({ district_id: 113, year: '2026' });
+    // Assessed at 80% of market value before, and 100% since
+    expect(screen.getByText(/Assessed values in Conway changed in 2026, so use your newest bill\./)).toBeInTheDocument();
+    expect(screen.getByText(/a home with the same market value \(about \$400,000\)/)).toBeInTheDocument();
+    cleanup();
+
+    show('/property-taxes?town=1&home=100000');
+    expect(await screen.findByText("Berlin's 2026 tax rate isn't in yet, so this is its 2025 bill.", {}, SLOW)).toBeInTheDocument();
   });
 
   it("starts at the town's typical home, and lists only whole towns", async () => {
