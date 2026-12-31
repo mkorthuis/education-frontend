@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { Box, Typography, Divider, CircularProgress } from '@mui/material';
+import { Box, Typography, Divider, CircularProgress, useMediaQuery, useTheme } from '@mui/material';
 import { useAppSelector, useAppDispatch } from '@/store/hooks';
 import { 
   selectCurrentDistrict, 
@@ -71,6 +71,8 @@ const Enrollment: React.FC = () => {
     selectStateTownEnrollment(state, {}));
 
   // Create memoized measurement params
+  // Phones get a shorter introduction
+  const isMobile = useMediaQuery(useTheme().breakpoints.down('sm'));
   const measurementParams = useMemo(() => ({
     entityId: districtId?.toString() || '',
     entityType: 'district' as const
@@ -168,18 +170,24 @@ const Enrollment: React.FC = () => {
       />
 
       <Typography variant="body2" sx={{ mt: 2, mb: 2 }}>
-        The <i>first graphs</i> show public school students who <i>live in the district&apos;s towns</i>. The <i>second graphs</i> show students <i>enrolled in the district&apos;s schools</i>.
+        {isMobile
+          ? <>The <i>first graphs</i> show public school students <i>living in the district&apos;s towns</i>. The <i>second</i> show students <i>enrolled in its schools</i>.</>
+          : <>The <i>first graphs</i> show public school students who <i>live in the district&apos;s towns</i>. The <i>second graphs</i> show students <i>enrolled in the district&apos;s schools</i>.</>}
       </Typography>
 
       <Typography variant="body2" sx={{ mb: 2 }}>
-        These numbers often differ. Many districts send students to, or receive them from, other districts, especially in rural areas and higher grades.
+        {isMobile
+          ? 'These often differ, as many districts send students to, or receive them from, other districts.'
+          : 'These numbers often differ. Many districts send students to, or receive them from, other districts, especially in rural areas and higher grades.'}
       </Typography>
 
       {/* Both counts are of public schools in New Hampshire: the town report's total is the state's count of
           public school students (within 0.1% in most years), though its footnote says it includes students
           at out-of-state schools */}
       <Typography variant="body2" sx={{ mb: 2 }}>
-        Home-schooled students are not included in any of these numbers. Neither are students at private or out-of-state schools, even when the district pays their tuition. NH DOE&apos;s enrollment reports leave them out.
+        {isMobile
+          ? 'Not included: home-schooled students, and students at private or out-of-state schools.'
+          : "Home-schooled students are not included in any of these numbers. Neither are students at private or out-of-state schools, even when the district pays their tuition. NH DOE's enrollment reports leave them out."}
       </Typography>
 
 
