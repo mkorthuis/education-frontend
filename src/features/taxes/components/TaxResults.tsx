@@ -5,11 +5,12 @@ import { PAGE_REGISTRY } from '@/routes/pageRegistry';
 import { color, type } from '@/theme/tokens';
 import { districtTitle, listNames } from '@/features/district/utils/labels';
 import { formatFiscalYear } from '@/features/district/utils/financialDataProcessing';
+import { studentCountNote } from '@/features/district/utils/studentCount';
 import { formatDollars, formatSchoolYear } from '@/features/state/utils/stateMetrics';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 import { DistrictYears, RevenueSources, TownTax, YEARS_BACK } from '../hooks/useTownTax';
 import { addedProperty, billHistory, BillYear, schoolDollars, spendingSections, StateTaxAverage, taxBill, taxesRaised } from '../utils/taxDollars';
-import { billStory, change, compactDollars, realChange, schoolStory, ThenNow } from '../utils/tenYears';
+import { billStory, change, compactDollars, otherMoney, realChange, schoolStory, ThenNow } from '../utils/tenYears';
 import BillSplit from './BillSplit';
 import Change from './Change';
 import FactTable, { Fact } from './FactTable';
@@ -26,6 +27,12 @@ const both = <T,>(years: { then: T | null; now: T | null }, figure: (year: T) =>
   (years.then && years.now ? { then: figure(years.then), now: figure(years.now) } : null);
 
 // Text here runs as wide as the tables, past the site's usual reading width
+// What state and federal money is, largest first: of the $970 million in 2025-26's reports, adequacy aid is $697 million,
+// federal special education grants $51 million, the state's special education aid $49 million, Title I $44 million,
+// federal school meals money $31 million and building aid $22 million
+const AID = 'State money is mostly adequacy aid, a grant toward the cost of each student\'s education, plus special education and school building aid. '
+  + 'Federal money is mostly special education grants, Title I for schools with many low-income students, and school meals. SWEPT is counted with property taxes.';
+
 const headingSx = { ...type.sectionTitle, lineHeight: 1.5 };
 const noteSx = { fontSize: '0.875rem', lineHeight: '20px', color: 'text.secondary' } as const;
 
@@ -48,13 +55,14 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
   const { town, years, reportYear, districts, stateSpending, earlier, schools, homeValues, stateHomeValue } = data;
   const name = town.town_name;
   const bill = taxBill(town.dra!, assessed);
-  const schoolYear = formatSchoolYear(reportYear);
   const paysFor = formatSchoolYear(town.tax_year + 1);
   const known = districts.length > 0 && districts.every(district => district.spending !== null);
   const spending = known ? districts.map(district => ({ share: district.share, spending: district.spending! })) : [];
   const rows = known ? schoolDollars(bill.schools, spending) : [];
   // Districts whose report for the year isn't in: their spending is the year before's
   const behind = districts.filter(district => district.year !== null && district.year < reportYear);
+  const spentIn = Math.min(reportYear, ...districts.map(district => district.year ?? reportYear));
+  const schoolYear = formatSchoolYear(spentIn);
   const missing = districts.filter(district => district.spending === null);
   // A district that reports staff benefits on their own line, which nearly every other counts in teaching and the rest
   const apart = districts.find(district => district.spending?.benefits);
@@ -72,16 +80,24 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
   const only = schools.districts.length === 1 ? schools.districts[0] : null;
   const named = (district: DistrictYears, label: string) => (only ? label : `${label}, ${district.name}`);
   const after = (years_: ThenNow) => realChange(years_, schools.year - YEARS_BACK, schools.year);
-  const thenNow = (label: string, figures: ThenNow, format: (value: number) => string, adjust = true, tip?: string | null): Fact => ({
-    label, tip, cells: [format(figures.then), format(figures.now), <Change key="change" by={change(figures)} />, <Change key="real" by={adjust ? after(figures) : null} />],
+  const thenNow = (label: string, figures: ThenNow, format: (value: number) => string, adjust = true, tip?: string | null, changed = true): Fact => ({
+    label, tip, cells: [format(figures.then), format(figures.now), <Change key="change" by={changed ? change(figures) : null} />, <Change key="real" by={adjust ? after(figures) : null} />],
   });
 
   const costTip = (district: DistrictYears) => (district.cost.now?.fromForm ? `${nowLabel} Cost per Student calculated from the DOE-25. Not yet published by the state.` : null);
   const pupils = only?.cost.now?.students;
+  // Who the count is of. The state's report is by where students live: its 2025-26 total fits public schools, public
+  // academies and charter schools together, and leaves some towns' students at schools in other states out.
+  const outOfState = schools.districts.map(district => studentCountNote(district.district_id)).find(Boolean);
+  const studentsTip = [
+    `Public school students in kindergarten through grade 12 who live in ${name}, including those at charter schools and at schools in other towns.`,
+    'It leaves out preschool, private school and home-schooled students, and students from other towns.',
+    outOfState && `${outOfState.note.replace(' not included', " aren't included")}.`,
+    // A district that takes in other towns' students spreads its costs over them too
+    schools.students && pupils && pupils > 1.05 * schools.students.now && `Cost per Student is based on all ${Math.round(pupils).toLocaleString('en-US')} students in ${only!.name}'s schools, including those from other towns.`,
+  ].filter(Boolean).join(' ');
   const population: Fact[] = [
-    ...(schools.students ? [thenNow(`Students Living in ${name}`, schools.students, value => value.toLocaleString('en-US'), false,
-      // A district that takes in other towns' students spreads its costs over them too
-      pupils && pupils > 1.05 * schools.students.now ? `Cost per Student counts all ${Math.round(pupils).toLocaleString('en-US')} students in ${only!.name}'s schools, including those from other towns.` : null)] : []),
+    ...(schools.students ? [thenNow(`Students Living in ${name}`, schools.students, value => value.toLocaleString('en-US'), false, studentsTip, !outOfState?.hideChange)] : []),
     ...schools.districts.flatMap(district => {
       const cost = both(district.cost, year => year.dollars);
       return cost ? [thenNow(named(district, 'Cost per Student'), cost, formatDollars, true, costTip(district))] : [];
@@ -91,7 +107,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
   const aidTip = ({ sources: { then, now } }: DistrictYears) => {
     const drop = then && now ? then.state_federal - now.state_federal : 0;
     const building = then && now ? then.building_aid - now.building_aid : 0;
-    return drop > 0 && building > 0.25 * drop ? `About ${compactDollars(Math.min(building, drop))} of the drop is state building aid, which goes toward paying off school building loans.` : null;
+    return `${AID}${drop > 0 && building > 0.25 * drop ? ` About ${compactDollars(Math.min(building, drop))} of the drop here is building aid, which goes toward paying off school building loans.` : ''}`;
   };
   const funding: Fact[] = schools.districts.flatMap(district => {
     const aid = both(district.sources, year => year.state_federal);
@@ -116,7 +132,9 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
 
   const taxShare = only && both(only.sources, year => shareOf(year.property_tax, year.total));
   const story = schoolStory({
-    town: name, since: thenLabel, students: schools.students, taxShare,
+    town: name, since: thenLabel, taxShare,
+    // Where students moving to or from schools in another state made the count rise or fall, it isn't said to have
+    students: outOfState?.hideChange ? null : schools.students,
     cost: (() => {
       const cost = only && both(only.cost, year => year.dollars);
       return cost && { then: calculateInflationAdjustedAmount(cost.then, schools.year - YEARS_BACK, schools.year), now: cost.now };
@@ -142,16 +160,15 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
     return { label, tip, cells: [`${mine.toFixed(1)}%`, `${theirs.toFixed(1)}%`, <Change key="difference" by={mine - theirs} points />] };
   };
   const stateCostTip = state.cost?.fromForm
-    ? `Calculated from districts' DOE-25 reports${state.missing ? `, all but ${state.missing} of them for the state average` : ''}. Not yet published by the state.` : null;
+    ? "Calculated from districts' DOE-25 reports. Not yet published by the state." : null;
   const fundingFacts = (district: DistrictYears): Fact[] => {
     const own = district.sources.now;
     return [
       ...(district.cost.now && state.cost ? [versus('Cost per Student', district.cost.now.dollars, state.cost.dollars, formatDollars, stateCostTip)] : []),
       ...(own && state.sources ? [
         portion('Funded by Property Taxes', own, sources => sources.property_tax, 'Includes SWEPT.'),
-        portion('Funded by State/Federal', own, sources => sources.state_federal, 'Not counting SWEPT.'),
-        portion('Funded by Tuition and Other', own, sources => sources.other, own.tuition > own.other / 2
-          ? `Mostly tuition from other towns that send students to ${district.name}'s schools.` : 'Tuition, fees, interest and gifts.'),
+        portion('Funded by State/Federal', own, sources => sources.state_federal, AID),
+        portion('Funded by Tuition and Other', own, sources => sources.other, otherMoney(own, district.name)),
       ] : []),
     ];
   };
@@ -164,7 +181,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
       : marketRate > stateTax.marketRate && propertyPerStudent < stateTax.valuePerStudent ? 'less' : null) : null;
   const rateTip = `At market value, so towns can be compared.${richer ? ` One reason ${name}'s is ${richer === 'more' ? 'lower' : 'higher'} is that it has ${richer} property to tax: about ${inMillions(propertyPerStudent!)} for each public school student, and the state has ${inMillions(stateTax!.valuePerStudent)}.` : ''}`;
   const stateTaxFacts: Fact[] = [
-    ...(stateHome ? [versus('Average Home Value', homeValue.value, stateHome.value, formatDollars, `From Zillow (Zillow Home Value Index), ${month(homeValue.month)}.`)] : []),
+    ...(stateHome ? [versus(wide ? 'Average Home Value (Zillow)' : 'Average Home Value', homeValue.value, stateHome.value, formatDollars, `From Zillow (Zillow Home Value Index), ${month(homeValue.month)}.`)] : []),
     ...(stateTax && market !== null && marketRate !== null ? [
       versus('Tax Rate per $1,000', marketRate, stateTax.marketRate, value => `$${value.toFixed(2)}`, rateTip),
       versus('Your Bill', bill.total, (market * stateTax.marketRate) / 1000, formatDollars, `What your home pays at ${name}'s rate, and what it would pay at the state average.`),
@@ -178,30 +195,19 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
   const teaching = spendingSections(rows).find(section => section.rows.some(row => row.key === 'teaching'));
   const assumptions = [
     paysFor === schoolYear
-      ? `Spending in each category is from the ${formatFiscalYear(reportYear)} school year, as reported to the state (DOE-25).`
-      : `${formatFiscalYear(town.tax_year + 1)} spending will be split the same way as ${formatFiscalYear(reportYear)}, the latest year reported to the state (DOE-25).`,
+      ? `Spending in each category is from the ${formatFiscalYear(spentIn)} school year, as reported to the state (DOE-25).`
+      : `${formatFiscalYear(town.tax_year + 1)} spending will be split the same way as ${formatFiscalYear(spentIn)}, the latest year reported to the state (DOE-25).`,
     'Property taxes pay for the same share of every category.',
     'School lunches, federal grants and money put into savings are not included.',
     ...(apart && teaching ? [`Most districts don't break out staff benefits, but ${apart.name} does, so its ${Math.round((100 * teaching.dollars) / bill.schools)}% for Students and Teaching looks low.`] : []),
   ];
+  // Phones have no list of assumptions, so they're a few sentences at the end
   const notes = [
-    ...(wide || !known ? [paysFor === schoolYear || !known ? `The ${town.tax_year} tax rate pays for the ${paysFor} school year.` : null] : [
-      paysFor === schoolYear ? `The ${town.tax_year} tax rate paid for the ${paysFor} school year.`
-        : `The ${town.tax_year} tax rate pays for the ${paysFor} school year, whose spending reports aren't in yet, so this uses ${schoolYear}'s.`,
-      'This assumes each tax dollar is spent like the rest of the school budget, which also gets state aid and other money.',
-      'School lunches, federal grants and money put into savings aren\'t included.',
-    ]),
-    bill.stateSchools > 0 ? 'SWEPT is the Statewide Education Property Tax: the state sets it, and towns send it to their own school districts.' : null,
-    ...(rowsState.length ? [
-      'State Average is the same amount spent as all of the state\'s school districts spend theirs. Districts don\'t all sort their costs the same way, so small differences may not mean much.',
-      stateSpending!.year < reportYear ? `The state's spending is from ${formatSchoolYear(stateSpending!.year)}, its latest.` : null,
-    ] : []),
-    ...(rowsThen.length ? [
-      `${since} is what this home's ${formatDollars(before!.schools)} of school taxes paid for then, ${formatDollars(schoolsThen!.dollars)} in ${town.tax_year}'s dollars. Prices have risen ${Math.round(100 * (inflate(1000) / 1000 - 1))}% since. Districts sometimes change how they sort their costs, so part of a big change in one line may be that.`,
-    ] : []),
-    ...behind.map(district => `${district.name}'s ${schoolYear} report isn't in yet, so its spending is from ${formatSchoolYear(district.year!)}.`),
-    stateTax && market !== null ? `Market values use the state's ${reportYear - 1} ratios of assessed to market value, its latest.` : null,
-  ].filter((note): note is string => note !== null);
+    paysFor === schoolYear ? `The ${town.tax_year} tax rate pays for the ${paysFor} school year.`
+      : `The ${town.tax_year} tax rate pays for the ${paysFor} school year, whose spending reports aren't in yet, so this uses ${schoolYear}'s.`,
+    'This assumes each tax dollar is spent like the rest of the school budget, which also gets state aid and other money.',
+    "School lunches, federal grants and money put into savings aren't included.",
+  ];
 
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', rowGap: wide ? 6 : 5 }}>
@@ -220,6 +226,9 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
             {name}&apos;s school taxes go to two districts: {listNames(districts.map(district => `${district.name} (${Math.round(100 * district.share)}%)`))}.
           </Typography>
         )}
+        {behind.map(district => (
+          <Typography key={district.district_id} sx={{ mb: 1.5 }}>{district.name}&apos;s {formatSchoolYear(reportYear)} report isn&apos;t in yet, so its spending is from {formatSchoolYear(district.year!)}.</Typography>
+        ))}
         {known ? <SpendingList rows={rows} total={bill.schools} wide={wide} /> : (
           <Typography>
             The site has no spending report for {listNames(missing.map(district => districtTitle(district.name)))}, so it can&apos;t show what the schools&apos; part pays for.
@@ -309,12 +318,11 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
         </Box>
       )}
 
-      <Box component="section" aria-label="Notes" sx={{ pt: 2, borderTop: `1px solid ${color.rule}` }}>
-        <Typography sx={{ ...noteSx, columns: '2 360px', columnGap: 5 }}>
-          {notes.join(' ')} Tax rates are from the NH Department of Revenue Administration{known ? `, ${stateHome ? '' : 'and '}spending is from the NH Department of Education` : ''}
-          {homeValue ? <>{known ? ', and' : ' and'} average home values are from <Link href="https://www.zillow.com/research/data/" target="_blank" rel="noopener">Zillow</Link> (Zillow Home Value Index, {month(homeValue.month)})</> : null}.
-        </Typography>
-      </Box>
+      {known && !wide && (
+        <Box component="section" aria-label="Notes" sx={{ pt: 2, borderTop: `1px solid ${color.rule}` }}>
+          <Typography sx={noteSx}>{notes.join(' ')}</Typography>
+        </Box>
+      )}
     </Box>
   );
 };

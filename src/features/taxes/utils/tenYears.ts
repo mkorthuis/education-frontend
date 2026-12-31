@@ -97,3 +97,38 @@ export const billStory = ({ town, since, bill, raised, added, schoolsRelyMore }:
     : '';
   return `We estimate your bill is ${percent(changed)} higher than in ${since} after inflation.${reason}`;
 };
+
+/** A district's money from neither taxes nor the state and federal governments, in dollars */
+export interface OtherMoney {
+  other: number;
+  tuition: number;
+  tuition_from_districts: number;
+  meal_sales: number;
+  interest: number;
+  gifts: number;
+}
+
+/**
+ * What "tuition and other" is for one district, from its own report: "Mostly tuition from other districts for students they
+ * send to Milan (66%). The rest includes interest (10%), school meal sales (8%) and gifts (8%)."
+ */
+export const otherMoney = (money: OtherMoney, district: string): string => {
+  if (money.other <= 0) return 'Tuition, school meal sales, interest and gifts.';
+  const parts = [
+    { name: `tuition from other districts for students they send to ${district}`, dollars: money.tuition_from_districts },
+    { name: 'tuition from families and others', dollars: money.tuition - money.tuition_from_districts },
+    { name: 'school meal sales', dollars: money.meal_sales },
+    { name: 'interest', dollars: money.interest },
+    { name: 'gifts', dollars: money.gifts },
+  ]
+    .map(({ name, dollars }) => ({ name, share: Math.round((100 * dollars) / money.other) }))
+    .filter(part => part.share >= 5)
+    .sort((a, b) => b.share - a.share);
+  const list = (some: typeof parts) => {
+    const said = some.map(part => `${part.name} (${part.share}%)`);
+    return said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}` : said.join('');
+  };
+  if (!parts.length) return 'Fees, rent, refunds and other small sources.';
+  if (parts[0].share > 50) return `Mostly ${list(parts.slice(0, 1))}.${parts.length > 1 ? ` The rest includes ${list(parts.slice(1))}.` : ''}`;
+  return `Includes ${list(parts)}.`;
+};

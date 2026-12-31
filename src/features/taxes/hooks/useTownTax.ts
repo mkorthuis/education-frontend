@@ -24,9 +24,14 @@ export interface RevenueSources {
   state_federal: number;
   /** Of the state's, its aid toward school building loans */
   building_aid: number;
-  /** Tuition from other districts, fees and interest */
+  /** Everything else: tuition, meals, interest, gifts, fees */
   other: number;
   tuition: number;
+  /** Of tuition, what other districts pay for the students they send */
+  tuition_from_districts: number;
+  meal_sales: number;
+  interest: number;
+  gifts: number;
   total: number;
 }
 
@@ -57,7 +62,7 @@ export interface SchoolYears {
   /** Public school students living in the town */
   students: ThenNow | null;
   districts: DistrictYears[];
-  state: { cost: CostPerStudent | null; sources: RevenueSources | null; missing: number };
+  state: { cost: CostPerStudent | null; sources: RevenueSources | null };
 }
 
 export interface TownTax {
@@ -130,7 +135,7 @@ const earlierSpending = async (town: TownTaxYear | undefined, types: EntryType[]
 };
 
 interface PerPupilRow { year: number; total: number | null }
-interface FormCostRow { year: number; total: number; adm_total?: number; districts_missing?: string[] }
+interface FormCostRow { year: number; total: number; adm_total?: number }
 
 /** A year's cost per student: the state's own figure, or the one from the DOE-25 forms until it's out */
 const costPerStudent = (published: PerPupilRow[] | null, forms: FormCostRow[] | null, year: number): CostPerStudent | null => {
@@ -164,11 +169,10 @@ const schoolYears = async (townId: number, districts: TaxDistrict[], year: numbe
       };
     })),
   ]);
-  const stateCost = costPerStudent(stateCosts, stateFormCosts, year);
   return {
     year, districts: ofDistricts,
     students: then > 0 && now > 0 ? { then, now } : null,
-    state: { cost: stateCost, sources: stateSources?.[0] ?? null, missing: stateCost?.fromForm ? stateFormCosts?.[0]?.districts_missing?.length ?? 0 : 0 },
+    state: { cost: costPerStudent(stateCosts, stateFormCosts, year), sources: stateSources?.[0] ?? null },
   };
 };
 

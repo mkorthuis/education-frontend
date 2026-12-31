@@ -8,7 +8,7 @@ import { enrollmentApi } from '@/services/api/endpoints/enrollments';
 import { financeApi } from '@/services/api/endpoints/finances';
 import PropertyTaxes from '../pages/PropertyTaxes';
 import { addedProperty, billHistory, combinedSpending, generalFundShares, roundToTotal, schoolDollars, spendingSections, stateTaxAverage, taxBill, taxDistricts, taxesRaised, TownTaxYear, typicalAssessed, withNewestRates } from '../utils/taxDollars';
-import { billStory, change, compactDollars, schoolStory } from '../utils/tenYears';
+import { billStory, change, compactDollars, otherMoney, schoolStory } from '../utils/tenYears';
 
 const type = (id: number, account: string, name: string, superCategory = 'General Fund - Elementary Expenditures') => ({
   id, name, page: '', line: '', account_no: account, category: { id: 1, name: '', super_category: { id: 1, name: superCategory } },
@@ -156,6 +156,15 @@ describe('The ten-year story', () => {
     expect(schoolStory({ ...facts, students: null, cost: null, taxShare: null })).toBe('');
   });
 
+  it("says what a district's other money is from its own report", () => {
+    const milan = { other: 411130, tuition: 271126, tuition_from_districts: 271126, meal_sales: 33659, interest: 42278, gifts: 32212 };
+    expect(otherMoney(milan, 'Milan')).toBe('Mostly tuition from other districts for students they send to Milan (66%). The rest includes interest (10%), school meal sales (8%) and gifts (8%).');
+    expect(otherMoney({ ...milan, tuition_from_districts: 0 }, 'New Castle')).toMatch(/^Mostly tuition from families and others \(66%\)\./);
+    expect(otherMoney({ other: 100, tuition: 0, tuition_from_districts: 0, meal_sales: 45, interest: 30, gifts: 2 }, 'Bow')).toBe('Includes school meal sales (45%) and interest (30%).');
+    expect(otherMoney({ other: 100, tuition: 100, tuition_from_districts: 100, meal_sales: 0, interest: 0, gifts: 0 }, 'Conway')).toBe('Mostly tuition from other districts for students they send to Conway (100%).');
+    expect(otherMoney({ other: 100, tuition: 0, tuition_from_districts: 0, meal_sales: 0, interest: 0, gifts: 0 }, 'Bow')).toBe('Fees, rent, refunds and other small sources.');
+  });
+
   it("gives a reason for the bill only where the town's figures show it", () => {
     const bill = { town: 'Conway', since: 2016, bill: { then: 5108, now: 4892 }, raised: { then: 38.2, now: 41.5 }, added: 0.139, schoolsRelyMore: true };
     expect(billStory(bill)).toBe('Even so, we estimate your bill is 4% lower than in 2016 after inflation. Conway has about 14% more property to tax, so the cost is spread wider.');
@@ -182,7 +191,7 @@ const rates = (...rows: TownTaxYear[]) => async ({ town_id, year }: { town_id?: 
 
 // The first renders can take more than the default waits while the rest of the suite runs
 const SLOW = { timeout: 8000 };
-const SOURCES = (year: number, property_tax: number, state_federal: number, other: number, building_aid = 0) => ({ year, property_tax, state_federal, other, building_aid, tuition: other, total: property_tax + state_federal + other });
+const SOURCES = (year: number, property_tax: number, state_federal: number, other: number, building_aid = 0) => ({ year, property_tax, state_federal, other, building_aid, tuition: other, tuition_from_districts: other, meal_sales: 0, interest: 0, gifts: 0, total: property_tax + state_federal + other });
 // Phones get a shorter page: a wide screen is asked for
 const screenIs = (wide: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({
   matches: wide, media: query, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
@@ -203,7 +212,7 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     vi.spyOn(financeApi, 'getPerPupilExpendituresForDistrict').mockResolvedValue([{ year: 2025, total: 26469 }, { year: 2016, total: 15527 }]);
     vi.spyOn(financeApi, 'getPerPupilExpendituresForState').mockResolvedValue([]);
     vi.spyOn(financeApi, 'getFormCostPerPupilForDistrict').mockResolvedValue([{ year: 2026, total: 28329.77, adm_total: 1319.31 }]);
-    vi.spyOn(financeApi, 'getFormCostPerPupilForState').mockResolvedValue([{ year: 2026, total: 23811.64, districts_missing: ['Claremont', 'Hill', 'Unity'] }]);
+    vi.spyOn(financeApi, 'getFormCostPerPupilForState').mockResolvedValue([{ year: 2026, total: 23811.64 }]);
     vi.spyOn(financeApi, 'getDistrictRevenueSources').mockResolvedValue([SOURCES(2016, 16.6e6, 6.65e6, 10.4e6, 1.06e6), SOURCES(2026, 27.3e6, 4.36e6, 12e6)]);
     vi.spyOn(financeApi, 'getStateRevenueSources').mockResolvedValue([SOURCES(2026, 72.2e6, 22.4e6, 5.4e6)]);
     vi.spyOn(financeApi, 'getTownHomeValues').mockResolvedValue([{ month: '2026-11-30', value: 445445 }]);
@@ -248,8 +257,10 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     expect(rowsOf(changed.getByRole('table', { name: 'School Spending Changes' })).slice(1)).toEqual([
       'Students and Teaching$2,445$2,798↑ up 14%', 'Teaching$1,630$1,975↑ up 21%', 'Special Education$815$823↑ up 1%', 'Buildings and Buses$815$494↓ down 39%', 'Buildings$815$494↓ down 39%', 'Total$3,260$3,292↑ up 1%',
     ]);
+    await userEvent.hover(changed.getByText('Students Living in Conway'));
+    expect(await screen.findByText("Public school students in kindergarten through grade 12 who live in Conway, including those at charter schools and at schools in other towns. It leaves out preschool, private school and home-schooled students, and students from other towns. Cost per Student is based on all 1,319 students in Conway's schools, including those from other towns.")).toBeInTheDocument();
     await userEvent.hover(changed.getByText('State/Federal (Excl. SWEPT)'));
-    expect(await screen.findByText('About $1.1M of the drop is state building aid, which goes toward paying off school building loans.')).toBeInTheDocument();
+    expect(await screen.findByText(/^State money is mostly adequacy aid, .* SWEPT is counted with property taxes\. About \$1\.1M of the drop here is building aid, which goes toward paying off school building loans\.$/)).toBeInTheDocument();
   });
 
   it("compares the town with the state: its funding, the home's taxes and the same money split as the state's districts split theirs", async () => {
@@ -260,12 +271,25 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     ]);
     // $500,000 of market value at $17.308 per $1,000
     expect(rowsOf(state.getByRole('table', { name: 'Your Property Tax' })).slice(1)).toEqual([
-      'Average Home Value$445,445$501,325↓ down 11%', 'Tax Rate per $1,000$9.23$17.31↓ down 47%', 'Your Bill$4,616$8,654↓ down 47%', expect.stringMatching(/^For Schools\$3,292\$4,57\d↓ down 28%$/),
+      'Average Home Value (Zillow)$445,445$501,325↓ down 11%', 'Tax Rate per $1,000$9.23$17.31↓ down 47%', 'Your Bill$4,616$8,654↓ down 47%', expect.stringMatching(/^For Schools\$3,292\$4,57\d↓ down 28%$/),
     ]);
     expect(rowsOf(state.getByRole('table', { name: 'School Spending Differences' })).slice(-1)).toEqual(['Total$3,292$3,292Same']);
     await userEvent.hover(state.getByText('Tax Rate per $1,000'));
     expect(await screen.findByText("At market value, so towns can be compared. One reason Conway's is lower is that it has more property to tax: about $4.0 million for each public school student, and the state has $2.0 million.")).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Zillow' })).toHaveAttribute('href', 'https://www.zillow.com/research/data/');
+    await userEvent.hover(state.getByText('Average Home Value (Zillow)'));
+    expect(await screen.findByText('From Zillow (Zillow Home Value Index), November 2026.')).toBeInTheDocument();
+    // The notes are a phone's, which has no list of assumptions
+    expect(screen.queryByRole('region', { name: 'Notes' })).not.toBeInTheDocument();
+  });
+
+  it("doesn't call a town's students up or down where some go to school in another state", async () => {
+    vi.mocked(financeApi.getTownPropertyTax).mockImplementation(rates(taxYear({ district_id: 463, district_name: 'Rollinsford' })));
+    show('/property-taxes?town=113&home=400000');
+    const changed = within(await screen.findByRole('region', { name: "What's Changed Over 10 Years?" }, SLOW));
+    expect(cellsOf(changed.getByRole('table', { name: 'Student Population Changes' }))[1]).toEqual(['1,322', '1,022', '–No comparison', '–No comparison']);
+    expect(changed.queryByText(/fewer students/)).not.toBeInTheDocument();
+    await userEvent.hover(changed.getByText('Students Living in Conway'));
+    expect(await screen.findByText(/Students attending Maine schools aren't included in NH DOE's enrollment report\./)).toBeInTheDocument();
   });
 
   it('is shorter on a phone: spending by size, without the assumptions or the actual dollars', async () => {
@@ -275,8 +299,9 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     expect(spending.queryByRole('table')).not.toBeInTheDocument();
     expect(spending.getAllByRole('listitem').slice(0, 4).map(row => row.textContent)).toEqual(['Teaching$1,975', 'Special Education$823', 'Buildings$494', 'Total$3,292']);
     expect(screen.queryByText('Key Assumptions')).not.toBeInTheDocument();
+    expect(screen.getByText('Average Home Value')).toBeInTheDocument();
     expect(screen.queryByText(/In actual dollars/)).not.toBeInTheDocument();
-    expect(screen.getByText(/School lunches, federal grants and money put into savings aren't included\./)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Notes' })).toHaveTextContent(/^The 2025 tax rate pays for the 2025-26 school year\. .*School lunches, federal grants and money put into savings aren't included\.$/);
     expect(screen.getByText(/we estimate your bill is 6% lower than in 2015 after inflation\./)).toBeInTheDocument();
   });
 
@@ -316,7 +341,8 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     const missing = Object.assign(new Error('missing'), { response: { status: 404 } });
     vi.mocked(financeApi.getFinanceData).mockReset().mockImplementation(async ({ year }: any) => { if (year !== '2025') throw missing; return [report(2025, { 1: 60, 2: 40 })]; });
     show('/property-taxes?town=113&home=400000');
-    expect(await screen.findByText(/Conway's 2025-26 report isn't in yet, so its spending is from 2024-25\./, {}, SLOW)).toBeInTheDocument();
+    expect(await screen.findByText("Conway's 2025-26 report isn't in yet, so its spending is from 2024-25.", {}, SLOW)).toBeInTheDocument();
+    expect(screen.getByText('25/26 spending will be split the same way as 24/25, the latest year reported to the state (DOE-25).')).toBeInTheDocument();
     cleanup();
 
     vi.mocked(financeApi.getFinanceData).mockReset().mockRejectedValue(missing);
