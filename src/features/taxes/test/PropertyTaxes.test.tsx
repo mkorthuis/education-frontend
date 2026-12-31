@@ -6,7 +6,7 @@ import { BrowserRouter, useLocation } from 'react-router-dom';
 import { store } from '@/store/store';
 import { financeApi } from '@/services/api/endpoints/finances';
 import PropertyTaxes from '../pages/PropertyTaxes';
-import { billHistory, combinedSpending, generalFundShares, roundToTotal, schoolDollars, stateTaxAverage, taxBill, taxDistricts, TownTaxYear, withNewestRates } from '../utils/taxDollars';
+import { billHistory, combinedSpending, generalFundShares, roundToTotal, schoolDollars, stateTaxAverage, taxBill, taxDistricts, TownTaxYear, typicalAssessed, withNewestRates } from '../utils/taxDollars';
 
 const type = (id: number, account: string, name: string, superCategory = 'General Fund - Elementary Expenditures') => ({
   id, name, page: '', line: '', account_no: account, category: { id: 1, name: '', super_category: { id: 1, name: superCategory } },
@@ -21,9 +21,9 @@ const report = (year: number, values: Record<number, number>) => ({
   doe_form: { year }, expenditures: Object.entries(values).map(([id, value]) => ({ entry_type_id: Number(id), value })),
 });
 // Conway's 2025 rates
-const CONWAY = { municipal_rate: 2.5, county_rate: 0.81, local_education_rate: 7.12, state_education_rate: 1.11, total_rate: 11.54, assessed_valuation_with_utilities: 2000e6 };
+const CONWAY = { municipal_rate: 2.5, county_rate: 0.81, local_education_rate: 7.12, state_education_rate: 1.11, total_rate: 11.54, assessed_valuation: 2000e6 };
 // Ten years before: half the value in town, so a home assessed at half as much, and a higher rate
-const CONWAY_2015 = { municipal_rate: 5, county_rate: 1, local_education_rate: 9.5, state_education_rate: 2.5, total_rate: 18, assessed_valuation_with_utilities: 1000e6 };
+const CONWAY_2015 = { municipal_rate: 5, county_rate: 1, local_education_rate: 9.5, state_education_rate: 2.5, total_rate: 18, assessed_valuation: 1000e6 };
 const taxYear = (overrides: Partial<TownTaxYear> = {}): TownTaxYear => ({
   town_id: 113, town_name: 'Conway', tax_year: 2025, district_id: 113, district_name: 'Conway', dra: CONWAY,
   doe: { cooperative_district_id: null, cooperative_district_name: null, local_education_tax: 1000, cooperative_shares: [] }, ...overrides,
@@ -32,7 +32,7 @@ const taxYear = (overrides: Partial<TownTaxYear> = {}): TownTaxYear => ({
 // Two towns: Conway's rates, assessed at 80% of market value, where 100 homeowners live; and $20 per $1,000, half of it for
 // schools, at full value, where 300 do. Conway has far more property, which doesn't count for more
 const PEOPLE = (households: number, value: number, students: number) => ({ households, owner_occupied_pct: 50, equalized_valuation: value, resident_students: students });
-const TOWN = { town_id: 113, name: 'Conway', districts: ['Conway'], ...CONWAY, equalization_ratio: 80, median_home_value: 400000, ...PEOPLE(200, 4000e6, 1000) };
+const TOWN = { town_id: 113, name: 'Conway', districts: ['Conway'], ...CONWAY, equalization_ratio: 80, median_home_value: 400000, acs_release: '2020-2024', ...PEOPLE(200, 4000e6, 1000) };
 const OTHER_TOWN = { ...TOWN, town_id: 1, name: 'Berlin', municipal_rate: 8, county_rate: 2, local_education_rate: 9, state_education_rate: 1, total_rate: 20, equalization_ratio: 100, ...PEOPLE(600, 1000e6, 1500) };
 // Part of a town the DOE counts apart: neither listed nor counted twice
 const PART = { ...OTHER_TOWN, town_id: 2, name: 'Penacook', part_of: 'Concord' };
@@ -71,15 +71,26 @@ describe('Tax dollars', () => {
   });
 
   it("puts next year's rates on the towns that have them, moving the assessment ratio where a town revalued", () => {
-    const year = (tax_year: number, town_id: number, value: number) => taxYear({ town_id, tax_year, dra: { ...CONWAY_2015, assessed_valuation_with_utilities: value } });
+    const year = (tax_year: number, town_id: number, value: number) => taxYear({ town_id, tax_year, dra: { ...CONWAY_2015, assessed_valuation: value } });
     const [conway, berlin, penacook] = withNewestRates([TOWN, OTHER_TOWN, PART], 2025, [year(2025, 113, 2000e6), year(2026, 113, 2500e6), year(2025, 1, 1000e6), year(2026, 1, 1020e6)]);
     expect([conway.tax_year, conway.total_rate, conway.revalued, conway.equalization_ratio]).toEqual([2026, 18, true, 100]);
     expect([berlin.tax_year, berlin.revalued, berlin.equalization_ratio]).toEqual([2026, false, 100]);
+    // New building counts as more property for each student; a revaluation doesn't
+    expect([conway.equalized_valuation, berlin.equalized_valuation]).toEqual([4000e6, 1020e6]);
     expect(penacook).toEqual({ ...PART, tax_year: 2025, revalued: false });
   });
 
+  it("figures a typical home's newest assessed value from the survey's middle year, through the revaluations since", () => {
+    const year = (tax_year: number, value: number, equalization_ratio: number | null) => taxYear({ tax_year, dra: { ...CONWAY, assessed_valuation: value, equalization_ratio } });
+    const years = [year(2022, 1000e6, 60), year(2023, 1500e6, 95), year(2024, 1530e6, 85), year(2025, 1540e6, 80), year(2026, 1550e6, null)];
+    // $400,000 at 60%, then up by half
+    expect(typicalAssessed(TOWN, years, 2026)).toBe(360000);
+    expect(typicalAssessed(TOWN, years, 2022)).toBe(240000);
+    expect(typicalAssessed(TOWN, years.slice(1), 2026)).toBeNull();
+  });
+
   it('follows one home back through revaluations, but not through ordinary growth in the town', () => {
-    const year = (tax_year: number, value: number | null, dra = {}) => taxYear({ tax_year, dra: { ...CONWAY, ...dra, assessed_valuation_with_utilities: value } });
+    const year = (tax_year: number, value: number | null, dra = {}) => taxYear({ tax_year, dra: { ...CONWAY, ...dra, assessed_valuation: value } });
     const history = billHistory([
       year(2026, 9000e6), year(2025, 2000e6), year(2024, 1960e6), year(2023, 980e6, { municipal_rate: 5 }), taxYear({ tax_year: 2022, dra: null }), year(2021, 970e6), year(2020, null), year(2019, 960e6),
     ], 2025, 400000);
@@ -170,7 +181,7 @@ describe('Where Do Your Property Taxes Go?', { timeout: 20000 }, () => {
   it("uses the newest tax rate with the last year's districts and spending reports, and says so", async () => {
     // Up to $12.23, with the town's value up 25%, a revaluation; the DOE's figures come later
     const next = taxYear({ tax_year: 2026, district_id: null, district_name: null, doe: null,
-      dra: { municipal_rate: 3.52, county_rate: 0.93, local_education_rate: 6.63, state_education_rate: 1.15, total_rate: 12.23, assessed_valuation_with_utilities: 2500e6 } });
+      dra: { municipal_rate: 3.52, county_rate: 0.93, local_education_rate: 6.63, state_education_rate: 1.15, total_rate: 12.23, assessed_valuation: 2500e6 } });
     vi.mocked(financeApi.getTownPropertyTax).mockImplementation(rates(taxYear(), next, taxYear({ town_id: 1, town_name: 'Berlin' })));
     show('/property-taxes?town=113&home=400000');
     expect(await screen.findByRole('heading', { name: 'Your 2026 Property Tax: $4,892' }, SLOW)).toBeInTheDocument();
@@ -187,12 +198,14 @@ describe('Where Do Your Property Taxes Go?', { timeout: 20000 }, () => {
   });
 
   it("starts at the town's typical home, and lists only whole towns", async () => {
+    vi.mocked(financeApi.getTownPropertyTax).mockImplementation(rates(taxYear({ tax_year: 2022, dra: { ...CONWAY, equalization_ratio: 75 } }), taxYear()));
     show('/property-taxes');
     expect(await screen.findByText('Pick Your Town to See Where Your Taxes Go.', {}, SLOW)).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText('Town'));
     expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['Conway', 'Berlin']);
     await userEvent.click(screen.getByRole('option', { name: 'Conway' }));
-    await waitFor(() => expect(screen.getByLabelText('Home Value (Assessed)')).not.toHaveValue(''));
+    await waitFor(() => expect(screen.getByLabelText('Home Value (Assessed)')).toHaveValue('300,000'), SLOW);
+    expect(screen.getByText(/A typical home in Conway was assessed at about \$300,000 in 2025, by our estimate\./)).toBeInTheDocument();
   });
 
   it("uses the year before's spending when a report isn't in, and says so; without one, shows only the bill", async () => {

@@ -196,6 +196,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
           {known && withEarlier && ` ${earlierYear} is what this home's ${formatDollars(earlierBill!.schools)} of school taxes paid for then, in that year's dollars. Prices have risen ${Math.round(100 * (calculateInflationAdjustedAmount(1, earlierBill!.year, town.tax_year) - 1))}% since. Districts sometimes change how they sort their costs, so part of a big change in one line may be that.`}
           {known && stateSpending && !withEarlier && ' State Average is the same amount spent as all of the state\'s school districts spend theirs. Districts don\'t all sort their costs the same way, so small differences may not mean much.'}
           {behind.map(district => ` ${district.name}'s ${schoolYear} report isn't in yet, so its spending is from ${formatSchoolYear(district.year!)}.`)}
+          {stateTax && market !== null && ` Market values use the state's ${reportYear - 1} ratios of assessed to market value, its latest.`}
           {' '}Tax rates are from the NH Department of Revenue Administration{known ? ', and spending is from the NH Department of Education' : ''}.
         </Typography>
         {districts.some(district => district.spending) && (

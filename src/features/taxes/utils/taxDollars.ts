@@ -19,7 +19,12 @@ export interface TownTaxYear {
   tax_year: number;
   district_id: number | null;
   district_name: string | null;
-  dra: (TaxRates & { assessed_valuation_with_utilities: number | null }) | null;
+  dra: (TaxRates & {
+    /** The town's total assessed value, without utilities' property: a dam's or power plant's value says nothing of homes' */
+    assessed_valuation: number | null;
+    /** Assessments as a percent of market value; the state publishes a year's the next spring */
+    equalization_ratio?: number | null;
+  }) | null;
   doe: {
     cooperative_district_id: number | null;
     cooperative_district_name: string | null;
@@ -148,11 +153,30 @@ export interface BillYear extends TaxBill {
 // A town's total assessed value grows a few percent a year with new building; more than this is a revaluation
 const REVALUED = 0.05;
 
+/** What a town's revaluation multiplied its homes' assessed values by, from its total before and after; 1 without one */
+const revaluation = (before: number | null | undefined, after: number | null | undefined): number =>
+  (before && after && Math.abs(after / before - 1) > REVALUED ? after / before : 1);
+
+/**
+ * A typical home's assessed value in `taxYear`: the Census's median home value at the town's assessment level in the
+ * middle year of its five-year survey, followed through the revaluations since. (At today's level it would come out
+ * about a fifth low: home prices have risen since the survey.) Checked against nine places' own figures.
+ */
+export const typicalAssessed = (town: { median_home_value: number | null; acs_release: string | null }, years: TownTaxYear[], taxYear: number): number | null => {
+  const survey = Number(town.acs_release?.split('-')[1]) - 2;
+  const dra = new Map(years.map(entry => [entry.tax_year, entry.dra]));
+  const level = dra.get(survey)?.equalization_ratio;
+  if (!town.median_home_value || !level) return null;
+  let value = (town.median_home_value * level) / 100;
+  for (let year = survey + 1; year <= taxYear; year += 1) value *= revaluation(dra.get(year - 1)?.assessed_valuation, dra.get(year)?.assessed_valuation);
+  return Math.round(value / 1000) * 1000;
+};
+
 /**
  * The same home's bill in each year on file, oldest first. Its assessed value stays the same between revaluations;
  * where the town's total value jumped or fell, the home's is taken back by as much. (Today's value at an old rate
- * would be far off: a town's rate drops when its values go up.) Stops at a year without the town's total value, as 2014
- * is, since the home can't be followed past it.
+ * would be far off: a town's rate drops when its values go up.) Stops at a year without the town's total
+ * value, since the home can't be followed past it.
  */
 export const billHistory = (years: TownTaxYear[], taxYear: number, assessed: number): BillYear[] => {
   const newestFirst = years.filter(entry => entry.dra && entry.tax_year <= taxYear).sort((a, b) => b.tax_year - a.tax_year);
@@ -160,9 +184,9 @@ export const billHistory = (years: TownTaxYear[], taxYear: number, assessed: num
   let value = assessed;
   let later: number | null = null;
   for (const { tax_year, dra } of newestFirst) {
-    const total = dra!.assessed_valuation_with_utilities;
+    const total = dra!.assessed_valuation;
     if (!total) break;
-    if (later && Math.abs(later / total - 1) > REVALUED) value *= total / later;
+    value /= revaluation(total, later);
     later = total;
     history.unshift({ year: tax_year, ...taxBill(dra!, value) });
   }
@@ -190,13 +214,16 @@ export const withNewestRates = <T extends RatedTown & { town_id: number; total_r
   return towns.map(town => {
     const dra = newest.get(town.town_id);
     if (!dra) return { ...town, tax_year: taxYear, revalued: false };
-    const change = (dra.assessed_valuation_with_utilities || 1) / (before.get(town.town_id)?.assessed_valuation_with_utilities || dra.assessed_valuation_with_utilities || 1);
-    const revalued = Math.abs(change - 1) > REVALUED;
+    const was = before.get(town.town_id)?.assessed_valuation;
+    const change = was && dra.assessed_valuation ? dra.assessed_valuation / was : 1;
+    const revalued = revaluation(was, dra.assessed_valuation) !== 1;
     return {
       ...town, tax_year: taxYear + 1, revalued,
       municipal_rate: dra.municipal_rate, county_rate: dra.county_rate, total_rate: dra.total_rate,
       local_education_rate: dra.local_education_rate, state_education_rate: dra.state_education_rate,
       equalization_ratio: revalued && town.equalization_ratio ? town.equalization_ratio * change : town.equalization_ratio,
+      // The newest total, at market value: new building since, but not a revaluation, which adds no property
+      equalized_valuation: revalued ? town.equalized_valuation : town.equalized_valuation * change,
     };
   });
 };

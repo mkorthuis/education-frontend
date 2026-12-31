@@ -7,13 +7,12 @@ import LoadErrorAlert from '@/components/ui/LoadErrorAlert';
 import StatePage from '@/features/state/components/StatePage';
 import { formatAmount, parseAmount } from '@/features/state/components/share/ShareControls';
 import { useStateShareModel } from '@/features/state/hooks/useStateShareModel';
-import { typicalHome } from '@/features/state/utils/stateShareModel';
 import { formatSchoolYear } from '@/features/state/utils/stateMetrics';
 import TaxControls from '../components/TaxControls';
 import TaxResults from '../components/TaxResults';
 import { useNewestRates } from '../hooks/useNewestRates';
 import { useTownTax } from '../hooks/useTownTax';
-import { stateTaxAverage, valuePerStudent } from '../utils/taxDollars';
+import { stateTaxAverage, typicalAssessed, valuePerStudent } from '../utils/taxDollars';
 
 // Where a home's property tax goes: pick a town and a home's assessed value, and see how much goes to schools,
 // the town and the county, then what the schools' part pays for. It uses each town's newest tax rate with the newest
@@ -43,6 +42,8 @@ const PropertyTaxes: React.FC = () => {
   // What the average homeowner in the state pays
   const stateTax = useMemo(() => (dated ? stateTaxAverage(dated) : null), [dated]);
   const tax = useTownTax(town?.town_id ?? null, taxYear);
+  const loaded = town && tax.data?.town.town_id === town.town_id ? tax.data : null;
+  const typical = useMemo(() => (town && loaded ? typicalAssessed(town, loaded.years, loaded.town.tax_year) : null), [town, loaded]);
 
   // Changes the link in place, only when it would change (each change counts as a page view)
   const write = useCallback((changes: Record<string, string | null>) => {
@@ -56,19 +57,19 @@ const PropertyTaxes: React.FC = () => {
   const [homeValue, setHomeValue] = useState(() => formatAmount(Number(params.get('home'))));
   const fromLink = useRef(true);
   useEffect(() => {
-    if (!town) return;
+    if (!loaded) return;
     const keep = fromLink.current;
     fromLink.current = false;
-    setHomeValue(current => (keep && current ? current : formatAmount(typicalHome(town) ?? FALLBACK_HOME)));
-  }, [town?.town_id]);
+    setHomeValue(current => (keep && current ? current : formatAmount(typical ?? FALLBACK_HOME)));
+  }, [loaded?.town.town_id]);
   useEffect(() => {
-    if (!town) return undefined;
+    if (!loaded) return undefined;
     const timer = window.setTimeout(() => write({ home: parseAmount(homeValue)?.toString() ?? null }), LINK_DELAY);
     return () => window.clearTimeout(timer);
-  }, [homeValue, town?.town_id, write]);
+  }, [homeValue, loaded?.town.town_id, write]);
 
   const assessed = parseAmount(homeValue);
-  const prompt = !town ? 'Pick Your Town to See Where Your Taxes Go.' : !assessed ? "Enter Your Home's Assessed Value." : null;
+  const prompt = !town ? 'Pick Your Town to See Where Your Taxes Go.' : loaded && !assessed ? "Enter Your Home's Assessed Value." : null;
 
   return (
     <StatePage
@@ -93,7 +94,7 @@ const PropertyTaxes: React.FC = () => {
             onTown={next => write({ town: next ? String(next.town_id) : null })}
             homeValue={homeValue}
             onHomeValue={setHomeValue}
-            taxYear={taxYear ?? 0}
+            typical={typical}
           />
         </Box>
         <Box sx={{ minWidth: 0 }}>
@@ -103,8 +104,8 @@ const PropertyTaxes: React.FC = () => {
             </Box>
           ) : tax.status === 'failed' ? (
             <LoadErrorAlert message={`${town!.name}'s taxes couldn't be loaded.`} onRetry={tax.retry} />
-          ) : tax.data && tax.data.town.town_id === town!.town_id ? (
-            <TaxResults data={tax.data} assessed={assessed!} newestYear={newestYear} stateTax={stateTax} assessmentRatio={town!.equalization_ratio} propertyPerStudent={valuePerStudent(town!)} />
+          ) : loaded ? (
+            <TaxResults data={loaded} assessed={assessed!} newestYear={newestYear} stateTax={stateTax} assessmentRatio={town!.equalization_ratio} propertyPerStudent={valuePerStudent(town!)} />
           ) : (
             <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}><CircularProgress aria-label="Loading" /></Box>
           )}
