@@ -15,7 +15,7 @@ import PlaceAsk from '../PlaceAsk';
 
 vi.mock('@/services/api/endpoints/ask', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/services/api/endpoints/ask')>();
-  return { ...original, askApi: { ask: vi.fn(), conversation: vi.fn() } };
+  return { ...original, askApi: { ask: vi.fn(), conversation: vi.fn(), moreTimeLeft: vi.fn() } };
 });
 // The home page's place search loads these
 vi.mock('@/services/api/endpoints/locations', () => ({
@@ -27,6 +27,7 @@ vi.mock('@/services/api/endpoints/locations', () => ({
 }));
 const ask = vi.mocked(askApi.ask);
 const conversation = vi.mocked(askApi.conversation);
+const moreTimeLeft = vi.mocked(askApi.moreTimeLeft);
 
 const answer = (overrides: Partial<AskAnswer> = {}): AskAnswer => ({
   status: 'answered',
@@ -584,11 +585,76 @@ describe('Home page', () => {
 
 const CONCORD: AskPlace = { kind: 'district', id: 111 };
 
+describe('Take More Time\'s daily limit', () => {
+  beforeEach(() => {
+    ask.mockReset();
+    store.dispatch(clearTurns());
+    store.dispatch(setMoreTime(false));
+  });
+
+  it('hides the switch once the day\'s answers are used, and brings it back when there are more', async () => {
+    moreTimeLeft.mockResolvedValue(true);
+    ask.mockResolvedValue(answer({ follow_ups: [] }));
+    const { unmount } = renderAt('/ask');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Take More Time' }));
+    // This one is the day's last
+    moreTimeLeft.mockResolvedValue(false);
+    await fillAndAsk('How does Concord compare with the state?');
+    expect(ask).toHaveBeenLastCalledWith('How does Concord compare with the state?', [], expect.anything(), true, expect.any(Function), null, null);
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Take More Time' })).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'About Take More Time' })).not.toBeInTheDocument();
+    // The next question is asked the usual way
+    await fillAndAsk('And Bedford?');
+    await waitFor(() => expect(ask).toHaveBeenCalledTimes(2));
+    expect(ask.mock.calls[1][3]).toBe(false);
+    unmount();
+
+    moreTimeLeft.mockResolvedValue(true);
+    renderAt('/ask');
+    expect(await screen.findByRole('checkbox', { name: 'Take More Time' })).not.toBeChecked();
+  });
+
+  it('keeps the switch when the server can\'t say', async () => {
+    moreTimeLeft.mockRejectedValue(httpError(500));
+    renderAt('/ask');
+    await waitFor(() => expect(moreTimeLeft).toHaveBeenCalled());
+    expect(screen.getByRole('checkbox', { name: 'Take More Time' })).toBeInTheDocument();
+  });
+});
+
 describe('Asking from a district or school page', () => {
   beforeEach(() => {
     ask.mockReset();
     store.dispatch(clearTurns());
     store.dispatch(setMoreTime(false));
+  });
+
+  it('opens a ready question\'s saved answer at once, without asking it again', async () => {
+    const londonderry: AskPlace = { kind: 'district', id: 319 };
+    const question = /^How much does Hooksett pay for its students to attend Londonderry High School/;
+    conversation.mockReset().mockResolvedValue([{
+      share_id: '4iZoC4bPr1', question: 'How much does Hooksett pay for its students to attend Londonderry High School, and how does that compare with what each student costs?',
+      deep: false, place: londonderry, asked_on: '2026-12-30', answer: answer({ answer: ['Hooksett pays a base tuition.'] }),
+    }]);
+    renderAt('/district/319/ask');
+    await userEvent.click(await screen.findByRole('button', { name: question }));
+    expect(await screen.findByText('Hooksett pays a base tuition.')).toBeInTheDocument();
+    expect(conversation.mock.calls[0][0]).toBe('4iZoC4bPr1');
+    expect(ask).not.toHaveBeenCalled();
+    expect(screen.getByText('Address: /district/319/ask/4iZoC4bPr1')).toBeInTheDocument();
+  });
+
+  it('has ready questions only for real districts, each with an answer\'s link', async () => {
+    const { default: ready } = await import('../readyQuestions.json');
+    Object.entries(ready).forEach(([districtId, questions]) => {
+      expect(districtId).toMatch(/^\d+$/);
+      expect(questions.length).toBeGreaterThan(0);
+      questions.forEach(({ question, chat }) => {
+        expect(question).toMatch(/\?$/);
+        expect(chat).toMatch(/^[A-Za-z0-9]{1,16}$/);
+      });
+      expect(new Set(questions.map(({ question }) => question)).size).toBe(questions.length);
+    });
   });
 
   it("asks its own page's questions about the district, follow-ups too, and keeps them to that page", async () => {

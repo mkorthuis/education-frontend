@@ -47,6 +47,8 @@ export interface AskState {
   turns: AskTurn[];
   /** Whether the next question is asked taking more time */
   moreTime: boolean;
+  /** Whether Take More Time has any of today's answers left; assumed so until the server says it hasn't */
+  moreTimeLeft: boolean;
   /** A shared conversation being loaded, or that couldn't be; none once it's on the page */
   shared: AskSharedLoad | null;
 }
@@ -73,7 +75,7 @@ export interface AskRequest {
   parent?: string | null;
 }
 
-const initialState: AskState = { draft: '', turns: [], moreTime: false, shared: null };
+const initialState: AskState = { draft: '', turns: [], moreTime: false, moreTimeLeft: true, shared: null };
 
 const samePlace = (a: AskPlace | null, b: AskPlace | null) => a?.kind === b?.kind && a?.id === b?.id;
 
@@ -128,6 +130,9 @@ export const askQuestion = createAsyncThunk<AskAnswer, AskRequest, { rejectValue
     }
   }
 );
+
+/** Asks the server whether Take More Time has any of today's answers left */
+export const checkMoreTime = createAsyncThunk('ask/checkMoreTime', () => askApi.moreTimeLeft());
 
 /** A shared conversation from its link; 'missing' if there's none (or it's past a year), 'failed' if it couldn't be loaded */
 export const loadConversation = createAsyncThunk<AskSharedTurn[], string, { rejectValue: AskSharedLoad['status'] }>(
@@ -197,6 +202,11 @@ const askSlice = createSlice({
         turn.status = 'failed';
         turn.partial = [];
         turn.error = action.payload ?? 'server';
+      })
+      // If it can't be checked, the switch stays: the server gives the usual answer once there are none left
+      .addCase(checkMoreTime.fulfilled, (state, action) => {
+        state.moreTimeLeft = action.payload !== false;
+        if (!state.moreTimeLeft) state.moreTime = false;
       })
       .addCase(loadConversation.pending, (state, action) => {
         state.shared = { shareId: action.meta.arg, status: 'loading' };

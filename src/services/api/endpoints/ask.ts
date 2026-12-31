@@ -72,9 +72,9 @@ export interface AskSharedTurn {
 }
 
 export const ASK_MAX_LENGTH = 500;
-/** Answers usually take 5 to 15 seconds; the visitor gets an error after this long */
+/** Answers usually take 5 to 10 seconds; the visitor gets an error after this long */
 export const ASK_TIMEOUT_MS = 45000;
-/** Taking more time, Claude thinks longer: the server allows it 90 seconds */
+/** Taking more time, the server allows 45 seconds, and 40 more for the usual answer if that fails */
 export const ASK_DEEP_TIMEOUT_MS = 100000;
 
 /** An earlier question on the Ask page and its answer, which a follow-up may refer to */
@@ -165,6 +165,12 @@ export const askApi = {
       { timeout: deep ? ASK_DEEP_TIMEOUT_MS : ASK_TIMEOUT_MS, skipCache: true, signal, adapter: 'fetch', responseType: 'stream' },
     );
     return readAnswer(response.data, onPartial, signal);
+  },
+
+  /** Whether Take More Time has any of today's answers left (it has a set number a day) */
+  moreTimeLeft: async (): Promise<boolean> => {
+    const response = await axiosInstance.get<{ more_time: boolean }>(`${BASE_API_URL}ask/options`, { skipCache: true });
+    return response.data.more_time;
   },
 
   /** A shared conversation, oldest first: the linked answer and the questions it followed */

@@ -17,9 +17,9 @@ export const AI_NOTE = "Answers written by AI from site's data. Validate with li
 // where the question needn't name the place
 export const PLACE_EXAMPLE_QUESTION = 'How has enrollment changed?';
 export const PLACE_EXAMPLE = `Example: ${PLACE_EXAMPLE_QUESTION}`;
-export const LOADING_TEXT = "Looking up the answer in this site's data. This usually takes 5 to 15 seconds.";
-export const MORE_TIME_LOADING_TEXT = "Taking more time to think it through. This can take up to a minute or more.";
-export const MORE_TIME_TIP = "This takes more time to reason before answering. It's slower, often up to a minute, but can help with complex questions and comparisons.";
+export const LOADING_TEXT = "Looking up the answer in this site's data. This usually takes 5 to 10 seconds.";
+export const MORE_TIME_LOADING_TEXT = "Taking more time to think it through. This usually takes 10 to 30 seconds.";
+export const MORE_TIME_TIP = "This takes more time to reason before answering. It's slower, usually 10 to 30 seconds, but can help with complex questions and comparisons.";
 
 export const ERRORS: Record<AskErrorKind, { message: string; severity: 'info' | 'error'; action: 'retry' | 'edit' | 'browse' }> = {
   limit: { message: "We've reached today's limit on questions. Please try again tomorrow. You can still look up any district or school, or see statewide data.", severity: 'info', action: 'browse' },
