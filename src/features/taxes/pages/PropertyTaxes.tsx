@@ -12,6 +12,7 @@ import { formatSchoolYear } from '@/features/state/utils/stateMetrics';
 import TaxControls from '../components/TaxControls';
 import TaxResults from '../components/TaxResults';
 import { useTownTax } from '../hooks/useTownTax';
+import { stateTaxAverage, valuePerStudent } from '../utils/taxDollars';
 
 // Where a home's property tax goes: pick a town and a home's assessed value, and see how much goes to schools,
 // the town and the county, then what the schools' part pays for. It's for the latest tax year whose school year
@@ -36,6 +37,8 @@ const PropertyTaxes: React.FC = () => {
     [asked, towns],
   );
   const taxYear = data?.baseline.tax_year ?? null;
+  // What the average homeowner in the state pays
+  const stateTax = useMemo(() => (data ? stateTaxAverage(data.towns) : null), [data]);
   const tax = useTownTax(town?.town_id ?? null, taxYear);
 
   // Changes the link in place, only when it would change (each change counts as a page view)
@@ -73,7 +76,7 @@ const PropertyTaxes: React.FC = () => {
       errorMessage="The tax rates couldn't be loaded."
       intro={taxYear ? (
         <>
-          Pick your town and enter your home&apos;s value to see how much of your property tax goes to schools, and what it pays for.
+          Pick your town and enter your home&apos;s value to see how much of your property tax goes to schools, what it pays for and how that compares with the state.
           Figures are for the {taxYear} tax bill, which paid for the {formatSchoolYear(taxYear + 1)} school year: the latest with school spending reports.
         </>
       ) : undefined}
@@ -98,7 +101,7 @@ const PropertyTaxes: React.FC = () => {
           ) : tax.status === 'failed' ? (
             <LoadErrorAlert message={`${town!.name}'s taxes couldn't be loaded.`} onRetry={tax.retry} />
           ) : tax.data && tax.data.town.town_id === town!.town_id ? (
-            <TaxResults data={tax.data} assessed={assessed!} />
+            <TaxResults data={tax.data} assessed={assessed!} stateTax={stateTax} assessmentRatio={town!.equalization_ratio} propertyPerStudent={valuePerStudent(town!)} />
           ) : (
             <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}><CircularProgress aria-label="Loading" /></Box>
           )}

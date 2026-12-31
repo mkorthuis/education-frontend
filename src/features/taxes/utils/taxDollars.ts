@@ -63,9 +63,9 @@ export const SPENDING_GROUPS: (SpendingGroup & { accounts: string[] })[] = [
   { key: 'buildings', label: 'Buildings', accounts: ['2600'], tip: 'Heat, electricity, custodians, repairs and insurance.' },
   { key: 'buses', label: 'Buses', accounts: ['2700'], tip: 'Getting students to and from school, sports and field trips.' },
   { key: 'principals', label: "Principals' Offices", accounts: ['2400'], tip: 'Principals, assistant principals and school office staff.' },
-  { key: 'superintendent', label: 'Superintendent and School Board', accounts: ['2300'], tip: "The superintendent's office (often shared with other districts in an SAU), the school board, legal costs and audits." },
+  // Together: many districts, in an SAU that does this work for several, report all of it as the superintendent's office
+  { key: 'district', label: 'District Offices and Technology', accounts: ['2300', '2500', '2800'], tip: "The superintendent's office (often shared with other districts in an SAU), the school board, payroll, purchasing, hiring, legal costs and computer systems." },
   { key: 'libraries', label: 'Libraries and Teacher Training', accounts: ['2200'], tip: 'Libraries, classroom technology support, curriculum work and training for teachers.' },
-  { key: 'central', label: 'Business Office and Technology', accounts: ['2500', '2800'], tip: 'Payroll, purchasing, hiring, computer systems and other services for the whole district.' },
   { key: 'loans', label: 'Loan Payments', accounts: ['5110', '5120'], tip: 'Principal and interest on money borrowed, mostly for school buildings.' },
   { key: 'construction', label: 'Construction', accounts: ['4000'], tip: 'Building projects and land paid for from the yearly budget rather than a loan.' },
 ];
@@ -128,22 +128,91 @@ export const taxBill = (rates: TaxRates, assessed: number): TaxBill => {
   return { total: local + state + town + county, schools: local + state, town, county, stateSchools: state };
 };
 
+/** What the statewide averages need of each town (a State Share model town) */
+export interface RatedTown {
+  part_of?: string | null;
+  municipal_rate: number | null;
+  county_rate: number | null;
+  local_education_rate: number | null;
+  state_education_rate: number | null;
+  /** Assessments as a percent of market value */
+  equalization_ratio: number | null;
+  households: number | null;
+  owner_occupied_pct: number | null;
+  equalized_valuation: number;
+  resident_students: number | null;
+}
+
+export interface StateTaxAverage {
+  /** Of the average homeowner's property tax, the percent that goes to each */
+  schools: number;
+  town: number;
+  county: number;
+  /** The average homeowner's tax per $1,000 of market value */
+  marketRate: number;
+  /** Property value (market) per public school student, statewide */
+  valuePerStudent: number;
+}
+
+/** A town's property value (market) per public school student living there; null without any */
+export const valuePerStudent = (town: RatedTown): number | null =>
+  (town.resident_students ? town.equalized_valuation / town.resident_students : null);
+
+/**
+ * The property tax the average New Hampshire homeowner pays, per $1,000 of market value: each town's rate, at market
+ * value since towns assess at different shares of it, counted by its homeowners. All the tax over all the property
+ * would come out about 10% lower: towns with the most expensive property, which tend to have low rates, would count
+ * for far more than the people who live in them.
+ */
+export const stateTaxAverage = (towns: RatedTown[]): StateTaxAverage | null => {
+  const sum = { schools: 0, town: 0, county: 0, owners: 0, value: 0, students: 0 };
+  towns.forEach(entry => {
+    if (entry.part_of) return;
+    const owners = ((entry.households ?? 0) * (entry.owner_occupied_pct ?? 0)) / 100;
+    const level = (entry.equalization_ratio ?? 0) / 100;
+    if (owners > 0 && level > 0) {
+      sum.schools += owners * level * ((entry.local_education_rate ?? 0) + (entry.state_education_rate ?? 0));
+      sum.town += owners * level * (entry.municipal_rate ?? 0);
+      sum.county += owners * level * (entry.county_rate ?? 0);
+      sum.owners += owners;
+    }
+    if (entry.resident_students) {
+      sum.value += entry.equalized_valuation;
+      sum.students += entry.resident_students;
+    }
+  });
+  const all = sum.schools + sum.town + sum.county;
+  if (all <= 0) return null;
+  return {
+    schools: (100 * sum.schools) / all, town: (100 * sum.town) / all, county: (100 * sum.county) / all,
+    marketRate: all / sum.owners, valuePerStudent: sum.students ? sum.value / sum.students : 0,
+  };
+};
+
 export interface SchoolDollar extends SpendingGroup {
   dollars: number;
+  /** The same school taxes spent as the state's districts spend theirs together; null without the state's figures */
+  stateDollars: number | null;
   /** Its share of the schools' part, 0 to 100 */
   percent: number;
 }
 
 /**
  * What the schools' part of a home's tax pays for, largest first: each district's part spent as the district
- * spends its general fund. The statewide tax is divided between two districts as the local tax is.
+ * spends its general fund. The statewide tax is divided between two districts as the local tax is. With the state's
+ * shares, each beside what the same money would pay for spent as they are, and a kind of spending the town's
+ * districts have none of when it's at least 1% of the state's.
  */
-export const schoolDollars = (schools: number, districts: { share: number; spending: Record<string, number> }[]): SchoolDollar[] => {
+export const schoolDollars = (
+  schools: number, districts: { share: number; spending: Record<string, number> }[], state: Record<string, number> | null = null,
+): SchoolDollar[] => {
   const groups: SpendingGroup[] = [...SPENDING_GROUPS, OTHER];
   const percents = groups.map(group => 100 * districts.reduce((sum, district) => sum + district.share * (district.spending[group.key] ?? 0), 0));
   const dollars = roundToTotal(percents.map(percent => (schools * percent) / 100), schools);
   return groups
-    .map(({ key, label, tip }, index) => ({ key, label, tip, dollars: dollars[index], percent: percents[index] }))
-    .filter(row => row.percent > 0)
+    .map(({ key, label, tip }, index) => ({
+      key, label, tip, dollars: dollars[index], percent: percents[index], stateDollars: state && Math.round(schools * (state[key] ?? 0)),
+    }))
+    .filter(row => row.percent > 0 || (state?.[row.key] ?? 0) >= 0.01)
     .sort((a, b) => b.percent - a.percent);
 };

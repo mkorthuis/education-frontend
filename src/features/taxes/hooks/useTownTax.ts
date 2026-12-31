@@ -14,6 +14,8 @@ export interface DistrictSpending extends TaxDistrict {
 export interface TownTax {
   town: TownTaxYear;
   districts: DistrictSpending[];
+  /** Each kind of spending's share of all the state's school districts' general funds; null if it can't be had */
+  stateSpending: Record<string, number> | null;
 }
 
 /** A district's report for the school year the taxes paid for, or the year before when it isn't in yet */
@@ -26,6 +28,19 @@ const latestReport = async (districtId: number, year: number): Promise<ReportSpe
       // The API answers 404 for a year without a report
       if ((error as { response?: { status?: number } })?.response?.status !== 404) throw error;
     }
+  }
+  return null;
+};
+
+/** The state's districts' spending together for the school year, or the year before: statewide totals can be a year behind */
+const stateShares = async (year: number, types: EntryType[]): Promise<Record<string, number> | null> => {
+  try {
+    for (const asked of [year, year - 1]) {
+      const lines = await financeApi.getStateExpenditure({ year: String(asked) }) as { entry_type_id: number; value: number }[];
+      if (lines?.length) return generalFundShares({ doe_form: { year: asked }, expenditures: lines }, types);
+    }
+  } catch {
+    // The page works without the comparison
   }
   return null;
 };
@@ -51,11 +66,12 @@ export const useTownTax = (townId: number | null, taxYear: number | null): { sta
       ]);
       const town = towns[0];
       if (!town?.dra) throw new Error(`No tax rates for town ${townId} in ${taxYear}`);
+      const stateSpending = stateShares(taxYear + 1, types.expenditure_entry_types);
       const districts = await Promise.all(taxDistricts(town).map(async (district): Promise<DistrictSpending> => {
         const report = await latestReport(district.district_id, taxYear + 1);
         return { ...district, spending: report && generalFundShares(report, types.expenditure_entry_types), year: report?.doe_form.year ?? null };
       }));
-      return { town, districts };
+      return { town, districts, stateSpending: await stateSpending };
     })()
       .then(result => { if (current) { setData(result); setStatus('ready'); } })
       .catch(() => { if (current) { setData(null); setStatus('failed'); } });
