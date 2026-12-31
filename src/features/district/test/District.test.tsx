@@ -298,7 +298,7 @@ describe('District overview', () => {
   it("says when the state's count leaves out students at schools in another state, without its change", async () => {
     await renderDistrict(91);
     // Once in the wide screen's note and once in the phone's
-    expect(await screen.findAllByText(/Students attending Maine schools not counted by NH DOE/, {}, TIMEOUT)).toHaveLength(2);
+    expect(await screen.findAllByText(/Students attending Maine schools not included in NH DOE's enrollment report/, {}, TIMEOUT)).toHaveLength(2);
     expect(screen.queryByText(/200%/)).not.toBeInTheDocument();
   });
 

@@ -17,16 +17,16 @@ describe("the state's student count, where it leaves out students at out-of-stat
     expect(tile.value).toBe('154');
     expect(tile.detail).toEqual([
       'Public school students living in Rollinsford',
-      'Students attending Maine schools not counted by NH DOE',
+      "Students attending Maine schools not included in NH DOE's enrollment report",
     ]);
-    expect(tile.shortDetail).toBe('Living in Rollinsford. Students attending Maine schools not counted by NH DOE');
+    expect(tile.shortDetail).toBe("Living in Rollinsford. Students attending Maine schools not included in NH DOE's enrollment report");
     expect(tile.delta).toBeUndefined();
     expect(tile.trend).toBeUndefined();
   });
 
   it('keeps the change where the count is short by about the same each year', () => {
     const tile = studentsTile(327, 'Lyme', 256, 252);
-    expect(tile.detail).toContain('Students attending Vermont schools not counted by NH DOE');
+    expect(tile.detail).toContain("Students attending Vermont schools not included in NH DOE's enrollment report");
     expect(tile.delta).toBeDefined();
     expect(tile.trend).toBeDefined();
   });
@@ -42,6 +42,6 @@ describe("the state's student count, where it leaves out students at out-of-stat
 
   it("adds it under the static page's table by year", () => {
     const [table] = districtFigureTables(districtKeyFigures(rows(1, 3)), 'Chatham', [{ name: 'Chatham' }], studentCountNote(91));
-    expect(table.note).toBe('Public school students living in Chatham, as of October 1. NOTE: Students attending Maine schools not counted by NH DOE.');
+    expect(table.note).toBe("Public school students living in Chatham, as of October 1. NOTE: Students attending Maine schools not included in NH DOE's enrollment report.");
   });
 });

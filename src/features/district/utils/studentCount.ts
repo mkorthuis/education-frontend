@@ -13,7 +13,9 @@
 // - Rollinsford: 2 counted in grades 7-12, who attend Marshwood in Maine under a tuition agreement.
 // - South Hampton: 16 counted in grades 9-12, the number at Winnacunnet, and none in the years its
 //   high school students went to Massachusetts.
-// Other border districts may be short too, but nothing we have shows it.
+// The state does count these students for adequacy aid, by where they live: 291 in Rollinsford and 42 in
+// Chatham for fiscal year 2026 (school year 2024-25), when this report shows 154 and 3. The same comparison
+// suggests a smaller gap in a few other border districts (Bath, Piermont, Stewartstown), not noted yet.
 
 export interface StudentCountNote {
   /** Who the count leaves out */
@@ -22,7 +24,7 @@ export interface StudentCountNote {
   hideChange?: boolean;
 }
 
-const leavesOut = (state: string): StudentCountNote => ({ note: `Students attending ${state} schools not counted by NH DOE` });
+const leavesOut = (state: string): StudentCountNote => ({ note: `Students attending ${state} schools not included in NH DOE's enrollment report` });
 
 const NOTES: Record<number, StudentCountNote> = {
   91: { ...leavesOut('Maine'), hideChange: true }, // Chatham
