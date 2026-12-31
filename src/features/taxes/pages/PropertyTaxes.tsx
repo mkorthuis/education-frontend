@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Box, CircularProgress, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Box, CircularProgress, GlobalStyles, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { PAGE_REGISTRY } from '@/routes/pageRegistry';
 import { color, radius } from '@/theme/tokens';
 import LoadErrorAlert from '@/components/ui/LoadErrorAlert';
 import StatePage from '@/features/state/components/StatePage';
 import { formatAmount, parseAmount } from '@/features/state/components/share/ShareControls';
 import { useStateShareModel } from '@/features/state/hooks/useStateShareModel';
+import { HEADER, TITLE } from '../components/PinnedTitle';
+import SlidingTitle, { slidesFrom } from '../components/SlidingTitle';
 import TaxControls from '../components/TaxControls';
 import TaxResults from '../components/TaxResults';
 import { useNewestRates } from '../hooks/useNewestRates';
@@ -22,6 +24,8 @@ import { stateTaxAverage, typicalAssessed, valuePerStudent } from '../utils/taxD
 const PAGE = PAGE_REGISTRY.general.propertyTaxes;
 // How long typing settles before the link follows it
 const LINK_DELAY = 500;
+// From here the choices sit beside the results, with the page's title over the results
+const BESIDE = '(min-width: 1016px)';
 // Where neither Zillow nor the Census has a typical home value for a town
 const FALLBACK_HOME = 400000;
 
@@ -69,34 +73,59 @@ const PropertyTaxes: React.FC = () => {
 
   // Tablets and up have room for the spending in sections and the longer explanations
   const wide = useMediaQuery(useTheme().breakpoints.up('sm'));
+  const beside = useMediaQuery(BESIDE);
   const assessed = parseAmount(homeValue);
   const prompt = !town ? 'Pick Your Town to See How Your Taxes Fund Schools.' : loaded && !assessed ? "Enter Your Home's Assessed Value." : null;
+  // While the results are out for a moment (another town loading, the value being retyped), their height is kept, so
+  // someone partway down the page stays where they are
+  const ready = status === 'ready' && dated !== null;
+  const showing = ready && !prompt && tax.status !== 'failed' && loaded !== null;
+  const results = useRef<HTMLDivElement>(null);
+  const height = useRef(0);
+  useEffect(() => { if (showing) height.current = results.current?.offsetHeight ?? 0; });
+
+  const title = beside && <SlidingTitle>{PAGE.displayName}</SlidingTitle>;
+  const loading = <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}><CircularProgress aria-label="Loading" /></Box>;
 
   return (
     <StatePage
       displayName={PAGE.displayName}
       entityName=""
-      status={status === 'ready' && !dated ? 'loading' : status}
+      // Side by side, the title and the choices are there from the start, and what's loading is under the title
+      ownTitle={beside}
+      status={beside ? 'ready' : status === 'ready' && !dated ? 'loading' : status}
       onRetry={retry}
       errorMessage="The tax rates couldn't be loaded."
     >
-      {/* Wide screens: the choices on the left with nothing below them, and the results beside them, no wider than they read well */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 880px)', columnGap: 6, rowGap: 4, alignItems: 'start', '@media (min-width: 1016px)': { gridTemplateColumns: 'minmax(260px, 304px) minmax(0, 880px)' } }}>
-        <Box sx={{ maxWidth: { sm: 360 } }}>
+      {/* This page has no section tabs under the header, so less is kept clear than StatePage does. With more, typing in the
+          pinned choices would scroll the page. */}
+      <GlobalStyles styles={{ html: { scrollPaddingTop: 64 } }} />
+      {/* Wide screens: the choices on the left, staying in view with nothing below them, and the results beside them, no wider than they read well */}
+      <Box {...slidesFrom} sx={{ display: 'grid', gridTemplateColumns: beside ? 'minmax(260px, 304px) minmax(0, 880px)' : 'minmax(0, 880px)', columnGap: 6, rowGap: 4, alignItems: 'start' }}>
+        <Box sx={{ maxWidth: { sm: 360 }, ...(beside && { position: 'sticky', top: HEADER, zIndex: 2 }) }}>
+          {/* The title's rule carries on over the choices, which start below it, whichever title is showing */}
+          {beside && <Box aria-hidden sx={{ boxSizing: 'border-box', height: TITLE, mr: -6, mb: 2, borderBottom: `1px solid ${color.rule}` }} />}
           <Typography sx={{ mb: 3 }}>Pick your town, enter your home value, and see how your property taxes fund schools.</Typography>
           <TaxControls towns={towns} town={town} onTown={next => write({ town: next ? String(next.town_id) : null })} homeValue={homeValue} onHomeValue={setHomeValue} />
         </Box>
-        <Box sx={{ minWidth: 0 }}>
-          {prompt ? (
-            <Box sx={{ p: { xs: 2, sm: 3 }, borderRadius: radius.card, border: `1px dashed ${color.border}`, color: 'text.secondary' }}>
-              <Typography sx={{ fontSize: '1.125rem' }}>{prompt}</Typography>
-            </Box>
-          ) : tax.status === 'failed' ? (
-            <LoadErrorAlert message={`${town!.name}'s taxes couldn't be loaded.`} onRetry={tax.retry} />
-          ) : loaded ? (
-            <TaxResults data={loaded} assessed={assessed!} newestYear={newestYear} stateTax={stateTax} assessmentRatio={town!.equalization_ratio} propertyPerStudent={valuePerStudent(town!)} typical={typical} wide={wide} />
+        <Box ref={results} sx={{ minWidth: 0, minHeight: town && !showing ? height.current : undefined }}>
+          {showing ? (
+            <TaxResults title={title} data={loaded!} assessed={assessed!} newestYear={newestYear} stateTax={stateTax} assessmentRatio={town!.equalization_ratio} propertyPerStudent={valuePerStudent(town!)} typical={typical} wide={wide} />
           ) : (
-            <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}><CircularProgress aria-label="Loading" /></Box>
+            <>
+              {title}
+              <Box sx={{ position: 'sticky', top: beside ? HEADER + TITLE + 16 : 72 }}>
+                {status === 'failed' ? (
+                  <LoadErrorAlert message="The tax rates couldn't be loaded." onRetry={retry} />
+                ) : !ready ? loading : prompt ? (
+                  <Box sx={{ p: { xs: 2, sm: 3 }, borderRadius: radius.card, border: `1px dashed ${color.border}`, color: 'text.secondary' }}>
+                    <Typography sx={{ fontSize: '1.125rem' }}>{prompt}</Typography>
+                  </Box>
+                ) : tax.status === 'failed' ? (
+                  <LoadErrorAlert message={`${town!.name}'s taxes couldn't be loaded.`} onRetry={tax.retry} />
+                ) : loading}
+              </Box>
+            </>
           )}
         </Box>
       </Box>

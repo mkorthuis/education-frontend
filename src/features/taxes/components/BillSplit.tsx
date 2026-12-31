@@ -15,8 +15,8 @@ const BillSplit: React.FC<{ bill: TaxBill; stateTax: StateTaxAverage | null; wid
   const share = (dollars: number, state: number | undefined) =>
     `${Math.round((100 * dollars) / bill.total)}%${state === undefined ? '' : ` (${wide ? 'state avg' : 'avg'} ${Math.round(state)}%)`}`;
   const others = [
-    { key: 'town', label: 'Town', dollars: bill.town, fill: TAX_COLORS.town, state: stateTax?.town },
-    { key: 'county', label: 'County', dollars: bill.county, fill: TAX_COLORS.county, state: stateTax?.county },
+    { key: 'town', label: 'Town Tax', dollars: bill.town, fill: TAX_COLORS.town, state: stateTax?.town },
+    { key: 'county', label: 'County Tax', dollars: bill.county, fill: TAX_COLORS.county, state: stateTax?.county },
   ].filter(part => part.dollars > 0);
   const small = { fontSize: '0.875rem', lineHeight: '20px', color: 'text.secondary' } as const;
   const swept = bill.stateSchools > 0 && (
@@ -39,7 +39,7 @@ const BillSplit: React.FC<{ bill: TaxBill; stateTax: StateTaxAverage | null; wid
       {wide ? (
         <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, display: 'flex', flexWrap: 'wrap', columnGap: 4, rowGap: 2 }}>
           <Box component="li" sx={{ flex: '2 1 280px', boxSizing: 'border-box', px: 2, pt: 1.5, pb: 1.75, borderRadius: radius.card, backgroundColor: TAX_COLORS.schoolsTint }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: '1.125rem', lineHeight: '24px', fontWeight: 600 }}><Square fill={TAX_COLORS.schools} />Schools</Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: '1.125rem', lineHeight: '24px', fontWeight: 600 }}><Square fill={TAX_COLORS.schools} />School Tax</Box>
             <Typography component="div" sx={{ fontSize: '2.75rem', lineHeight: '54px', fontWeight: 700, letterSpacing: '-0.5px', color: TAX_COLORS.schools }}>{formatDollars(bill.schools)}</Typography>
             <Box sx={small}>{share(bill.schools, stateTax?.schools)}</Box>
             {swept}
@@ -54,7 +54,7 @@ const BillSplit: React.FC<{ bill: TaxBill; stateTax: StateTaxAverage | null; wid
         </Box>
       ) : (
         <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, display: 'grid', rowGap: 1 }}>
-          {/* One line at 390px; the statewide tax drops to a second on narrower phones */}
+          {/* "Schools", not "School Tax" as on wider screens, to keep to one line at 390px; the statewide tax drops to a second on narrower phones */}
           <Box component="li" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '5px', p: 0.75, borderRadius: radius.card, backgroundColor: TAX_COLORS.schoolsTint }}>
             <Square fill={TAX_COLORS.schools} />
             <Box component="b" sx={{ fontWeight: 600 }}>Schools</Box>

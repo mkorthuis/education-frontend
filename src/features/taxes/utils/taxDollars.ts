@@ -12,6 +12,12 @@ export interface TaxRates {
   total_rate: number;
 }
 
+/** A fire, water or other village district in a town: only homes inside it pay its rate, on top of the town's */
+export interface VillageRate {
+  name: string;
+  rate: number;
+}
+
 /** A town's year in /finance/property-tax/town */
 export interface TownTaxYear {
   town_id: number;
@@ -34,6 +40,8 @@ export interface TownTaxYear {
     /** A second district the town pays into, and how much of its local school tax goes there */
     cooperative_shares: { district_id: number; district_name: string; local_education_tax: number }[];
   } | null;
+  /** Its village districts that raise a tax, from tax year 2025 on */
+  village_rates?: VillageRate[];
 }
 
 /** A school district the town's school taxes go to, and its share of them (0 to 1) */
@@ -129,6 +137,20 @@ export const roundToTotal = (amounts: number[], total: number): number[] => {
     if (left > 0) { rounded[index] += 1; left -= 1; }
   });
   return rounded;
+};
+
+/**
+ * What the bill leaves out in a town with village districts, null in one without: "Excludes village tax rates. Some Conway
+ * homes also pay: Center Conway Fire ($0.96 per $1,000), Fire Assessment ($1.02) and North Conway Water ($1.63)."
+ */
+export const villageTaxes = (town: string, rates: VillageRate[] = []): string | null => {
+  // Hampton Beach Village has two rates
+  const byName = new Map<string, string[]>();
+  rates.filter(({ rate }) => rate > 0).forEach(({ name, rate }) => byName.set(name, [...(byName.get(name) ?? []), `$${rate.toFixed(2)}`]));
+  if (!byName.size) return null;
+  const said = [...byName].map(([name, each], index) => `${name} (${each.join(' or ')}${index === 0 ? ' per $1,000' : ''})`);
+  const list = said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}` : said[0];
+  return `Excludes village tax rates. Some ${town} homes also pay: ${list}.`;
 };
 
 export interface TaxBill {

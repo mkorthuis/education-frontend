@@ -9,10 +9,11 @@ import { studentCountNote } from '@/features/district/utils/studentCount';
 import { formatDollars, formatSchoolYear } from '@/features/state/utils/stateMetrics';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 import { DistrictYears, RevenueSources, TownTax, YEARS_BACK } from '../hooks/useTownTax';
-import { addedProperty, aprilValue, billHistory, BillYear, levelYear, schoolDollars, spendingSections, StateTaxAverage, taxBill, taxesRaised } from '../utils/taxDollars';
+import { addedProperty, aprilValue, billHistory, BillYear, levelYear, schoolDollars, spendingSections, StateTaxAverage, taxBill, taxesRaised, villageTaxes } from '../utils/taxDollars';
 import { billReason, billStory, change, compactDollars, otherMoney, realChange, schoolStory, ThenNow } from '../utils/tenYears';
 import BillSplit from './BillSplit';
 import Change from './Change';
+import Chapter from './Chapter';
 import FactTable, { Fact } from './FactTable';
 import SpendingList from './SpendingList';
 import Tip from './Tip';
@@ -41,6 +42,8 @@ const Dollars: React.FC<{ children: React.ReactNode }> = ({ children }) => <Box 
 
 /** Where one home's property tax goes, what the schools' part pays for, how both have changed in ten years, and the state's */
 interface TaxResultsProps {
+  /** The page's title, where it sits over the results: it stays in view through the bill and what it pays for */
+  title?: React.ReactNode;
   data: TownTax;
   assessed: number;
   /** The newest tax year any town has rates for */
@@ -56,7 +59,7 @@ interface TaxResultsProps {
   wide: boolean;
 }
 
-const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, stateTax, assessmentRatio, propertyPerStudent, typical, wide }) => {
+const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYear, stateTax, assessmentRatio, propertyPerStudent, typical, wide }) => {
   const { town, years, reportYear, districts, stateSpending, earlier, schools, homeValues, stateHomeValues } = data;
   const name = town.town_name;
   const bill = taxBill(town.dra!, assessed);
@@ -89,7 +92,9 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
     label, tip, cells: [format(figures.then), format(figures.now), <Change key="change" by={changed ? change(figures) : null} />, <Change key="real" by={adjust ? after(figures) : null} />],
   });
 
-  const costTip = (district: DistrictYears) => (district.cost.now?.fromForm ? `${nowLabel} Cost per Student calculated from the DOE-25. Not yet published by the state.` : null);
+  // The state's formula takes out all tuition, and doesn't count the students it's for: nearly every district pays some
+  const costTip = (district: DistrictYears) =>
+    `${district.cost.now?.fromForm ? `${nowLabel} Cost per Student calculated from the DOE-25. Not yet published by the state. ` : ''}Doesn't include any tuition the district pays for students at other schools.`;
   const pupils = only?.cost.now?.students;
   // Who the count is of. The state's report is by where students live: its 2025-26 total fits public schools, public
   // academies and charter schools together, and leaves some towns' students at schools in other states out.
@@ -165,8 +170,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
     const [mine, theirs] = [shareOf(part(own), own.total), shareOf(part(state.sources!), state.sources!.total)];
     return { label, tip, cells: [`${mine.toFixed(1)}%`, `${theirs.toFixed(1)}%`, <Change key="difference" by={mine - theirs} points />] };
   };
-  const stateCostTip = state.cost?.fromForm
-    ? "Calculated from districts' DOE-25 reports. Not yet published by the state." : null;
+  const stateCostTip = `${state.cost?.fromForm ? "Calculated from districts' DOE-25 reports. Not yet published by the state. " : ''}Neither includes tuition paid for students at other schools.`;
   const fundingFacts = (district: DistrictYears): Fact[] => {
     const own = district.sources.now;
     return [
@@ -208,9 +212,9 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
     { label: wide ? `${similar === null ? 'Same' : 'Similar'} Home, State Avg` : `${similar === null ? 'Same' : 'Similar'} Home`, wide: 22, phone: 22 }, { label: 'Difference', wide: 17, phone: 24 },
   ];
   const zillow = <Link href="https://www.zillow.com/research/data/" target="_blank" rel="noopener">Zillow</Link>;
-  // Zillow must be credited where its figures are used
-  const homeSources = similar === null ? null : aprilValue(homeValues, levelYear(years, town.tax_year)) ? <>Typical home values from {zillow}</>
-    : <>Typical home values from {zillow} for the state and the Census for {name}</>;
+  // Zillow asks to be credited where its figures are used; phones leave the line out
+  const homeSources = similar === null || !wide ? null : aprilValue(homeValues, levelYear(years, town.tax_year)) ? <>Market home values from {zillow}</>
+    : <>Market home values from {zillow} for the state and the Census for {name}</>;
   // In real dollars: the state's side is that home's school taxes, spent as all its districts spend theirs
   const rowsState = known && stateSpending && stateSchools !== null ? schoolDollars(bill.schools, spending, { dollars: stateSchools, spending: stateSpending.spending }) : [];
   const hasState = stateTaxFacts.length > 0 || rowsState.length > 0 || schools.districts.some(district => fundingFacts(district).length > 0);
@@ -234,48 +238,50 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
   ];
 
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', rowGap: wide ? 6 : 5 }}>
-      <Box component="section" aria-labelledby="tax-bill-title">
-        <Typography id="tax-bill-title" component="h2" sx={{ ...headingSx, mb: 1.5 }}>Your {town.tax_year} Property Tax Bill: {formatDollars(bill.total)}</Typography>
-        {town.tax_year < newestYear && (
-          <Typography sx={{ mb: 1.5 }}>{name}&apos;s {newestYear} tax rate isn&apos;t in yet, so this is its {town.tax_year} bill.</Typography>
-        )}
-        <BillSplit bill={bill} stateTax={stateTax} wide={wide} />
-      </Box>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', rowGap: wide ? 2.5 : 2 }}>
+      <Box>
+        {title}
+        <Box component="section" aria-labelledby="tax-bill-title">
+          <Typography id="tax-bill-title" component="h2" sx={{ ...headingSx, mb: 1.5 }}>Your {town.tax_year} <Tip tip={villageTaxes(name, town.village_rates)}>Property Tax Bill</Tip>: {formatDollars(bill.total)}</Typography>
+          {town.tax_year < newestYear && (
+            <Typography sx={{ mb: 1.5 }}>{name}&apos;s {newestYear} tax rate isn&apos;t in yet, so this is its {town.tax_year} bill.</Typography>
+          )}
+          <BillSplit bill={bill} stateTax={stateTax} wide={wide} />
+        </Box>
 
-      <Box component="section" aria-labelledby="school-spending-title">
-        <Typography id="school-spending-title" component="h2" sx={{ ...headingSx, mb: wide ? 1.5 : 1 }}>Your {formatDollars(bill.schools)} of School Taxes Pay For</Typography>
-        {districts.length > 1 && (
-          <Typography sx={{ mb: 1.5 }}>
-            {name}&apos;s school taxes go to two districts: {listNames(districts.map(district => `${district.name} (${Math.round(100 * district.share)}%)`))}.
-          </Typography>
-        )}
-        {behind.map(district => (
-          <Typography key={district.district_id} sx={{ mb: 1.5 }}>{district.name}&apos;s {formatSchoolYear(reportYear)} report isn&apos;t in yet, so its spending is from {formatSchoolYear(district.year!)}.</Typography>
-        ))}
-        {known ? <SpendingList rows={rows} total={bill.schools} wide={wide} /> : (
-          <Typography>
-            The site has no spending report for {listNames(missing.map(district => districtTitle(district.name)))}, so it can&apos;t show what the schools&apos; part pays for.
-          </Typography>
-        )}
-        {known && wide && (
-          <Box sx={{ ...noteSx, mt: 2.5 }}>
-            <Typography component="h3" sx={{ fontSize: '0.875rem', lineHeight: '20px', fontWeight: 600, color: 'text.primary', mb: 0.5 }}>Key Assumptions</Typography>
-            <Box component="ol" sx={{ m: 0, pl: 2.5, '& li': { py: 0.25 } }}>{assumptions.map(assumption => <li key={assumption}>{assumption}</li>)}</Box>
-          </Box>
-        )}
-        {districts.some(district => district.spending) && (
-          <Box component="ul" sx={{ listStyle: 'none', p: 0, mt: 2, mb: 0 }}>
-            {districts.filter(district => district.spending).map(district => (
-              <li key={district.district_id}><Link component={RouterLink} to={budgetPath(district.district_id)}>See {district.name}&apos;s Full School Budget</Link></li>
-            ))}
-          </Box>
-        )}
+        <Box component="section" aria-labelledby="school-spending-title" sx={{ mt: wide ? 6 : 5 }}>
+          <Typography id="school-spending-title" component="h2" sx={{ ...headingSx, mb: wide ? 1.5 : 1 }}>Your {formatDollars(bill.schools)} of School Taxes Pay For</Typography>
+          {districts.length > 1 && (
+            <Typography sx={{ mb: 1.5 }}>
+              {name}&apos;s school taxes go to two districts: {listNames(districts.map(district => `${district.name} (${Math.round(100 * district.share)}%)`))}.
+            </Typography>
+          )}
+          {behind.map(district => (
+            <Typography key={district.district_id} sx={{ mb: 1.5 }}>{district.name}&apos;s {formatSchoolYear(reportYear)} report isn&apos;t in yet, so its spending is from {formatSchoolYear(district.year!)}.</Typography>
+          ))}
+          {known ? <SpendingList rows={rows} total={bill.schools} wide={wide} /> : (
+            <Typography>
+              The site has no spending report for {listNames(missing.map(district => districtTitle(district.name)))}, so it can&apos;t show what the schools&apos; part pays for.
+            </Typography>
+          )}
+          {known && wide && (
+            <Box sx={{ ...noteSx, mt: 2.5 }}>
+              <Typography component="h3" sx={{ fontSize: '0.875rem', lineHeight: '20px', fontWeight: 600, color: 'text.primary', mb: 0.5 }}>Key Assumptions</Typography>
+              <Box component="ol" sx={{ m: 0, pl: 2.5, '& li': { py: 0.25 } }}>{assumptions.map(assumption => <li key={assumption}>{assumption}</li>)}</Box>
+            </Box>
+          )}
+          {districts.some(district => district.spending) && (
+            <Box component="ul" sx={{ listStyle: 'none', p: 0, mt: 2, mb: 0 }}>
+              {districts.filter(district => district.spending).map(district => (
+                <li key={district.district_id}><Link component={RouterLink} to={budgetPath(district.district_id)}>See {district.name}&apos;s Full School Budget</Link></li>
+              ))}
+            </Box>
+          )}
+        </Box>
       </Box>
 
       {(population.length > 0 || taxFacts.length > 0) && (
-        <Box component="section" aria-labelledby="ten-years-title">
-          <Typography id="ten-years-title" component="h2" sx={{ ...headingSx, mb: 1 }}>What&apos;s Changed Over 10 Years?</Typography>
+        <Chapter id="ten-years-title" title="What's Changed Over 10 Years?" wide={wide}>
           {story && <Typography sx={{ mb: 1.5 }}>{story}</Typography>}
           {billChange && (
             <Typography>
@@ -292,7 +298,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
                 <SpendingList
                   rows={rowsThen} total={bill.schools} wide={wide}
                   compare={{
-                    title: 'School Spending Changes', subtitle: 'What your taxes paid for then vs. now, after inflation', own: String(town.tax_year), other: String(since),
+                    title: 'How School Spending Has Changed', subtitle: 'What your taxes paid for then vs. now, after inflation', own: String(town.tax_year), other: String(since),
                     otherFirst: true, changeLabel: 'Change', total: { other: Math.round(schoolsThen!.dollars) },
                     tips: { benefits: `In ${since}, ${apart?.name ?? name} counted these in teaching and other lines.` },
                   }}
@@ -305,18 +311,17 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
               </Box>
             )}
           </Box>
-        </Box>
+        </Chapter>
       )}
 
       {hasState && (
-        <Box component="section" aria-labelledby="state-title">
-          <Typography id="state-title" component="h2" sx={{ ...headingSx, mb: 2 }}>{name} Compared With State</Typography>
+        <Chapter id="state-title" title={`${name} Compared With State${wide ? ' Averages' : ''}`} wide={wide}>
           <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', rowGap: wide ? 4 : 3 }}>
             {schools.districts.map(district => {
               const facts = fundingFacts(district);
               return facts.length > 0 && (
                 <FactTable
-                  key={district.district_id} title={`Education Funding${only ? '' : `, ${district.name}`} (${nowLabel})`}
+                  key={district.district_id} title={`Education Funding${only ? '' : `, ${district.name}`}`}
                   columns={only ? stateColumns : [{ ...stateColumns[0], label: 'District' }, ...stateColumns.slice(1)]} lead={0} beside={1} facts={facts} wide={wide}
                 />
               );
@@ -324,7 +329,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
             {stateTaxFacts.length > 0 && (
               <Box>
                 <FactTable
-                  title={`Your Property Tax vs. a ${similar === null ? 'Home at the State Average' : 'Similar Home'}`} columns={homeColumns} lead={0} beside={1} facts={stateTaxFacts} wide={wide}
+                  title="Your Property Tax vs. State Averages" columns={homeColumns} lead={0} beside={1} facts={stateTaxFacts} wide={wide}
                   intro={<>
                     {billReason(name, { value: similar === null ? null : market! / similar - 1, rate: marketRate! / stateTax!.marketRate - 1, bill: bill.total / stateBill! - 1 })}
                     {' '}for {similar === null ? 'the' : 'a'} <Tip tip={similarTip}>{otherHome}</Tip> at the state average.
@@ -338,7 +343,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
                 <SpendingList
                   rows={rowsState} total={bill.schools} wide={wide}
                   compare={{
-                    title: 'School Spending Differences', subtitle: <>What your <Dollars>{formatDollars(bill.schools)}</Dollars> in school taxes pays for vs. <Dollars>{formatDollars(stateSchools)}</Dollars> for {similar === null ? <>the same home at the state&apos;s average tax rate</> : <>a <Tip tip={similarTip}>similar home</Tip> at the state average</>}</>, own: name, other: 'State Avg', otherOnPhones: 'State',
+                    title: 'Your School Taxes vs. State', subtitle: <>What your <Dollars>{formatDollars(bill.schools)}</Dollars> in school taxes pays for vs. <Dollars>{formatDollars(stateSchools)}</Dollars> for {similar === null ? <>the same home at the state&apos;s average tax rate</> : <>a <Tip tip={similarTip}>similar home</Tip> at the state average</>}</>, own: name, other: 'State Avg', otherOnPhones: 'State',
                     otherFirst: false, changeLabel: 'Difference', changeOnPhones: 'Diff.',
                     total: { other: Math.round(stateSchools!), tip: similarTip },
                     tips: { benefits: 'Most districts count these in teaching and the other lines.', construction: listed('construction'), other: listed('other') },
@@ -350,7 +355,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
               </Box>
             )}
           </Box>
-        </Box>
+        </Chapter>
       )}
 
       {known && !wide && (

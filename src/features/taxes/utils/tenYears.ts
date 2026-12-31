@@ -34,13 +34,13 @@ export interface SchoolStory {
   students: ThenNow | null;
   /** Cost per student, after inflation; null where the town's taxes go to two districts */
   cost: ThenNow | null;
-  /** Property tax's share of the schools' money, 0 to 100 */
+  /** Property tax's share of the schools' budget, 0 to 100 */
   taxShare: ThenNow | null;
   /** State and federal money, in dollars */
   aid: ThenNow | null;
 }
 
-/** "Conway has fewer students, but each one costs more. With less state and federal aid, property taxes now cover 62% of the schools' money, up from 49%." */
+/** "Conway has fewer students, but each one costs more. With less state and federal aid, property taxes now cover 62% of the schools' budget, up from 49%." */
 export const schoolStory = ({ town, since, students, cost, taxShare, aid }: SchoolStory): string => {
   const sentences: string[] = [];
   const pupils = students && change(students);
@@ -55,9 +55,9 @@ export const schoolStory = ({ town, since, students, cost, taxShare, aid }: Scho
   if (taxShare) {
     const [then, now] = [Math.round(taxShare.then), Math.round(taxShare.now)];
     const lessAid = aid !== null && (change(aid) ?? 0) < -FLAT;
-    if (now - then >= 2) sentences.push(`${lessAid ? 'With less state and federal aid, property' : 'Property'} taxes now cover ${now}% of the schools' money, up from ${then}%.`);
-    else if (then - now >= 2) sentences.push(`Property taxes now cover ${now}% of the schools' money, down from ${then}%.`);
-    else sentences.push(`Property taxes cover ${now}% of the schools' money, about the same as in ${since}.`);
+    if (now - then >= 2) sentences.push(`${lessAid ? 'With less state and federal aid, property' : 'Property'} taxes now cover ${now}% of the schools' budget, up from ${then}%.`);
+    else if (then - now >= 2) sentences.push(`Property taxes now cover ${now}% of the schools' budget, down from ${then}%.`);
+    else sentences.push(`Property taxes cover ${now}% of the schools' budget, about the same as in ${since}.`);
   }
   return sentences.join(' ');
 };
@@ -72,7 +72,7 @@ export interface BillStory {
   raised: ThenNow | null;
   /** How much more property the town has to tax, beyond revaluations: 0.14 is 14% more */
   added: number | null;
-  /** Whether property taxes cover more of the schools' money than they did */
+  /** Whether property taxes cover more of the schools' budget than they did */
   schoolsRelyMore: boolean;
 }
 

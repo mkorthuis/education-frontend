@@ -1,5 +1,6 @@
-import React from 'react';
-import { Box, Typography } from '@mui/material';
+import React, { useState } from 'react';
+import { Box, ButtonBase, Typography } from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { color, type } from '@/theme/tokens';
 import { formatDollars } from '@/features/state/utils/stateMetrics';
 import { SchoolDollar, SpendingSection, spendingSections } from '../utils/taxDollars';
@@ -47,17 +48,25 @@ const Swatch: React.FC<{ other?: boolean }> = ({ other = false }) => (
 /** How this home's differs from the other side's; null without anything to compare */
 const difference = (own: number, other: number | null) => (other === null ? null : change({ then: other, now: own }));
 
-/** The bars for one kind of spending, the earlier year's above and the state's below */
-const Bars: React.FC<{ row: SchoolDollar; most: number; compare?: SpendingCompare; height: number }> = ({ row, most, compare, height }) => {
+/** The bars for one kind of spending or a group of them, the earlier year's above and the state's below */
+const Bars: React.FC<{ row: Pick<SchoolDollar, 'dollars' | 'compareDollars'>; most: number; compare?: SpendingCompare; height: number }> = ({ row, most, compare, height }) => {
   const own = <Bar key="own" dollars={row.dollars} most={most} height={height} />;
   if (!compare || row.compareDollars === null) return own;
   const other = <Bar key="other" dollars={row.compareDollars} most={most} height={4} other />;
   return <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>{compare.otherFirst ? [other, own] : [own, other]}</Box>;
 };
 
-/** What the schools' part of a bill pays for, with a bar for each kind of spending; beside another year's or the state's, if given */
+/**
+ * What the schools' part of a bill pays for, with a bar for each kind of spending; beside another year's or the state's, if given.
+ * Those comparisons, on tablets and up, show a line for each group that opens to the spending in it.
+ */
 const SpendingList: React.FC<SpendingListProps> = ({ rows, total, compare, wide }) => {
-  const most = Math.max(...rows.flatMap(row => [row.dollars, row.compareDollars ?? 0]), 1);
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (group: string) => setOpen(current => new Set(current.has(group) ? [...current].filter(other => other !== group) : [...current, group]));
+  const sections: SpendingSection[] = wide ? spendingSections(rows) : [];
+  const folds = wide && compare !== undefined;
+  // One scale for a group's bars and its spending's, so they add up by eye
+  const most = Math.max(...(folds ? sections : rows).flatMap(row => [row.dollars, row.compareDollars ?? 0]), 1);
   const heading = compare && (
     <>
       <Typography component="h3" sx={{ ...type.chartTitle, fontSize: wide ? type.chartTitle.fontSize : '1rem', lineHeight: '24px' }}>{compare.title}</Typography>
@@ -112,8 +121,9 @@ const SpendingList: React.FC<SpendingListProps> = ({ rows, total, compare, wide 
     );
   }
 
-  const sections: SpendingSection[] = spendingSections(rows);
-  const widths = compare ? [27, 27, 15, 15, 16] : [28, 58, 14];
+  const widths = compare ? [32, 23, 14, 15, 16] : [28, 58, 14];
+  // In line with the groups' names, after their arrows
+  const indent = folds ? { pl: 3 } : {};
   const right = { p: 0, pl: 1.5, textAlign: 'right' } as const;
   return (
     <Box>
@@ -132,22 +142,35 @@ const SpendingList: React.FC<SpendingListProps> = ({ rows, total, compare, wide 
           </thead>
         )}
         {sections.map((section, place) => {
-          const pt = place === 0 ? 0 : 2.5;
+          const shown = !folds || open.has(section.title);
+          const cell = folds ? { pt: 1.25, pb: 1.25, borderTop: line } : { pt: place === 0 ? 0 : 2.5, pb: 0.75, borderBottom: line };
           return (
             <tbody key={section.title}>
-              <tr>
-                <Box component="th" scope="rowgroup" sx={{ p: 0, pt, pb: 0.75, borderBottom: line, textAlign: 'left', fontWeight: 600 }}>{section.title}</Box>
-                <Box component="td" sx={{ p: 0, pl: 2, pt, pb: 0.75, borderBottom: line, fontWeight: 600 }}>{compare ? null : `${Math.round((100 * section.dollars) / total)}%`}</Box>
+              <Box component="tr" onClick={folds ? () => toggle(section.title) : undefined} sx={folds ? { cursor: 'pointer', '&:hover': { backgroundColor: 'action.hover' } } : undefined}>
+                <Box component="th" scope="rowgroup" sx={{ p: 0, ...cell, textAlign: 'left', fontWeight: 600 }}>
+                  {folds ? (
+                    <ButtonBase
+                      aria-expanded={shown} onClick={event => { event.stopPropagation(); toggle(section.title); }}
+                      sx={{ font: 'inherit', textAlign: 'left', gap: 0.5, borderRadius: 0.5 }}
+                    >
+                      <ExpandMoreIcon fontSize="small" sx={{ transition: 'transform 150ms', transform: shown ? 'none' : 'rotate(-90deg)', color: 'text.secondary' }} />
+                      {section.title}
+                    </ButtonBase>
+                  ) : section.title}
+                </Box>
+                <Box component="td" aria-hidden={folds || undefined} sx={{ p: 0, pl: 2, ...cell, fontWeight: 600 }}>
+                  {folds ? <Bars row={section} most={most} compare={compare} height={8} /> : `${Math.round((100 * section.dollars) / total)}%`}
+                </Box>
                 {(compare ? pair(section.dollars, section.compareDollars ?? 0) : [section.dollars]).map((dollars, index) => (
-                  <Box component="td" key={index} sx={{ ...right, pt, pb: 0.75, borderBottom: line, fontWeight: isOwn(index) ? 600 : 400, color: isOwn(index) ? 'inherit' : 'text.secondary' }}>{formatDollars(dollars)}</Box>
+                  <Box component="td" key={index} sx={{ ...right, ...cell, fontWeight: isOwn(index) ? 600 : 400, color: isOwn(index) ? 'inherit' : 'text.secondary' }}>{formatDollars(dollars)}</Box>
                 ))}
-                {compare && <Box component="td" sx={{ ...right, pt, pb: 0.75, borderBottom: line, fontWeight: 600 }}><Change by={difference(section.exact, section.compareExact)} /></Box>}
-              </tr>
-              {section.rows.map((row, index) => {
-                const space = { pt: index === 0 ? 1 : 0.5, pb: 0.5 };
+                {compare && <Box component="td" sx={{ ...right, ...cell, fontWeight: 600 }}><Change by={difference(section.exact, section.compareExact)} /></Box>}
+              </Box>
+              {shown && section.rows.map((row, index) => {
+                const space = folds ? { pt: index === 0 ? 0 : 0.5, pb: index === section.rows.length - 1 ? 1.5 : 0.5 } : { pt: index === 0 ? 1 : 0.5, pb: 0.5 };
                 return (
                   <tr key={row.key}>
-                    <Box component="th" scope="row" sx={{ p: 0, ...space, textAlign: 'left', fontWeight: 400 }}><Tip tip={tipFor(row)}>{row.label}</Tip></Box>
+                    <Box component="th" scope="row" sx={{ p: 0, ...space, ...indent, textAlign: 'left', fontWeight: 400 }}><Tip tip={tipFor(row)}>{row.label}</Tip></Box>
                     <Box component="td" aria-hidden sx={{ p: 0, pl: 2, ...space }}><Bars row={row} most={most} compare={compare} height={8} /></Box>
                     {(compare ? pair<number | null>(row.dollars, row.compareDollars) : [row.dollars]).map((dollars, side) => (
                       <Box component="td" key={side} sx={{ ...right, ...space, color: compare && isOwn(side) ? 'inherit' : 'text.secondary' }}>{dollars === null ? '–' : amount(dollars, isOwn(side) ? row.percent : 0)}</Box>
@@ -162,7 +185,7 @@ const SpendingList: React.FC<SpendingListProps> = ({ rows, total, compare, wide 
         <tfoot>
           <tr>
             {['Total', null].map((label, index) => (
-              <Box component={label ? 'th' : 'td'} scope={label ? 'row' : undefined} key={index} sx={{ p: 0, pt: 1.25, borderTop: line, textAlign: 'left', fontWeight: 600 }}>{label && <Tip tip={compare?.total.tip}>{label}</Tip>}</Box>
+              <Box component={label ? 'th' : 'td'} scope={label ? 'row' : undefined} key={index} sx={{ p: 0, pt: 1.25, borderTop: line, textAlign: 'left', fontWeight: 600, ...(label && indent) }}>{label && <Tip tip={compare?.total.tip}>{label}</Tip>}</Box>
             ))}
             {(compare ? pair(total, compare.total.other) : [total]).map((dollars, index) => (
               <Box component="td" key={index} sx={{ ...right, pt: 1.25, borderTop: line, fontWeight: isOwn(index) ? 600 : 400, color: isOwn(index) ? 'inherit' : 'text.secondary' }}>{formatDollars(dollars)}</Box>
