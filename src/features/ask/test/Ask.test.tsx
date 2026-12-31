@@ -9,6 +9,7 @@ import { store } from '@/store/store';
 import { askQuestion, AskTurn, clearTurns, contextFrom, setMoreTime, setDraft } from '@/store/slices/askSlice';
 import { AskAnswer, askApi, AskPlace } from '@/services/api/endpoints/ask';
 import Home from '@/pages/Home';
+import ScrollToTop from '@/components/ScrollToTop';
 import AskPage from '../AskPage';
 import PlaceAsk from '../PlaceAsk';
 
@@ -119,6 +120,50 @@ describe('Ask page', { timeout: 15000 }, () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Answer ready.'));
     // The field is empty and ready for the next question
     expect(screen.getByLabelText('Ask your next question')).toHaveValue('');
+  });
+
+  it('brings each question to the top once it is answered, not the page', async () => {
+    const toTop = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const shown: string[] = [];
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      shown.push(this.querySelector('h2')?.textContent ?? '');
+    });
+    // Where the question is on the screen: under the header, until the reader scrolls into its answer
+    let questionTop = 400;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top: questionTop } as DOMRect));
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/ask']}>
+          <ScrollToTop />
+          <Routes><Route path="/ask/:chat?" element={<AskAt />} /></Routes>
+        </MemoryRouter>
+      </Provider>
+    );
+    // Opening the page starts at its top
+    expect(toTop).toHaveBeenCalledTimes(1);
+
+    for (const [question, link] of [['First question?', 'ScrollOne1'], ['Second question?', 'ScrollTwo2'], ['Third question?', 'ScrollThr3']]) {
+      shown.length = 0;
+      ask.mockResolvedValueOnce(answer({ answer: [`Answer to: ${question}`], follow_ups: [], share_id: link }));
+      await fillAndAsk(question);
+      // The address takes the answer's link
+      expect(await screen.findByText(`Address: /ask/${link}`)).toBeInTheDocument();
+      // Once when it's asked and once when it's answered
+      await waitFor(() => expect(shown).toEqual([question, question]));
+    }
+    expect(toTop).toHaveBeenCalledTimes(1);
+
+    // Someone already reading the answer stays where they are
+    questionTop = -300;
+    shown.length = 0;
+    ask.mockResolvedValueOnce(answer({ answer: ['Answer to the last.'], follow_ups: [], share_id: 'ScrollFou4' }));
+    await fillAndAsk('Fourth question?');
+    expect(await screen.findByText('Address: /ask/ScrollFou4')).toBeInTheDocument();
+    await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+    expect(shown).toEqual(['Fourth question?']);
+    expect(toTop).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+    Element.prototype.scrollIntoView = vi.fn();
   });
 
   it('keeps earlier questions and answers when a follow-up is asked', async () => {

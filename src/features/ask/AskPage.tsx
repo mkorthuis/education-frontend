@@ -33,6 +33,9 @@ const STILL_WORKING_MS = 15000;
 // Room for the fixed header, and on a district's or school's page the tabs under it from tablets up
 const HEADER_PX = 72;
 const HEADER_WITH_TABS_PX = 128;
+// For the page's own changes of address, which would otherwise scroll to the top as a new page does
+// (see ScrollToTop): the page scrolls to the question itself
+const KEEP_SCROLL = { keepScroll: true };
 
 /** "Asked on November 22, 2026", for a question from a shared link: its answer is as it was that day */
 const askedOnText = (date: string) =>
@@ -120,6 +123,15 @@ const AskPage: React.FC = () => {
     section.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
   };
 
+  /**
+   * Brings a question to the top of the screen once it's answered: until then there may be too little
+   * under it to scroll that far. Not when the reader has already scrolled into the answer.
+   */
+  const settleOn = (id: string) => {
+    const top = sections.current.get(id)?.getBoundingClientRect().top;
+    if (top !== undefined && top >= headerPx) showTurn(id, false);
+  };
+
   const focusField = (select = false) => {
     const field = fieldRef.current;
     if (!field) return;
@@ -144,6 +156,8 @@ const AskPage: React.FC = () => {
       linked.current = null;
       return;
     }
+    // From the top, wherever the page before was: its address may keep the scroll (see KEEP_SCROLL)
+    window.scrollTo(0, 0);
     dispatch(loadConversation(shareId)).then(action => {
       if (!loadConversation.fulfilled.match(action)) return;
       const owner = action.payload[0].place;
@@ -184,15 +198,17 @@ const AskPage: React.FC = () => {
       const was = statuses.current.get(turn.id);
       statuses.current.set(turn.id, turn.status);
       if (was !== 'loading' || turn.status === 'loading') return;
+      const isLatest = index === turns.length - 1;
       if (turn.status === 'succeeded' && turn.response) {
         announce(turn.response.status === 'declined' ? DECLINED_MESSAGE : readyMessage(turn.response));
-        if (turn.shareId && index === turns.length - 1) {
+        if (turn.shareId && isLatest) {
           linked.current = turn.shareId;
-          navigate(askPathFor(place, turn.shareId), { replace: true });
+          navigate(askPathFor(place, turn.shareId), { replace: true, state: KEEP_SCROLL });
         }
       } else if (turn.status === 'failed' && turn.error) {
         announce(ERRORS[turn.error].message);
       }
+      if (isLatest) window.requestAnimationFrame(() => settleOn(turn.id));
     });
   }, [turns]);
 
@@ -201,7 +217,10 @@ const AskPage: React.FC = () => {
    * continuing the latest answer's conversation, taking more time if that's switched on. Its address
    * is the conversation's until its own answer's link takes its place.
    */
-  const submit = (text: string) => navigate(askPathFor(place, latestLink), askState(text, contextFrom(turns), moreTime, latestLink));
+  const submit = (text: string) => {
+    const { state } = askState(text, contextFrom(turns), moreTime, latestLink);
+    navigate(askPathFor(place, latestLink), { state: { ...state, ...KEEP_SCROLL } });
+  };
 
   const retry = (turn: AskTurn) => {
     dispatch(removeTurn(turn.id));
@@ -261,7 +280,8 @@ const AskPage: React.FC = () => {
           aria-labelledby={`question-${turn.id}`}
           aria-busy={turn.status === 'loading'}
           ref={(element: HTMLElement | null) => { if (element) sections.current.set(turn.id, element); else sections.current.delete(turn.id); }}
-          sx={{ scrollMarginTop: `${headerPx}px` }}
+          // A little room under the header, which the page's scroll padding already clears
+          sx={{ scrollMarginTop: '16px' }}
         >
           <Box sx={{ borderLeft: '3px solid', borderColor: 'grey.300', pl: 1.5, mb: 3 }}>
             <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8125rem' }}>
