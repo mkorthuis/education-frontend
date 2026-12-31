@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { financeApi } from '@/services/api/endpoints/finances';
 import { EntryType } from '@/store/slices/financeSlice';
 import { PageLoadStatus } from '@/store/utils/loadingState';
-import { generalFundShares, ReportSpending, TaxDistrict, taxDistricts, TownTaxYear } from '../utils/taxDollars';
+import { combinedSpending, generalFundShares, ReportSpending, TaxDistrict, taxDistricts, TownTaxYear } from '../utils/taxDollars';
 
 export interface DistrictSpending extends TaxDistrict {
   /** Each kind of spending's share of its general fund; null when the site has no report for it */
@@ -11,8 +11,15 @@ export interface DistrictSpending extends TaxDistrict {
   year: number | null;
 }
 
+/** How many years back the page's earlier year is */
+export const YEARS_BACK = 10;
+
 export interface TownTax {
   town: TownTaxYear;
+  /** Every year on file, the page's among them */
+  years: TownTaxYear[];
+  /** Ten years earlier, and how the town's districts then spent their general funds; null without either */
+  earlier: { town: TownTaxYear; spending: Record<string, number> } | null;
   districts: DistrictSpending[];
   /** Each kind of spending's share of all the state's school districts' general funds; null if it can't be had */
   stateSpending: Record<string, number> | null;
@@ -45,6 +52,20 @@ const stateShares = async (year: number, types: EntryType[]): Promise<Record<str
   return null;
 };
 
+const earlierSpending = async (town: TownTaxYear | undefined, types: EntryType[]): Promise<TownTax['earlier']> => {
+  if (!town?.dra) return null;
+  try {
+    const districts = await Promise.all(taxDistricts(town).map(async district => {
+      const reports = await financeApi.getFinanceData({ district_id: district.district_id, year: String(town.tax_year + 1) }) as ReportSpending[];
+      return { share: district.share, spending: generalFundShares(reports[0], types)! };
+    }));
+    return districts.length && districts.every(district => district.spending) ? { town, spending: combinedSpending(districts) } : null;
+  } catch {
+    // The page works without the comparison: a district may have no report that far back
+    return null;
+  }
+};
+
 /** A town's tax rates for a year, and how the districts its school taxes go to spend them */
 export const useTownTax = (townId: number | null, taxYear: number | null): { status: PageLoadStatus | 'idle'; data: TownTax | null; retry: () => void } => {
   const [data, setData] = useState<TownTax | null>(null);
@@ -60,18 +81,19 @@ export const useTownTax = (townId: number | null, taxYear: number | null): { sta
     let current = true;
     setStatus('loading');
     (async () => {
-      const [towns, types] = await Promise.all([
-        financeApi.getTownPropertyTax({ town_id: townId, year: String(taxYear) }) as Promise<TownTaxYear[]>,
+      const [years, types] = await Promise.all([
+        financeApi.getTownPropertyTax({ town_id: townId }) as Promise<TownTaxYear[]>,
         financeApi.getEntryTypes() as Promise<{ expenditure_entry_types: EntryType[] }>,
       ]);
-      const town = towns[0];
+      const town = years.find(entry => entry.tax_year === taxYear);
       if (!town?.dra) throw new Error(`No tax rates for town ${townId} in ${taxYear}`);
       const stateSpending = stateShares(taxYear + 1, types.expenditure_entry_types);
+      const earlier = earlierSpending(years.find(entry => entry.tax_year === taxYear - YEARS_BACK), types.expenditure_entry_types);
       const districts = await Promise.all(taxDistricts(town).map(async (district): Promise<DistrictSpending> => {
         const report = await latestReport(district.district_id, taxYear + 1);
         return { ...district, spending: report && generalFundShares(report, types.expenditure_entry_types), year: report?.doe_form.year ?? null };
       }));
-      return { town, districts, stateSpending: await stateSpending };
+      return { town, years, districts, stateSpending: await stateSpending, earlier: await earlier };
     })()
       .then(result => { if (current) { setData(result); setStatus('ready'); } })
       .catch(() => { if (current) { setData(null); setStatus('failed'); } });

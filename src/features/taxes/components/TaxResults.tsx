@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Box, Link, Tooltip, Typography } from '@mui/material';
+import { Box, Link, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import { PAGE_REGISTRY } from '@/routes/pageRegistry';
 import { color, READING_WIDTH, series, type } from '@/theme/tokens';
 import { visuallyHidden } from '@/components/ds';
 import { districtTitle, listNames } from '@/features/district/utils/labels';
 import { formatDollars, formatSchoolYear } from '@/features/state/utils/stateMetrics';
 import { TownTax } from '../hooks/useTownTax';
-import { schoolDollars, StateTaxAverage, TaxBill, taxBill } from '../utils/taxDollars';
+import { billHistory, schoolDollars, StateTaxAverage, TaxBill, taxBill } from '../utils/taxDollars';
+import { calculateInflationAdjustedAmount } from '@/utils/calculations';
+import BillHistoryChart from './BillHistoryChart';
 
 const financialsPath = (districtId: number) => PAGE_REGISTRY.district.financials.urlPatterns[0].replace(':id', String(districtId)).replace('/:tab?', '');
 
@@ -51,11 +53,11 @@ const dollarText = (dollars: number, any: boolean) => (any && dollars < 1 ? 'Und
 
 /**
  * What the schools' part pays for: a line for each kind of spending, largest first, with a bar. A mark on the bar and
- * a second figure show the same money spent as the state's districts spend theirs together.
+ * a second figure show what it's compared with.
  */
-const SchoolSpending: React.FC<{ rows: ReturnType<typeof schoolDollars>; place: string }> = ({ rows, place }) => {
-  const compare = rows.some(row => row.stateDollars !== null);
-  const most = Math.max(...rows.flatMap(row => [row.dollars, row.stateDollars ?? 0]), 1);
+const SchoolSpending: React.FC<{ rows: ReturnType<typeof schoolDollars>; heading: string; compareHeading: string }> = ({ rows, heading, compareHeading }) => {
+  const compare = rows.some(row => row.compareDollars !== null);
+  const most = Math.max(...rows.flatMap(row => [row.dollars, row.compareDollars ?? 0]), 1);
   const columns = compare ? '250px minmax(0, 1fr) 88px 88px' : '250px minmax(0, 1fr) 72px';
   const phoneColumns = compare ? 'minmax(0, 1fr) 72px 72px' : 'minmax(0, 1fr) auto';
   return (
@@ -64,9 +66,9 @@ const SchoolSpending: React.FC<{ rows: ReturnType<typeof schoolDollars>; place: 
       <Box aria-hidden sx={{ display: 'grid', gridTemplateColumns: { xs: phoneColumns, sm: columns }, columnGap: 2, alignItems: 'end', pb: 0.5, borderBottom: `1px solid ${color.rule}` }}>
         <span />
         <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }} />
-        <Typography variant="body2" sx={{ fontWeight: 600, textAlign: 'right' }}>{place}</Typography>
+        <Typography variant="body2" sx={{ fontWeight: 600, textAlign: 'right' }}>{heading}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'right' }}>
-          <Box component="span" sx={{ display: 'inline-block', width: 3, height: 14, borderRadius: '1px', backgroundColor: color.text, verticalAlign: '-2px', mr: 0.75 }} />State Average
+          <Box component="span" sx={{ display: 'inline-block', width: 3, height: 14, borderRadius: '1px', backgroundColor: color.text, verticalAlign: '-2px', mr: 0.75 }} />{compareHeading}
         </Typography>
       </Box>
     )}
@@ -82,14 +84,14 @@ const SchoolSpending: React.FC<{ rows: ReturnType<typeof schoolDollars>; place: 
           </Tooltip>
           <Box aria-hidden sx={{ gridRow: { xs: 2, sm: 'auto' }, gridColumn: { xs: '1 / -1', sm: 'auto' }, height: { xs: 8, sm: 14 }, position: 'relative' }}>
             <Box sx={{ height: '100%', width: row.dollars > 0 ? `max(${(100 * row.dollars) / most}%, 2px)` : 0, borderRadius: '3px', backgroundColor: series[0] }} />
-            {row.stateDollars !== null && (
-              <Box sx={{ position: 'absolute', top: -3, bottom: -3, left: `calc(${(100 * row.stateDollars) / most}% - 1.5px)`, width: 3, borderRadius: '1px', backgroundColor: color.text, outline: `1px solid ${color.surface}` }} />
+            {row.compareDollars !== null && (
+              <Box sx={{ position: 'absolute', top: -3, bottom: -3, left: `calc(${(100 * row.compareDollars) / most}% - 1.5px)`, width: 3, borderRadius: '1px', backgroundColor: color.text, outline: `1px solid ${color.surface}` }} />
             )}
           </Box>
           <Typography component="span" sx={{ fontWeight: 600, textAlign: 'right' }}>{dollarText(row.dollars, row.percent > 0)}</Typography>
-          {row.stateDollars !== null && (
+          {row.compareDollars !== null && (
             <Typography component="span" color="text.secondary" sx={{ textAlign: 'right' }}>
-              <Box component="span" sx={visuallyHidden}>State average </Box>{dollarText(row.stateDollars, true)}
+              <Box component="span" sx={visuallyHidden}>{compareHeading} </Box>{dollarText(row.compareDollars, true)}
             </Typography>
           )}
         </Box>
@@ -111,15 +113,24 @@ interface TaxResultsProps {
 }
 
 const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, stateTax, assessmentRatio, propertyPerStudent }) => {
-  const { town, districts, stateSpending } = data;
+  const { town, years, districts, stateSpending, earlier } = data;
+  const [compareWith, setCompareWith] = useState<'state' | 'earlier'>('state');
   const bill = taxBill(town.dra!, assessed);
   const schoolYear = formatSchoolYear(town.tax_year + 1);
   const known = districts.length > 0 && districts.every(district => district.spending !== null);
-  const rows = known ? schoolDollars(bill.schools, districts.map(district => ({ share: district.share, spending: district.spending! })), stateSpending) : [];
+  const history = useMemo(() => billHistory(years, town.tax_year, assessed), [years, town.tax_year, assessed]);
+  const earlierBill = earlier ? history.find(entry => entry.year === earlier.town.tax_year) ?? null : null;
+  // The same money spent as the state's districts spend theirs, or this home's school taxes ten years earlier
+  const withEarlier = earlier !== null && earlierBill !== null && (compareWith === 'earlier' || !stateSpending);
+  const compare = withEarlier ? { dollars: earlierBill.schools, spending: earlier.spending } : stateSpending && { dollars: bill.schools, spending: stateSpending };
+  const earlierYear = earlier ? formatSchoolYear(earlier.town.tax_year + 1) : '';
+  const rows = known ? schoolDollars(bill.schools, districts.map(district => ({ share: district.share, spending: district.spending! })), compare) : [];
   const market = assessmentRatio ? assessed / (assessmentRatio / 100) : null;
   // Districts whose report for the year isn't in: their spending is the year before's
   const behind = districts.filter(district => district.year !== null && district.year < town.tax_year + 1);
   const missing = districts.filter(district => district.spending === null);
+  // A district that reports staff benefits on their own line, beside spending that counts them in the others
+  const apart = compare && compare.spending.benefits === undefined ? districts.find(district => district.spending?.benefits) : undefined;
 
   return (
     <Box sx={{ display: 'grid', rowGap: 5 }}>
@@ -144,6 +155,8 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, stateTax, asses
         )}
       </Box>
 
+      {history.length > 1 && <BillHistoryChart history={history} />}
+
       <Box component="section" aria-labelledby="school-spending-title">
         <Typography id="school-spending-title" component="h2" sx={{ ...type.sectionTitle, mb: 1 }}>
           What Your {formatDollars(bill.schools)} for Schools Pays For
@@ -153,7 +166,19 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, stateTax, asses
             {town.town_name}&apos;s school taxes go to two districts: {listNames(districts.map(district => `${district.name} (${Math.round(100 * district.share)}%)`))}.
           </Typography>
         )}
-        {known ? <SchoolSpending rows={rows} place={town.town_name} /> : (
+        {known && earlierBill && stateSpending && (
+          <ToggleButtonGroup exclusive size="small" value={compareWith} onChange={(_, next) => next && setCompareWith(next)} aria-label="Compare with" sx={{ my: 1 }}>
+            <ToggleButton value="state" sx={{ textTransform: 'none' }}>State Average</ToggleButton>
+            <ToggleButton value="earlier" sx={{ textTransform: 'none' }}>Ten Years Earlier</ToggleButton>
+          </ToggleButtonGroup>
+        )}
+        {known && apart && (
+          <Typography sx={{ mb: 1.5, maxWidth: READING_WIDTH }}>
+            {apart.name} reports some staff benefits on a line of their own. {withEarlier ? `In ${earlierYear}, it counted` : 'Most districts count'} them with
+            teaching and the other lines, so {apart.name}&apos;s other lines look smaller here than they are.
+          </Typography>
+        )}
+        {known ? <SchoolSpending rows={rows} heading={withEarlier ? schoolYear : town.town_name} compareHeading={withEarlier ? earlierYear : 'State Average'} /> : (
           <Typography sx={{ maxWidth: READING_WIDTH }}>
             The site has no spending report for {listNames(missing.map(district => districtTitle(district.name)))}, so it can&apos;t show what the schools&apos; part pays for.
           </Typography>
@@ -161,7 +186,8 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, stateTax, asses
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2, maxWidth: READING_WIDTH }}>
           The {town.tax_year} tax rate paid for the {schoolYear} school year.
           {known && ' This assumes each tax dollar is spent like the rest of the school budget, which also gets state aid and other money. School lunches and federal grants are paid for separately, so they aren\'t here.'}
-          {known && stateSpending && ' State Average is the same amount spent as all of the state\'s school districts spend theirs. Districts don\'t all sort their costs the same way, so small differences may not mean much.'}
+          {known && withEarlier && ` ${earlierYear} is what this home's ${formatDollars(earlierBill!.schools)} of school taxes paid for then, in that year's dollars. Prices have risen ${Math.round(100 * (calculateInflationAdjustedAmount(1, earlierBill!.year, town.tax_year) - 1))}% since. Districts sometimes change how they sort their costs, so part of a big change in one line may be that.`}
+          {known && stateSpending && !withEarlier && ' State Average is the same amount spent as all of the state\'s school districts spend theirs. Districts don\'t all sort their costs the same way, so small differences may not mean much.'}
           {behind.map(district => ` ${district.name}'s ${schoolYear} report isn't in yet, so its spending is from ${formatSchoolYear(district.year!)}.`)}
           {' '}Tax rates are from the NH Department of Revenue Administration{known ? ', and spending is from the NH Department of Education' : ''}.
         </Typography>

@@ -6,7 +6,7 @@ import { BrowserRouter, useLocation } from 'react-router-dom';
 import { store } from '@/store/store';
 import { financeApi } from '@/services/api/endpoints/finances';
 import PropertyTaxes from '../pages/PropertyTaxes';
-import { generalFundShares, roundToTotal, schoolDollars, stateTaxAverage, taxBill, taxDistricts, TownTaxYear } from '../utils/taxDollars';
+import { billHistory, combinedSpending, generalFundShares, roundToTotal, schoolDollars, stateTaxAverage, taxBill, taxDistricts, TownTaxYear } from '../utils/taxDollars';
 
 const type = (id: number, account: string, name: string, superCategory = 'General Fund - Elementary Expenditures') => ({
   id, name, page: '', line: '', account_no: account, category: { id: 1, name: '', super_category: { id: 1, name: superCategory } },
@@ -15,13 +15,15 @@ const TYPES = [
   type(1, '1100', 'Regular Programs'), type(2, '1200', 'Special Programs'), type(3, '2600', 'Operation/Maintenance of Plant'),
   type(4, '5250', 'Trust/Agency Funds', 'General Fund - Other Financing Uses'),
   type(5, '1100', 'Regular Programs', 'Special Revenue Fund - Elementary Expenditures'),
-  type(6, '1800', 'Community Service Programs'),
+  type(6, '1800', 'Community Service Programs'), type(7, '2800', 'Central'),
 ];
 const report = (year: number, values: Record<number, number>) => ({
   doe_form: { year }, expenditures: Object.entries(values).map(([id, value]) => ({ entry_type_id: Number(id), value })),
 });
 // Conway's 2025 rates
-const CONWAY = { municipal_rate: 2.5, county_rate: 0.81, local_education_rate: 7.12, state_education_rate: 1.11, total_rate: 11.54 };
+const CONWAY = { municipal_rate: 2.5, county_rate: 0.81, local_education_rate: 7.12, state_education_rate: 1.11, total_rate: 11.54, assessed_valuation_with_utilities: 2000e6 };
+// Ten years before: half the value in town, so a home assessed at half as much, and a higher rate
+const CONWAY_2015 = { municipal_rate: 5, county_rate: 1, local_education_rate: 9.5, state_education_rate: 2.5, total_rate: 18, assessed_valuation_with_utilities: 1000e6 };
 const taxYear = (overrides: Partial<TownTaxYear> = {}): TownTaxYear => ({
   town_id: 113, town_name: 'Conway', tax_year: 2025, district_id: 113, district_name: 'Conway', dra: CONWAY,
   doe: { cooperative_district_id: null, cooperative_district_name: null, local_education_tax: 1000, cooperative_shares: [] }, ...overrides,
@@ -47,6 +49,15 @@ describe('Tax dollars', () => {
     expect(generalFundShares(report(2026, { 4: 500 }), TYPES as any)).toBeNull();
   });
 
+  it('gives staff benefits their own line where a district reports them as a central cost, from the year it began', () => {
+    const conway = (year: number) => generalFundShares({ doe_form: { year, district_id: 113 }, expenditures: [{ entry_type_id: 1, value: 80 }, { entry_type_id: 7, value: 20 }] }, TYPES as any)!;
+    expect(conway(2026)).toEqual({ teaching: 0.8, benefits: 0.2 });
+    expect(conway(2023)).toEqual({ teaching: 0.8, district: 0.2 });
+    // Not $0 for the state, whose districts count them in the other lines
+    const rows = schoolDollars(1000, [{ share: 1, spending: conway(2026) }], { dollars: 1000, spending: { teaching: 0.9, district: 0.1 } });
+    expect(rows.map(row => [row.label, row.dollars, row.compareDollars])).toEqual([['Teaching', 800, 900], ['Staff Benefits', 200, null], ['District Offices and Technology', 0, 100]]);
+  });
+
   it("sets each beside the state's: the average homeowner's taxes, and the same money spent as its districts spend theirs", () => {
     const state = stateTaxAverage([TOWN, OTHER_TOWN, PART])!;
     // A quarter of homeowners at $9.232 per $1,000 of market value (80% of $11.54), the rest at $20
@@ -54,9 +65,20 @@ describe('Tax dollars', () => {
     expect(state.schools).toBeCloseTo((100 * (0.25 * 0.8 * 8.23 + 0.75 * 10)) / 17.308, 6);
     expect(state.valuePerStudent).toBe(2e6);
     expect(state.schools + state.town + state.county).toBeCloseTo(100, 6);
-    const rows = schoolDollars(1000, [{ share: 1, spending: { teaching: 0.7, buildings: 0.3 } }], { teaching: 0.6, buildings: 0.2, buses: 0.195, other: 0.005 });
+    const rows = schoolDollars(1000, [{ share: 1, spending: { teaching: 0.7, buildings: 0.3 } }], { dollars: 1000, spending: { teaching: 0.6, buildings: 0.2, buses: 0.195, other: 0.005 } });
     // Buses, which the town's district has none of, since the state's are 1% or more
-    expect(rows.map(row => [row.label, row.dollars, row.stateDollars])).toEqual([['Teaching', 700, 600], ['Buildings', 300, 200], ['Buses', 0, 195]]);
+    expect(rows.map(row => [row.label, row.dollars, row.compareDollars])).toEqual([['Teaching', 700, 600], ['Buildings', 300, 200], ['Buses', 0, 195]]);
+  });
+
+  it('follows one home back through revaluations, but not through ordinary growth in the town', () => {
+    const year = (tax_year: number, value: number | null, dra = {}) => taxYear({ tax_year, dra: { ...CONWAY, ...dra, assessed_valuation_with_utilities: value } });
+    const history = billHistory([
+      year(2026, 9000e6), year(2025, 2000e6), year(2024, 1960e6), year(2023, 980e6, { municipal_rate: 5 }), taxYear({ tax_year: 2022, dra: null }), year(2021, 970e6), year(2020, null), year(2019, 960e6),
+    ], 2025, 400000);
+    // Up 2% in 2025, new building; doubled in 2024, a revaluation; nothing after the page's year, without rates, or before a year with no
+    // town value to follow the home through
+    expect(history.map(row => [row.year, row.town])).toEqual([[2021, 500], [2023, 1000], [2024, 1000], [2025, 1000]]);
+    expect(history[history.length - 1]).toEqual({ year: 2025, ...taxBill(CONWAY, 400000) });
   });
 
   it('divides school taxes between a town\'s own district and its cooperative', () => {
@@ -70,6 +92,7 @@ describe('Tax dollars', () => {
     expect(taxDistricts(randolph)).toEqual([{ district_id: 203, name: 'Gorham Randolph Shelburne Cooperative', share: 1 }]);
     const rows = schoolDollars(1000, [{ share: 0.4, spending: { teaching: 1 } }, { share: 0.6, spending: { teaching: 0.5, buildings: 0.5 } }]);
     expect(rows.map(row => [row.label, row.dollars])).toEqual([['Teaching', 700], ['Buildings', 300]]);
+    expect(combinedSpending([{ share: 0.5, spending: { teaching: 1 } }, { share: 0.5, spending: { teaching: 0.5, buildings: 0.5 } }])).toEqual({ teaching: 0.75, buildings: 0.25 });
   });
 });
 
@@ -101,7 +124,7 @@ describe('Where Do Your Property Taxes Go?', { timeout: 20000 }, () => {
     expect(screen.getByText(/The schools' part includes \$444 of Statewide Education Property Tax \(SWEPT\)\..*Conway collects it for its own schools\./s)).toBeInTheDocument();
     const spending = within(screen.getByRole('region', { name: 'What Your $3,292 for Schools Pays For' }));
     expect(spending.getAllByRole('listitem').slice(0, 3).map(row => row.textContent)).toEqual([
-      'Teaching$1,975State average $1,646', 'Special Education$823State average $988', 'Buildings$494State average $658',
+      'Teaching$1,975State Average $1,646', 'Special Education$823State Average $988', 'Buildings$494State Average $658',
     ]);
     // $500,000 of market value at $17.308 per $1,000
     expect(screen.getByText(/At the rate the average New Hampshire homeowner pays/)).toHaveTextContent(
@@ -115,6 +138,21 @@ describe('Where Do Your Property Taxes Go?', { timeout: 20000 }, () => {
     await userEvent.type(screen.getByLabelText('Home Value (Assessed)'), '200000');
     expect(screen.getByRole('heading', { name: 'Your 2025 Property Tax: $2,308' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('Address: ?town=conway&home=200000')).toBeInTheDocument());
+  });
+
+  it('shows the same home\'s bill by year, and what its school taxes paid for ten years earlier', async () => {
+    vi.mocked(financeApi.getTownPropertyTax).mockResolvedValue([taxYear({ tax_year: 2015, dra: CONWAY_2015 }), taxYear()]);
+    vi.mocked(financeApi.getFinanceData).mockImplementation(async ({ year }: any) => [year === '2016' ? report(2016, { 1: 50, 2: 25, 3: 25 }) : report(2026, { 1: 60, 2: 25, 3: 15 })]);
+    show('/property-taxes?town=113&home=400000');
+    // $200,000 at $18 per $1,000 then
+    const history = within(await screen.findByRole('region', { name: "This Home's Property Tax by Year" }, SLOW));
+    expect(history.getByText(/^The bill is up 28% since 2015, from \$3,600 to \$4,616\. After inflation, it's down \d+%\./)).toHaveTextContent("The schools' part is up 37%, the town's is unchanged and the county's is up 62%.");
+    const spending = within(screen.getByRole('region', { name: 'What Your $3,292 for Schools Pays For' }));
+    expect(spending.getAllByRole('listitem')[0]).toHaveTextContent('State Average');
+    await userEvent.click(spending.getByRole('button', { name: 'Ten Years Earlier' }));
+    // $2,400 of school taxes then
+    expect(spending.getAllByRole('listitem').slice(0, 3).map(row => row.textContent)).toEqual(['Teaching$1,9752015-16 $1,200', 'Special Education$8232015-16 $600', 'Buildings$4942015-16 $600']);
+    expect(spending.getByText(/2015-16 is what this home's \$2,400 of school taxes paid for then, in that year's dollars\. Prices have risen \d+% since\./)).toBeInTheDocument();
   });
 
   it("starts at the town's typical home, and lists only whole towns", async () => {

@@ -19,7 +19,7 @@ export interface TownTaxYear {
   tax_year: number;
   district_id: number | null;
   district_name: string | null;
-  dra: TaxRates | null;
+  dra: (TaxRates & { assessed_valuation_with_utilities: number | null }) | null;
   doe: {
     cooperative_district_id: number | null;
     cooperative_district_name: string | null;
@@ -68,13 +68,25 @@ export const SPENDING_GROUPS: (SpendingGroup & { accounts: string[] })[] = [
   { key: 'libraries', label: 'Libraries and Teacher Training', accounts: ['2200'], tip: 'Libraries, classroom technology support, curriculum work and training for teachers.' },
   { key: 'loans', label: 'Loan Payments', accounts: ['5110', '5120'], tip: 'Principal and interest on money borrowed, mostly for school buildings.' },
   { key: 'construction', label: 'Construction', accounts: ['4000'], tip: 'Building projects and land paid for from the yearly budget rather than a loan.' },
+  { key: 'benefits', label: 'Staff Benefits', accounts: [], tip: 'Benefits for staff across the district, which it reports together as a central cost. Includes a little other central spending.' },
 ];
+/**
+ * Districts that report other staff's benefits on the Central line (2800), and the first report year that does: there,
+ * benefits are several times the line's salaries. Everyone else counts them with teaching and the other lines. Found by
+ * reading every district's DOE-25 from 2015-16 to 2025-26; check again when a new year's are loaded.
+ */
+const BENEFITS_APART: Record<number, number> = {
+  113: 2024, // Conway
+  269: 2016, // Inter-Lakes Cooperative
+  582: 2026, // Winnisquam Regional
+};
+const CENTRAL = '2800';
 const OTHER: SpendingGroup = { key: 'other', label: 'Other', tip: 'Adult education, community programs and payments to charter schools.' };
 const GROUP_OF = new Map(SPENDING_GROUPS.flatMap(group => group.accounts.map(account => [account, group.key] as const)));
 
 /** A DOE-25 report's spending lines, as /finance/report gives them */
 export interface ReportSpending {
-  doe_form: { year: number };
+  doe_form: { year: number; district_id?: number };
   expenditures: { value: number; entry_type_id: number }[] | null;
 }
 
@@ -86,11 +98,12 @@ export interface ReportSpending {
 export const generalFundShares = (report: ReportSpending, entryTypes: EntryType[]): Record<string, number> | null => {
   const types = new Map(entryTypes.map(type => [type.id, type]));
   const amounts: Record<string, number> = {};
+  const benefitsApart = report.doe_form.year >= (BENEFITS_APART[report.doe_form.district_id ?? 0] ?? Infinity);
   let total = 0;
   (report.expenditures ?? []).forEach(line => {
     const type = types.get(line.entry_type_id);
     if (!type || !line.value || isTransfer(type) || !type.category?.super_category?.name.startsWith('General Fund')) return;
-    const key = GROUP_OF.get(type.account_no) ?? OTHER.key;
+    const key = benefitsApart && type.account_no === CENTRAL ? 'benefits' : GROUP_OF.get(type.account_no) ?? OTHER.key;
     amounts[key] = (amounts[key] ?? 0) + line.value;
     total += line.value;
   });
@@ -126,6 +139,34 @@ export const taxBill = (rates: TaxRates, assessed: number): TaxBill => {
     at(rates.local_education_rate + rates.state_education_rate + rates.municipal_rate + rates.county_rate),
   );
   return { total: local + state + town + county, schools: local + state, town, county, stateSchools: state };
+};
+
+export interface BillYear extends TaxBill {
+  year: number;
+}
+
+// A town's total assessed value grows a few percent a year with new building; more than this is a revaluation
+const REVALUED = 0.05;
+
+/**
+ * The same home's bill in each year on file, oldest first. Its assessed value stays the same between revaluations;
+ * where the town's total value jumped or fell, the home's is taken back by as much. (Today's value at an old rate
+ * would be far off: a town's rate drops when its values go up.) Stops at a year without the town's total value, as 2014
+ * is, since the home can't be followed past it.
+ */
+export const billHistory = (years: TownTaxYear[], taxYear: number, assessed: number): BillYear[] => {
+  const newestFirst = years.filter(entry => entry.dra && entry.tax_year <= taxYear).sort((a, b) => b.tax_year - a.tax_year);
+  const history: BillYear[] = [];
+  let value = assessed;
+  let later: number | null = null;
+  for (const { tax_year, dra } of newestFirst) {
+    const total = dra!.assessed_valuation_with_utilities;
+    if (!total) break;
+    if (later && Math.abs(later / total - 1) > REVALUED) value *= total / later;
+    later = total;
+    history.unshift({ year: tax_year, ...taxBill(dra!, value) });
+  }
+  return history;
 };
 
 /** What the statewide averages need of each town (a State Share model town) */
@@ -191,28 +232,37 @@ export const stateTaxAverage = (towns: RatedTown[]): StateTaxAverage | null => {
 
 export interface SchoolDollar extends SpendingGroup {
   dollars: number;
-  /** The same school taxes spent as the state's districts spend theirs together; null without the state's figures */
-  stateDollars: number | null;
+  /** The other side of the comparison: the state average's, or an earlier year's; null without one */
+  compareDollars: number | null;
   /** Its share of the schools' part, 0 to 100 */
   percent: number;
 }
 
+/** Several districts' spending as one, each by its share of the town's school taxes */
+export const combinedSpending = (districts: { share: number; spending: Record<string, number> }[]): Record<string, number> => {
+  const combined: Record<string, number> = {};
+  districts.forEach(({ share, spending }) => Object.entries(spending).forEach(([key, part]) => { combined[key] = (combined[key] ?? 0) + share * part; }));
+  return combined;
+};
+
 /**
  * What the schools' part of a home's tax pays for, largest first: each district's part spent as the district
- * spends its general fund. The statewide tax is divided between two districts as the local tax is. With the state's
- * shares, each beside what the same money would pay for spent as they are, and a kind of spending the town's
- * districts have none of when it's at least 1% of the state's.
+ * spends its general fund. The statewide tax is divided between two districts as the local tax is. Each is
+ * beside what `compare`'s dollars pay for, if given; a kind of spending the town's districts have none of is listed
+ * when it's at least 1% of those.
  */
 export const schoolDollars = (
-  schools: number, districts: { share: number; spending: Record<string, number> }[], state: Record<string, number> | null = null,
+  schools: number, districts: { share: number; spending: Record<string, number> }[], compare: { dollars: number; spending: Record<string, number> } | null = null,
 ): SchoolDollar[] => {
   const groups: SpendingGroup[] = [...SPENDING_GROUPS, OTHER];
   const percents = groups.map(group => 100 * districts.reduce((sum, district) => sum + district.share * (district.spending[group.key] ?? 0), 0));
   const dollars = roundToTotal(percents.map(percent => (schools * percent) / 100), schools);
   return groups
     .map(({ key, label, tip }, index) => ({
-      key, label, tip, dollars: dollars[index], percent: percents[index], stateDollars: state && Math.round(schools * (state[key] ?? 0)),
+      key, label, tip, dollars: dollars[index], percent: percents[index],
+      // Without a line of their own on the other side, benefits are in its other lines: not $0
+      compareDollars: compare && (key !== 'benefits' || compare.spending[key] !== undefined) ? Math.round(compare.dollars * (compare.spending[key] ?? 0)) : null,
     }))
-    .filter(row => row.percent > 0 || (state?.[row.key] ?? 0) >= 0.01)
+    .filter(row => row.percent > 0 || (compare?.spending[row.key] ?? 0) >= 0.01)
     .sort((a, b) => b.percent - a.percent);
 };
