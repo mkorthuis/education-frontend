@@ -34,6 +34,7 @@ import SectionTitle from '@/components/ui/SectionTitle';
 import { downloadWorkbook } from '@/features/state/utils/excel';
 import { entityFileName } from '@/features/entity/excel';
 import { districtEnrollmentWorkbook } from '@/features/entity/workbooks/enrollmentWorkbook';
+import { studentCountNote } from '../utils/studentCount';
 
 /**
  * Represents the District Enrollment page/feature.
@@ -52,6 +53,7 @@ const Enrollment: React.FC = () => {
   
   // Get district ID for API calls
   const districtId = district?.id;
+  const countNote = studentCountNote(districtId);
   
   // Get school IDs
   const schoolIds = schools.map(school => school.id);
@@ -141,6 +143,7 @@ const Enrollment: React.FC = () => {
       towns,
       townEnrollment: townEnrollmentData,
       measurements,
+      countNote: countNote?.note,
     }));
   };
 
@@ -172,6 +175,12 @@ const Enrollment: React.FC = () => {
         These numbers often differ. Many districts send students to, or receive them from, other districts, especially in rural areas and higher grades.
       </Typography>
 
+
+      {countNote && (
+        <Typography variant="body2" sx={{ mb: 2 }}>
+          <b>NOTE:</b> {countNote.note}
+        </Typography>
+      )}
 
       <Divider sx={{ my: 3 }} />
 

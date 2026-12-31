@@ -30,6 +30,7 @@ import { ReceivingArrangement, useReceivingSchools } from '../hooks/useReceiving
 import { isSpecialEducationSchool } from '@/features/school/utils/privateSchool';
 import { DistrictKeyFigures, useDistrictKeyFigures } from '../hooks/useDistrictKeyFigures';
 import { DISTRICT_TILE_GROUPS, districtTileGroups } from '../utils/keyFigures';
+import { studentCountNote } from '../utils/studentCount';
 import { districtFacts, districtPhoneTitle, districtTitle, DISTRICT_PAGE_DESCRIPTIONS, gradeRange, listNames, serviceTerms, TOWN_SCHOOLS } from '../utils/labels';
 
 // A district's overview, on the pattern of the statewide overview: its name and what it is, with a box
@@ -52,7 +53,7 @@ type School = ReturnType<typeof selectCurrentSchools>[number];
 type Town = ReturnType<typeof selectCurrentTowns>[number];
 
 const KeyFigures: React.FC<{ figures: DistrictKeyFigures; districtId: number; towns: Town[] }> = ({ figures, districtId, towns }) => {
-  const groups = districtTileGroups(figures, towns);
+  const groups = districtTileGroups(figures, towns, studentCountNote(districtId));
   if (groups.length === 0) {
     return <Typography variant="body1" sx={{ mb: 4 }}>This district has no figures to show yet.</Typography>;
   }

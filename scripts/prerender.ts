@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DistrictFigureRows, districtFigureTables, districtKeyFigures, districtTileGroups } from '@/features/district/utils/keyFigures';
+import { studentCountNote } from '@/features/district/utils/studentCount';
 import { SchoolFigureRows, schoolFigureTables, schoolKeyFigures, schoolTileGroups } from '@/features/school/utils/keyFigures';
 import { privateSchoolDataBySchool, privateSchoolTileGroups } from '@/features/school/utils/privateKeyFigures';
 import { StateFigureRows, stateKeyFigures, stateTileGroups } from '@/features/state/utils/keyFigures';
@@ -142,8 +143,8 @@ const districtFigures = async (index: SiteIndex) => {
       const districtRows = { townEnrollment, perPupil, salary, efaEntries, efaEntryTypes, assessments, cohorts, plans, state } as DistrictFigureRows;
       const towns = districtById.get(id)!.towns.map(town => ({ name: townName.get(town) ?? '' }));
       const keyFigures = districtKeyFigures(districtRows);
-      figures.set(id, districtTileGroups(keyFigures, towns));
-      tables.set(id, districtFigureTables(keyFigures, districtById.get(id)!.name, towns));
+      figures.set(id, districtTileGroups(keyFigures, towns, studentCountNote(id)));
+      tables.set(id, districtFigureTables(keyFigures, districtById.get(id)!.name, towns, studentCountNote(id)));
       rows.set(id, districtRows);
     } catch (error) {
       console.warn(`District ${id}: no key figures (${error instanceof Error ? error.message : error})`);

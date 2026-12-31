@@ -93,6 +93,19 @@ const DISTRICTS: Record<number, Record<string, unknown>> = {
     ],
     'education-freedom-account/entry': [{ id: 3, town_id: 5, year: 2027, entry_type_id: 1, value: 3 }],
   },
+  // Sends its students to Maine, whom the state's count leaves out
+  91: {
+    'location/district/91': { id: 91, name: 'Chatham', sau_id: 9, is_public: true, towns: [91], grades: K8 },
+    'location/school': [],
+    'location/town': [{ id: 91, name: 'Chatham' }],
+    'location/sau': [{ id: 9, name: 'SAU 9 Office' }],
+    'finance/per-pupil/district': [],
+    'enrollment/town': [
+      { id: 8, town_id: 91, grade_id: 3, year: 2016, enrollment: 1 },
+      { id: 9, town_id: 91, grade_id: 3, year: 2026, enrollment: 3 },
+    ],
+    'education-freedom-account/entry': [],
+  },
   // A K-8 district whose latest math result was withheld as over 90%
   327: {
     'location/district/327': { id: 327, name: 'Lyme', sau_id: 76, is_public: true, towns: [327], grades: K8 },
@@ -280,6 +293,13 @@ describe('District overview', () => {
     expect(screen.queryByText('Schools', { selector: 'h2' })).not.toBeInTheDocument();
     // Its students go elsewhere, which the Ask can say: the box to ask stands beside its pages alone
     expect(screen.getByRole('heading', { level: 2, name: 'Ask About Albany' })).toBeInTheDocument();
+  });
+
+  it("says when the state's count leaves out students at schools in another state, without its change", async () => {
+    await renderDistrict(91);
+    // Once in the wide screen's note and once in the phone's
+    expect(await screen.findAllByText(/Students attending Maine schools not counted by NH DOE/, {}, TIMEOUT)).toHaveLength(2);
+    expect(screen.queryByText(/200%/)).not.toBeInTheDocument();
   });
 
   it('shows a withheld result as over 90% with no change, and greys out graduation', async () => {

@@ -21,6 +21,8 @@ export interface DistrictEnrollmentData {
   towns: { id: number; name: string }[];
   townEnrollment: (GradeEnrollmentRow & { town_id: number })[];
   measurements: Measurement[];
+  /** What the state's count of students in the district's towns leaves out, where it's known to be short */
+  countNote?: string;
 }
 
 export interface SchoolEnrollmentData {
@@ -187,7 +189,8 @@ export const districtEnrollmentWorkbook = (data: DistrictEnrollmentData): ExcelS
     schoolEnrollmentSheet(data.measurements),
     notesSheet(`${data.displayName} for ${title}`, [
       'Sources: NH Department of Education town enrollment by grade (students by the town they live in), and the district profile\'s enrollment and shares of students who are economically disadvantaged, English language learners or have a disability.',
-      'Students living in the district\'s towns and students enrolled in the district\'s schools often differ: many districts send students to, or take students from, other districts, especially in rural areas and the higher grades. Town counts include students attending school out of state and parent-paid students.',
+      'Students living in the district\'s towns and students enrolled in the district\'s schools often differ: many districts send students to, or take students from, other districts, especially in rural areas and the higher grades. The state says its town counts include students attending school out of state and parent-paid students.',
+      ...(data.countNote ? [`NOTE: ${data.countNote}.`] : []),
       'Where the state reports a group\'s share only as under 10% or over 90%, the sheet shows "<10%" or ">90%" and no estimated number. Estimated numbers are the share of total enrollment, rounded.',
       PROJECTION_NOTE,
     ]),

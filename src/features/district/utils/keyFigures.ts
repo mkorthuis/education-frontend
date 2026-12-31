@@ -24,6 +24,8 @@ import {
   comparison, figureTable, FigureTableModel, noteLines, plansUnknownNote, subjectTable, subjectTileModel, TileGroupModel, TileModel,
 } from '@/features/entity/overview/tileModels';
 
+import { StudentCountNote } from './studentCount';
+
 // A district's key figures and the overview's tiles for them, from the API's rows. Plain functions:
 // the overview (useDistrictKeyFigures) and the pages written at build time (src/seo) both use them.
 
@@ -103,12 +105,19 @@ const dollarNote = (state: string | undefined, change: Change | null) =>
 /** Whose students the district's counts are: "living in Concord", "living in its 3 towns" */
 const livingIn = (towns: { name: string }[]) => (towns.length === 1 ? `living in ${towns[0].name}` : `living in its ${towns.length} towns`);
 
-/** The tiles' figures by year, for the pages they link to, each only when the district has the figure */
-export const districtFigureTables = (figures: DistrictKeyFigures, name: string, towns: { name: string }[]): FigureTableModel[] => {
+/**
+ * The tiles' figures by year, for the pages they link to, each only when the district has the figure.
+ * `countNote` is what the state's count of its students leaves out, if anything (studentCountNote).
+ */
+export const districtFigureTables = (
+  figures: DistrictKeyFigures, name: string, towns: { name: string }[], countNote?: StudentCountNote,
+): FigureTableModel[] => {
   const own = (series: YearValue[]) => ({ label: name, series });
   const statewide = (series: YearValue[]) => ({ label: 'Statewide', series });
   return [
-    figureTable('Students by Year', 'enrollment', [own(figures.students)], formatCount, { note: `Public school students ${livingIn(towns)}, as of October 1.` }),
+    figureTable('Students by Year', 'enrollment', [own(figures.students)], formatCount, {
+      note: `Public school students ${livingIn(towns)}, as of October 1.${countNote ? ` NOTE: ${countNote.note}.` : ''}`,
+    }),
     figureTable('Cost per Student by Year', 'financials', [own(figures.perPupil), statewide(figures.state.perPupil)], formatDollars),
     figureTable('Average Teacher Salary by Year', 'staff', [own(figures.salary), statewide(figures.state.salary)], formatDollars),
     figureTable('Education Freedom Account Students by Year', 'efa', [own(figures.efaStudents)], formatCount, { note: `Students ${livingIn(towns)}.` }),
@@ -119,8 +128,8 @@ export const districtFigureTables = (figures: DistrictKeyFigures, name: string, 
   ].filter((table): table is FigureTableModel => Boolean(table));
 };
 
-/** The overview's tiles, in its two groups, each only when the district has the figure */
-export const districtTileGroups = (figures: DistrictKeyFigures, towns: { name: string }[]): TileGroupModel[] => {
+/** The overview's tiles, in its two groups, each only when the district has the figure (`countNote` as in districtFigureTables) */
+export const districtTileGroups = (figures: DistrictKeyFigures, towns: { name: string }[], countNote?: StudentCountNote): TileGroupModel[] => {
   const statewide = (series: YearValue[], year: number, format: (value: number) => string) => comparison('Statewide', series, year, format);
   const latest = {
     students: latestPoint(figures.students),
@@ -149,10 +158,10 @@ export const districtTileGroups = (figures: DistrictKeyFigures, towns: { name: s
       // Phones shorten only large counts: 12K, not 0.3K
       shortValue: latest.students.value >= 10000 ? formatThousands(latest.students.value) : undefined,
       period: shortYear(latest.students.year),
-      delta: tileDelta(changes.students, { unit: 'percent', higherIsBetter: true }),
-      detail: `Public school students ${living}`,
-      shortDetail: capitalize(living),
-      trend: tileTrend(figures.students),
+      delta: countNote?.hideChange ? undefined : tileDelta(changes.students, { unit: 'percent', higherIsBetter: true }),
+      detail: countNote ? [`Public school students ${living}`, countNote.note] : `Public school students ${living}`,
+      shortDetail: countNote ? `${capitalize(living)}. ${countNote.note}` : capitalize(living),
+      trend: countNote?.hideChange ? undefined : tileTrend(figures.students),
       page: 'enrollment',
       linkLabel: 'enrollment',
     },
