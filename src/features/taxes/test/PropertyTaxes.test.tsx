@@ -176,6 +176,13 @@ describe('Where Do Your Property Taxes Go?', { timeout: 20000 }, () => {
     // $2,400 of school taxes then
     expect(spending.getAllByRole('listitem').slice(0, 3).map(row => row.textContent)).toEqual(['Teaching$1,9752015 $1,200', 'Special Education$8232015 $600', 'Buildings$4942015 $600']);
     expect(spending.getByText(/2015 is what this home's \$2,400 of school taxes paid for then, in that year's dollars\. Prices have risen \d+% since\./)).toBeInTheDocument();
+    // In 2025's dollars: prices up from 237.0 to 321.9 on the CPI
+    await userEvent.click(spending.getByRole('button', { name: 'Adjust For Inflation', pressed: false }));
+    expect(spending.getAllByRole('listitem').slice(0, 3).map(row => row.textContent)).toEqual(['Teaching$1,9752015 $1,630', 'Special Education$8232015 $815', 'Buildings$4942015 $815']);
+    expect(spending.getByText(/\$2,400 of school taxes paid for then, \$3,260 in 2025's dollars\./)).toBeInTheDocument();
+    // Only beside an earlier year
+    await userEvent.click(spending.getByRole('button', { name: 'State Average' }));
+    expect(spending.queryByRole('button', { name: 'Adjust For Inflation' })).not.toBeInTheDocument();
   });
 
   it("uses the newest tax rate with the last year's districts and spending reports, and says so", async () => {

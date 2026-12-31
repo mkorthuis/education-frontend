@@ -117,6 +117,7 @@ interface TaxResultsProps {
 const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, stateTax, assessmentRatio, propertyPerStudent }) => {
   const { town, years, reportYear, districts, stateSpending, earlier } = data;
   const [compareWith, setCompareWith] = useState<'state' | 'earlier'>('state');
+  const [adjusted, setAdjusted] = useState(false);
   const bill = taxBill(town.dra!, assessed);
   const schoolYear = formatSchoolYear(reportYear);
   const paysFor = formatSchoolYear(town.tax_year + 1);
@@ -125,7 +126,9 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
   const earlierBill = earlier ? history.find(entry => entry.year === earlier.town.tax_year) ?? null : null;
   // The same money spent as the state's districts spend theirs, or this home's school taxes ten years earlier
   const withEarlier = earlier !== null && earlierBill !== null && (compareWith === 'earlier' || !stateSpending);
-  const compare = withEarlier ? { dollars: earlierBill.schools, spending: earlier.spending } : stateSpending && { dollars: bill.schools, spending: stateSpending };
+  // The earlier year's dollars, or with Adjust For Inflation the bill's year's
+  const inflate = (dollars: number) => (adjusted ? calculateInflationAdjustedAmount(dollars, earlierBill!.year, town.tax_year) : dollars);
+  const compare = withEarlier ? { dollars: inflate(earlierBill.schools), spending: earlier.spending } : stateSpending && { dollars: bill.schools, spending: stateSpending };
   const earlierYear = earlier?.town.tax_year ?? '';
   const rows = known ? schoolDollars(bill.schools, districts.map(district => ({ share: district.share, spending: district.spending! })), compare) : [];
   const market = assessmentRatio ? assessed / (assessmentRatio / 100) : null;
@@ -173,10 +176,15 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
           </Typography>
         )}
         {known && earlierBill && stateSpending && (
-          <ToggleButtonGroup exclusive size="small" value={compareWith} onChange={(_, next) => next && setCompareWith(next)} aria-label="Compare with" sx={{ my: 1 }}>
+          <ToggleButtonGroup exclusive size="small" value={compareWith} onChange={(_, next) => next && setCompareWith(next)} aria-label="Compare with" sx={{ my: 1, mr: 1.5 }}>
             <ToggleButton value="state" sx={{ textTransform: 'none' }}>State Average</ToggleButton>
             <ToggleButton value="earlier" sx={{ textTransform: 'none' }}>Ten Years Earlier</ToggleButton>
           </ToggleButtonGroup>
+        )}
+        {known && withEarlier && (
+          <ToggleButton value="adjusted" size="small" selected={adjusted} onChange={() => setAdjusted(on => !on)} sx={{ my: 1, textTransform: 'none' }}>
+            Adjust For Inflation
+          </ToggleButton>
         )}
         {known && apart && (
           <Typography sx={{ mb: 1.5, maxWidth: READING_WIDTH }}>
@@ -193,7 +201,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
           {paysFor === schoolYear ? `The ${town.tax_year} tax rate paid for the ${paysFor} school year.`
             : `The ${town.tax_year} tax rate pays for the ${paysFor} school year${known ? `, whose spending reports aren't in yet, so this uses ${schoolYear}'s` : ''}.`}
           {known && ' This assumes each tax dollar is spent like the rest of the school budget, which also gets state aid and other money. School lunches and federal grants are paid for separately, so they aren\'t here.'}
-          {known && withEarlier && ` ${earlierYear} is what this home's ${formatDollars(earlierBill!.schools)} of school taxes paid for then, in that year's dollars. Prices have risen ${Math.round(100 * (calculateInflationAdjustedAmount(1, earlierBill!.year, town.tax_year) - 1))}% since. Districts sometimes change how they sort their costs, so part of a big change in one line may be that.`}
+          {known && withEarlier && ` ${earlierYear} is what this home's ${formatDollars(earlierBill!.schools)} of school taxes paid for then, ${adjusted ? `${formatDollars(inflate(earlierBill!.schools))} in ${town.tax_year}'s dollars` : "in that year's dollars"}. Prices have risen ${Math.round(100 * (calculateInflationAdjustedAmount(1, earlierBill!.year, town.tax_year) - 1))}% since. Districts sometimes change how they sort their costs, so part of a big change in one line may be that.`}
           {known && stateSpending && !withEarlier && ' State Average is the same amount spent as all of the state\'s school districts spend theirs. Districts don\'t all sort their costs the same way, so small differences may not mean much.'}
           {behind.map(district => ` ${district.name}'s ${schoolYear} report isn't in yet, so its spending is from ${formatSchoolYear(district.year!)}.`)}
           {stateTax && market !== null && ` Market values use the state's ${reportYear - 1} ratios of assessed to market value, its latest.`}
