@@ -9,19 +9,19 @@ import { studentCountNote } from '@/features/district/utils/studentCount';
 import { formatDollars, formatSchoolYear } from '@/features/state/utils/stateMetrics';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 import { DistrictYears, RevenueSources, TownTax, YEARS_BACK } from '../hooks/useTownTax';
-import { addedProperty, billHistory, BillYear, schoolDollars, spendingSections, StateTaxAverage, taxBill, taxesRaised } from '../utils/taxDollars';
-import { billStory, change, compactDollars, otherMoney, realChange, schoolStory, ThenNow } from '../utils/tenYears';
+import { addedProperty, aprilValue, billHistory, BillYear, levelYear, schoolDollars, spendingSections, StateTaxAverage, taxBill, taxesRaised } from '../utils/taxDollars';
+import { billReason, billStory, change, compactDollars, otherMoney, realChange, schoolStory, ThenNow } from '../utils/tenYears';
 import BillSplit from './BillSplit';
 import Change from './Change';
 import FactTable, { Fact } from './FactTable';
 import SpendingList from './SpendingList';
+import Tip from './Tip';
 
 const budgetPath = (districtId: number) => PAGE_REGISTRY.district.financials.urlPatterns[0].replace(':id', String(districtId)).replace(':tab?', 'expenditures');
 
 /** "$4.0 million" */
 const inMillions = (dollars: number) => `$${(dollars / 1e6).toFixed(1)} million`;
 const shareOf = (part: number, whole: number) => (100 * part) / whole;
-const month = (day: string) => new Date(`${day}T00:00:00`).toLocaleString('en-US', { month: 'long', year: 'numeric' });
 /** Both of a district's years, or null if either is missing */
 const both = <T,>(years: { then: T | null; now: T | null }, figure: (year: T) => number): ThenNow | null =>
   (years.then && years.now ? { then: figure(years.then), now: figure(years.now) } : null);
@@ -36,6 +36,9 @@ const AID = 'State money is mostly adequacy aid, a grant toward the cost of each
 const headingSx = { ...type.sectionTitle, lineHeight: 1.5 };
 const noteSx = { fontSize: '0.875rem', lineHeight: '20px', color: 'text.secondary' } as const;
 
+/** An amount that stands out from the grey sentence around it */
+const Dollars: React.FC<{ children: React.ReactNode }> = ({ children }) => <Box component="b" sx={{ fontWeight: 600, color: 'text.primary' }}>{children}</Box>;
+
 /** Where one home's property tax goes, what the schools' part pays for, how both have changed in ten years, and the state's */
 interface TaxResultsProps {
   data: TownTax;
@@ -47,12 +50,14 @@ interface TaxResultsProps {
   assessmentRatio: number | null;
   /** The town's property value (market) per public school student living there */
   propertyPerStudent: number | null;
+  /** The town's typical home's assessed value; null if it can't be figured */
+  typical: number | null;
   /** Tablets and up: spending in sections, and more explanation than a phone has room for */
   wide: boolean;
 }
 
-const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, stateTax, assessmentRatio, propertyPerStudent, wide }) => {
-  const { town, years, reportYear, districts, stateSpending, earlier, schools, homeValues, stateHomeValue } = data;
+const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, stateTax, assessmentRatio, propertyPerStudent, typical, wide }) => {
+  const { town, years, reportYear, districts, stateSpending, earlier, schools, homeValues, stateHomeValues } = data;
   const name = town.town_name;
   const bill = taxBill(town.dra!, assessed);
   const paysFor = formatSchoolYear(town.tax_year + 1);
@@ -120,11 +125,12 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
   const billFact = (label: string, figures: ThenNow, format: (value: number) => string, adjust = true, tip?: string): Fact => ({
     label, tip, cells: [format(figures.then), format(figures.now), <Change key="change" by={change(figures)} />, <Change key="real" by={adjust ? realChange(figures, since, town.tax_year) : null} />],
   });
+  const schoolsLine = 'Your School Taxes';
   const taxFacts: Fact[] = before ? [
     billFact('Property Value', { then: before.assessed, now: assessed }, compactDollars, true, `The ${since} value is our estimate. It assumes your home's value changed as much as the town's did.`),
     billFact('Tax Rate per $1,000', { then: (1000 * before.total) / before.assessed, now: town.dra!.total_rate }, value => `$${value.toFixed(2)}`, false),
     billFact('Your Bill', { then: before.total, now: bill.total }, formatDollars),
-    billFact('For Schools', { then: before.schools, now: bill.schools }, formatDollars),
+    { ...billFact(schoolsLine, { then: before.schools, now: bill.schools }, formatDollars), highlight: true },
   ] : [];
   const tenYearColumns = (then: string, now: string) => [
     { label: then, wide: 14, phone: 17 }, { label: now, wide: 14, phone: 17 }, { label: 'Change', wide: 14, phone: 17 }, { label: 'After Inflation', wide: 18, phone: 20 },
@@ -172,23 +178,41 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
       ] : []),
     ];
   };
-  const homeValue = homeValues[homeValues.length - 1];
-  const stateHome = stateHomeValue && homeValue ? stateHomeValue : null;
+  // The state's side is a similar home, not the same one: as far above or below New Hampshire's typical home as this is from
+  // the town's, both as of the April the assessment levels are measured at. The same home, where there's no typical one.
+  const stateTypical = typical && aprilValue(stateHomeValues, levelYear(years, town.tax_year));
+  const similar = typical && stateTypical ? (assessed / typical) * stateTypical : null;
+  const stateBill = stateTax && market !== null ? ((similar ?? market) * stateTax.marketRate) / 1000 : null;
+  const stateSchools = stateBill !== null ? (stateBill * stateTax!.schools) / 100 : null;
+  const apartFrom = typical ? Math.round(100 * (assessed / typical - 1)) : 0;
+  const worth = `${Math.abs(apartFrom)}% ${apartFrom > 0 ? 'more' : 'less'}`;
+  const similarTip = similar === null ? 'The same home, at the state\'s average tax rate.'
+    : `${apartFrom === 0 ? `Your home is about ${name}'s typical home, so the similar one is New Hampshire's typical home`
+      : `Your home is worth ${worth} than ${name}'s typical home, so the similar one is worth ${worth} than New Hampshire's`}, taxed at the state's average rate.`;
   const marketRate = assessmentRatio ? (town.dra!.total_rate * assessmentRatio) / 100 : null;
   // Why the town's rate differs, where the property behind it does the other way
   const richer = propertyPerStudent !== null && stateTax && stateTax.valuePerStudent > 0 && marketRate !== null
     ? (marketRate < stateTax.marketRate && propertyPerStudent > stateTax.valuePerStudent ? 'more'
       : marketRate > stateTax.marketRate && propertyPerStudent < stateTax.valuePerStudent ? 'less' : null) : null;
   const rateTip = `At market value, so towns can be compared.${richer ? ` One reason ${name}'s is ${richer === 'more' ? 'lower' : 'higher'} is that it has ${richer} property to tax: about ${inMillions(propertyPerStudent!)} for each public school student, and the state has ${inMillions(stateTax!.valuePerStudent)}.` : ''}`;
-  const stateTaxFacts: Fact[] = [
-    ...(stateHome ? [versus(wide ? 'Average Home Value (Zillow)' : 'Average Home Value', homeValue.value, stateHome.value, formatDollars, `From Zillow (Zillow Home Value Index), ${month(homeValue.month)}.`)] : []),
-    ...(stateTax && market !== null && marketRate !== null ? [
-      versus('Tax Rate per $1,000', marketRate, stateTax.marketRate, value => `$${value.toFixed(2)}`, rateTip),
-      versus('Your Bill', bill.total, (market * stateTax.marketRate) / 1000, formatDollars, `What your home pays at ${name}'s rate, and what it would pay at the state average.`),
-      versus('For Schools', bill.schools, (market * stateTax.marketRate * stateTax.schools) / 100 / 1000, formatDollars),
-    ] : []),
+  // Each line leads to the next: a home's value times the tax rate is its bill, and the schools' part comes out of that
+  const stateTaxFacts: Fact[] = stateTax && market !== null && marketRate !== null ? [
+    versus('Home Value (Market)', market, similar ?? market, formatDollars, `${name} assesses homes at about ${Math.round(assessmentRatio!)}% of what they'd sell for. ${similarTip}`),
+    versus('× Tax Rate per $1,000', marketRate, stateTax.marketRate, value => `$${value.toFixed(2)}`, rateTip),
+    versus('= Your Bill', bill.total, stateBill!, formatDollars),
+    { ...versus(schoolsLine, bill.schools, stateSchools!, formatDollars), highlight: true },
+  ] : [];
+  const otherHome = similar === null ? 'same home' : 'similar home';
+  const homeColumns = [
+    { label: 'Your Home', wide: 17, phone: 20 },
+    { label: wide ? `${similar === null ? 'Same' : 'Similar'} Home, State Avg` : `${similar === null ? 'Same' : 'Similar'} Home`, wide: 22, phone: 22 }, { label: 'Difference', wide: 17, phone: 24 },
   ];
-  const rowsState = known && stateSpending ? schoolDollars(bill.schools, spending, { dollars: bill.schools, spending: stateSpending.spending }) : [];
+  const zillow = <Link href="https://www.zillow.com/research/data/" target="_blank" rel="noopener">Zillow</Link>;
+  // Zillow must be credited where its figures are used
+  const homeSources = similar === null ? null : aprilValue(homeValues, levelYear(years, town.tax_year)) ? <>Typical home values from {zillow}</>
+    : <>Typical home values from {zillow} for the state and the Census for {name}</>;
+  // In real dollars: the state's side is that home's school taxes, spent as all its districts spend theirs
+  const rowsState = known && stateSpending && stateSchools !== null ? schoolDollars(bill.schools, spending, { dollars: stateSchools, spending: stateSpending.spending }) : [];
   const hasState = stateTaxFacts.length > 0 || rowsState.length > 0 || schools.districts.some(district => fundingFacts(district).length > 0);
   const listed = (key: string) => rowsState.find(row => row.key === key)?.tip ?? '';
 
@@ -297,15 +321,26 @@ const TaxResults: React.FC<TaxResultsProps> = ({ data, assessed, newestYear, sta
                 />
               );
             })}
-            {stateTaxFacts.length > 0 && <FactTable title="Your Property Tax" columns={stateColumns} lead={0} beside={1} facts={stateTaxFacts} wide={wide} />}
+            {stateTaxFacts.length > 0 && (
+              <Box>
+                <FactTable
+                  title={`Your Property Tax vs. a ${similar === null ? 'Home at the State Average' : 'Similar Home'}`} columns={homeColumns} lead={0} beside={1} facts={stateTaxFacts} wide={wide}
+                  intro={<>
+                    {billReason(name, { value: similar === null ? null : market! / similar - 1, rate: marketRate! / stateTax!.marketRate - 1, bill: bill.total / stateBill! - 1 })}
+                    {' '}for {similar === null ? 'the' : 'a'} <Tip tip={similarTip}>{otherHome}</Tip> at the state average.
+                  </>}
+                />
+                {homeSources && <Typography sx={{ ...noteSx, mt: 1 }}>{homeSources}</Typography>}
+              </Box>
+            )}
             {rowsState.length > 0 && (
               <Box>
                 <SpendingList
                   rows={rowsState} total={bill.schools} wide={wide}
                   compare={{
-                    title: 'School Spending Differences', subtitle: `What your ${formatDollars(bill.schools)} pays for vs. the state average`, own: name, other: 'State Avg', otherOnPhones: 'State',
+                    title: 'School Spending Differences', subtitle: <>What your <Dollars>{formatDollars(bill.schools)}</Dollars> in school taxes pays for vs. <Dollars>{formatDollars(stateSchools)}</Dollars> for {similar === null ? <>the same home at the state&apos;s average tax rate</> : <>a <Tip tip={similarTip}>similar home</Tip> at the state average</>}</>, own: name, other: 'State Avg', otherOnPhones: 'State',
                     otherFirst: false, changeLabel: 'Difference', changeOnPhones: 'Diff.',
-                    total: { other: bill.schools, tip: `The totals match on purpose. This shows how all of the state's school districts would split the same ${formatDollars(bill.schools)}.` },
+                    total: { other: Math.round(stateSchools!), tip: similarTip },
                     tips: { benefits: 'Most districts count these in teaching and the other lines.', construction: listed('construction'), other: listed('other') },
                   }}
                 />

@@ -176,6 +176,13 @@ const revaluedSince = (dra: Map<number, TownTaxYear['dra']>, from: number, to: n
   return times;
 };
 
+/** The newest year, to `taxYear`, that the state has measured the town's assessment level for, as of its April 1; 0 for none */
+export const levelYear = (years: TownTaxYear[], taxYear: number): number =>
+  Math.max(...years.filter(entry => entry.tax_year <= taxYear && entry.dra?.equalization_ratio).map(entry => entry.tax_year), 0);
+
+/** The home value for a year's April, if it's there */
+export const aprilValue = (homeValues: HomeValue[], year: number): number | undefined => homeValues.find(entry => entry.month.startsWith(`${year}-04`))?.value;
+
 /**
  * A typical home's assessed value in `taxYear`: Zillow's value for it, at the town's assessment level. The state
  * measures that level as of April 1, so it goes with that April's value (a later one would come out too high), then
@@ -186,8 +193,8 @@ export const typicalAssessed = (
   town: { median_home_value: number | null; acs_release: string | null }, years: TownTaxYear[], taxYear: number, homeValues: HomeValue[] = [],
 ): number | null => {
   const dra = new Map(years.map(entry => [entry.tax_year, entry.dra]));
-  const measured = Math.max(...years.filter(entry => entry.tax_year <= taxYear && entry.dra?.equalization_ratio).map(entry => entry.tax_year), 0);
-  const april = homeValues.find(entry => entry.month.startsWith(`${measured}-04`))?.value;
+  const measured = levelYear(years, taxYear);
+  const april = aprilValue(homeValues, measured);
   const survey = Number(town.acs_release?.split('-')[1]) - 2;
   const [market, year] = april ? [april, measured] : [town.median_home_value, survey];
   const level = dra.get(year)?.equalization_ratio;

@@ -94,7 +94,7 @@ const PropertyTaxes: React.FC = () => {
           ) : tax.status === 'failed' ? (
             <LoadErrorAlert message={`${town!.name}'s taxes couldn't be loaded.`} onRetry={tax.retry} />
           ) : loaded ? (
-            <TaxResults data={loaded} assessed={assessed!} newestYear={newestYear} stateTax={stateTax} assessmentRatio={town!.equalization_ratio} propertyPerStudent={valuePerStudent(town!)} wide={wide} />
+            <TaxResults data={loaded} assessed={assessed!} newestYear={newestYear} stateTax={stateTax} assessmentRatio={town!.equalization_ratio} propertyPerStudent={valuePerStudent(town!)} typical={typical} wide={wide} />
           ) : (
             <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}><CircularProgress aria-label="Loading" /></Box>
           )}

@@ -132,3 +132,22 @@ export const otherMoney = (money: OtherMoney, district: string): string => {
   if (parts[0].share > 50) return `Mostly ${list(parts.slice(0, 1))}.${parts.length > 1 ? ` The rest includes ${list(parts.slice(1))}.` : ''}`;
   return `Includes ${list(parts)}.`;
 };
+
+/**
+ * Why a home's bill differs from a similar one's at the state average, up to "than for a similar home at the state average":
+ * "Homes in Jackson are worth more than average, but the tax rate is 46% lower, so your bill is 31% lower". Each is this
+ * home's over the other's, less one: 0.27 is 27% more. `value` is null where the other home is the same one.
+ */
+export const billReason = (town: string, { value, rate, bill }: { value: number | null; rate: number; bill: number }): string => {
+  const side = (by: number) => (Math.abs(by) < FLAT ? 0 : Math.sign(by));
+  const than = (by: number) => (side(by) === 0 ? null : `${percent(by)} ${by > 0 ? 'higher' : 'lower'}`);
+  const taxed = than(rate) ?? 'about average';
+  const end = `so your bill is ${than(bill) ? `${than(bill)} than` : 'about the same as'}`;
+  if (value === null) return `In ${town}, the tax rate is ${taxed}, ${end}`;
+  const worth = ['less than average', 'about the average', 'more than average'][side(value) + 1];
+  const opposed = side(value) * side(rate) < 0;
+  // Where the two pull apart, the one that decides the bill comes last
+  if (opposed && side(bill) === side(value)) return `The tax rate in ${town} is ${taxed}, but homes are worth ${worth}, ${end}`;
+  const joined = opposed ? ', but' : side(value) === side(rate) ? ' and' : ', and';
+  return `Homes in ${town} are worth ${worth}${joined} the tax rate is ${taxed}, ${end}`;
+};

@@ -11,7 +11,7 @@ import Tip from './Tip';
 /** What the schools' part of the bill is set beside: the earlier year's, or the state average's */
 export interface SpendingCompare {
   title: string;
-  subtitle: string;
+  subtitle: React.ReactNode;
   /** The column headings: this home's, and the other side's, shorter on phones */
   own: string;
   other: string;
@@ -105,7 +105,7 @@ const SpendingList: React.FC<SpendingListProps> = ({ rows, total, compare, wide 
             {(compare ? pair(total, compare.total.other) : [total]).map((dollars, index) => (
               <Box component="span" key={index} sx={{ textAlign: 'right', fontWeight: isOwn(index) ? 600 : 400, color: isOwn(index) ? 'inherit' : 'text.secondary' }}>{formatDollars(dollars)}</Box>
             ))}
-            {compare && <Box component="span" sx={{ textAlign: 'right' }}>{compare.total.other === total ? 'Same' : <Change by={difference(total, compare.total.other)} />}</Box>}
+            {compare && <Box component="span" sx={{ textAlign: 'right' }}><Change by={difference(total, compare.total.other)} /></Box>}
           </Box>
         </Box>
       </Box>
@@ -167,7 +167,7 @@ const SpendingList: React.FC<SpendingListProps> = ({ rows, total, compare, wide 
             {(compare ? pair(total, compare.total.other) : [total]).map((dollars, index) => (
               <Box component="td" key={index} sx={{ ...right, pt: 1.25, borderTop: line, fontWeight: isOwn(index) ? 600 : 400, color: isOwn(index) ? 'inherit' : 'text.secondary' }}>{formatDollars(dollars)}</Box>
             ))}
-            {compare && <Box component="td" sx={{ ...right, pt: 1.25, borderTop: line, fontWeight: 600 }}>{compare.total.other === total ? 'Same' : <Change by={difference(total, compare.total.other)} />}</Box>}
+            {compare && <Box component="td" sx={{ ...right, pt: 1.25, borderTop: line, fontWeight: 600 }}><Change by={difference(total, compare.total.other)} /></Box>}
           </tr>
         </tfoot>
       </Box>

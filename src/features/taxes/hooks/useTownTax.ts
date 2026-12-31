@@ -80,7 +80,8 @@ export interface TownTax {
   schools: SchoolYears;
   /** The town's typical home value by month, from Zillow, oldest first; empty for a few of the smallest towns */
   homeValues: HomeValue[];
-  stateHomeValue: HomeValue | null;
+  /** The state's, for the months the site has: the newest, and the April the assessment levels are measured at */
+  stateHomeValues: HomeValue[];
 }
 
 /** The page works without what `request` asks for: null when it fails */
@@ -217,7 +218,7 @@ export const useTownTax = (townId: number | null, taxYear: number | null): { sta
       ]);
       return {
         town, years, reportYear: taxYear + 1, districts, stateSpending: await stateSpending, earlier: await earlier,
-        schools, homeValues: homeValues ?? [], stateHomeValue: stateHomeValues?.[stateHomeValues.length - 1] ?? null,
+        schools, homeValues: homeValues ?? [], stateHomeValues: stateHomeValues ?? [],
       };
     })()
       .then(result => { if (current) { setData(result); setStatus('ready'); } })
