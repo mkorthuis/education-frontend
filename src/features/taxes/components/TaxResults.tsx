@@ -10,20 +10,27 @@ import { schoolDollars, TaxBill, taxBill } from '../utils/taxDollars';
 
 const financialsPath = (districtId: number) => PAGE_REGISTRY.district.financials.urlPatterns[0].replace(':id', String(districtId)).replace('/:tab?', '');
 
-/** The bill as one bar, split by who gets it, and a line for each */
+// A lighter shade of the schools' blue, for the part of their money that the statewide tax raises
+const SWEPT_COLOR = '#7fb0ea';
+
+/** The bill as one bar, split by who gets it (the schools' part in two shades, local and statewide), and a line for each */
 const BillSplit: React.FC<{ bill: TaxBill }> = ({ bill }) => {
   const parts = [
     { key: 'schools', label: 'Schools', dollars: bill.schools, color: series[0] },
     { key: 'town', label: 'Town', dollars: bill.town, color: series[1] },
     { key: 'county', label: 'County', dollars: bill.county, color: series[2] },
-  ].filter(part => part.dollars > 0);
+  ];
   return (
     <Box>
       <Box aria-hidden sx={{ display: 'flex', gap: '2px', height: 28, borderRadius: 1, overflow: 'hidden', mb: 1.5 }}>
-        {parts.map(part => <Box key={part.key} sx={{ width: `${(100 * part.dollars) / bill.total}%`, backgroundColor: part.color }} />)}
+        {[
+          { key: 'local', dollars: bill.schools - bill.stateSchools, color: series[0] },
+          { key: 'swept', dollars: bill.stateSchools, color: SWEPT_COLOR },
+          ...parts.slice(1),
+        ].filter(part => part.dollars > 0).map(part => <Box key={part.key} sx={{ width: `${(100 * part.dollars) / bill.total}%`, backgroundColor: part.color }} />)}
       </Box>
       <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, display: 'flex', flexWrap: 'wrap', columnGap: 4, rowGap: 1 }}>
-        {parts.map(part => (
+        {parts.filter(part => part.dollars > 0).map(part => (
           <Box component="li" key={part.key} sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
             <Box aria-hidden sx={{ width: 12, height: 12, borderRadius: '2px', backgroundColor: part.color, alignSelf: 'center' }} />
             <Typography component="span">{part.label}</Typography>
@@ -78,6 +85,13 @@ const TaxResults: React.FC<{ data: TownTax; assessed: number }> = ({ data, asses
           Your {town.tax_year} Property Tax: {formatDollars(bill.total)}
         </Typography>
         <BillSplit bill={bill} />
+        {bill.stateSchools > 0 && (
+          <Typography sx={{ mt: 1.5, maxWidth: READING_WIDTH }}>
+            <Box component="span" aria-hidden sx={{ display: 'inline-block', width: 12, height: 12, borderRadius: '2px', backgroundColor: SWEPT_COLOR, mr: 1 }} />
+            The schools&apos; part includes {formatDollars(bill.stateSchools)} of Statewide Education Property Tax (SWEPT). The state sets this tax,
+            but the money stays in your community: {town.town_name} collects it for its own {districts.length > 1 ? 'school districts' : 'schools'}.
+          </Typography>
+        )}
       </Box>
 
       <Box component="section" aria-labelledby="school-spending-title">

@@ -76,6 +76,8 @@ describe('Where Do Your Property Taxes Go?', { timeout: 20000 }, () => {
   it("opens to a town and home from its link, and follows a new home value", async () => {
     show('/property-taxes?town=conway&home=400000');
     expect(await screen.findByRole('heading', { name: 'Your 2025 Property Tax: $4,616' }, SLOW)).toBeInTheDocument();
+    // SWEPT is counted with the schools, and named
+    expect(screen.getByText(/The schools' part includes \$444 of Statewide Education Property Tax \(SWEPT\)\..*Conway collects it for its own schools\./s)).toBeInTheDocument();
     const spending = within(screen.getByRole('region', { name: 'What Your $3,292 for Schools Pays For' }));
     expect(spending.getAllByRole('listitem').slice(0, 3).map(row => row.textContent)).toEqual(['Teaching$1,975', 'Special Education$823', 'Buildings$494']);
     expect(spending.getByRole('link', { name: "See Conway School District's Financials" })).toHaveAttribute('href', '/district/113/financials');
