@@ -31,6 +31,12 @@ describe("the state's student count, where it leaves out students at out-of-stat
     expect(tile.trend).toBeDefined();
   });
 
+  it('is on Bath, Piermont and Stewartstown, which keep their change', () => {
+    for (const id of [39, 435, 501]) {
+      expect(studentCountNote(id)).toEqual({ note: "Students attending Vermont schools not included in NH DOE's enrollment report" });
+    }
+  });
+
   it('leaves every other district as it was', () => {
     expect(studentCountNote(319)).toBeUndefined();
     expect(studentCountNote(undefined)).toBeUndefined();
