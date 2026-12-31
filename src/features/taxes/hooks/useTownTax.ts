@@ -3,7 +3,8 @@ import { enrollmentApi } from '@/services/api/endpoints/enrollments';
 import { financeApi } from '@/services/api/endpoints/finances';
 import { EntryType } from '@/store/slices/financeSlice';
 import { PageLoadStatus } from '@/store/utils/loadingState';
-import { combinedSpending, generalFundShares, HomeValue, ReportSpending, TaxDistrict, taxDistricts, TownTaxYear } from '../utils/taxDollars';
+import { hasNotes, NoteFacts, TuitionPaid } from '../utils/spendingNotes';
+import { combinedSpending, generalFund, generalFundShares, HomeValue, ReportSpending, TaxDistrict, taxDistricts, TownTaxYear } from '../utils/taxDollars';
 import { ThenNow } from '../utils/tenYears';
 
 export interface DistrictSpending extends TaxDistrict {
@@ -11,6 +12,8 @@ export interface DistrictSpending extends TaxDistrict {
   spending: Record<string, number> | null;
   /** The report's fiscal year (2026: 2025-26); null without one */
   year: number | null;
+  /** What the notes about its spending are written from, for the districts that have them */
+  noteFacts: NoteFacts | null;
 }
 
 /** How many years back the page's earlier year is */
@@ -107,12 +110,22 @@ const latestReport = async (districtId: number, year: number): Promise<ReportSpe
   return null;
 };
 
+/** A district's tuition for regular and vocational programs at other schools, by fiscal year; a year it can't be had for is null */
+const tuitionPaid = async (request: Promise<unknown>): Promise<(year: number) => number | null> => {
+  const rows = await optional<TuitionPaid[]>(request);
+  return year => {
+    const paid = rows?.find(row => row.year === year);
+    return paid ? paid.regular + paid.vocational : null;
+  };
+};
+
 /** The state's districts' spending together for the school year, or the year before: statewide totals can be a year behind */
 const stateShares = async (year: number, types: EntryType[]): Promise<TownTax['stateSpending']> => {
   try {
     for (const asked of [year, year - 1]) {
       const lines = await financeApi.getStateExpenditure({ year: String(asked) }) as { entry_type_id: number; value: number }[];
-      const spending = lines?.length ? generalFundShares({ doe_form: { year: asked }, expenditures: lines }, types) : null;
+      const paid = lines?.length ? await tuitionPaid(financeApi.getStateTuitionPaid({ year: String(asked) })) : null;
+      const spending = paid && generalFundShares({ doe_form: { year: asked }, expenditures: lines }, types, paid(asked));
       if (spending) return { spending, year: asked };
     }
   } catch {
@@ -125,8 +138,11 @@ const earlierSpending = async (town: TownTaxYear | undefined, types: EntryType[]
   if (!town?.dra) return null;
   try {
     const districts = await Promise.all(taxDistricts(town).map(async district => {
-      const reports = await financeApi.getFinanceData({ district_id: district.district_id, year: String(town.tax_year + 1) }) as ReportSpending[];
-      return { share: district.share, spending: generalFundShares(reports[0], types)! };
+      const [reports, paid] = await Promise.all([
+        financeApi.getFinanceData({ district_id: district.district_id, year: String(town.tax_year + 1) }) as Promise<ReportSpending[]>,
+        tuitionPaid(financeApi.getDistrictTuitionPaid({ district_id: district.district_id })),
+      ]);
+      return { share: district.share, spending: generalFundShares(reports[0], types, paid(town.tax_year + 1))! };
     }));
     return districts.length && districts.every(district => district.spending) ? { town, spending: combinedSpending(districts) } : null;
   } catch {
@@ -207,8 +223,15 @@ export const useTownTax = (townId: number | null, taxYear: number | null): { sta
       const stateSpending = stateShares(taxYear + 1, types.expenditure_entry_types);
       const earlier = earlierSpending(years.find(entry => entry.tax_year === town.tax_year - YEARS_BACK), types.expenditure_entry_types);
       const districts = await Promise.all(taxDistricts(town).map(async (district): Promise<DistrictSpending> => {
-        const report = await latestReport(district.district_id, taxYear + 1);
-        return { ...district, spending: report && generalFundShares(report, types.expenditure_entry_types), year: report?.doe_form.year ?? null };
+        const [report, paid] = await Promise.all([
+          latestReport(district.district_id, taxYear + 1), tuitionPaid(financeApi.getDistrictTuitionPaid({ district_id: district.district_id })),
+        ]);
+        const tuition = report && paid(report.doe_form.year);
+        return {
+          ...district, spending: report && generalFundShares(report, types.expenditure_entry_types, tuition), year: report?.doe_form.year ?? null,
+          noteFacts: report && hasNotes(district.district_id)
+            ? { district_id: district.district_id, name: district.name, year: report.doe_form.year, ...generalFund(report, types.expenditure_entry_types, tuition) } : null,
+        };
       }));
       const [schools, homeValues, stateHomeValues] = await Promise.all([
         // A district with no report at all (Hill) still has the state's cost per student for the year before

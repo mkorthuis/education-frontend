@@ -74,7 +74,9 @@ export interface SpendingGroup {
 
 /** What school taxes pay for, by the DOE-25's functions (its account numbers) */
 export const SPENDING_GROUPS: (SpendingGroup & { accounts: string[] })[] = [
-  { key: 'teaching', label: 'Teaching', accounts: ['1100', '1300', '1400'], tip: 'Teachers, aides, books and classroom supplies for regular, career and technical, and other programs. Includes tuition the district pays for students it sends to other schools.' },
+  { key: 'teaching', label: 'Teaching', accounts: ['1100', '1300', '1400'], tip: 'Teachers, aides, books and classroom supplies for regular, career and technical, and other programs.' },
+  // Part of the lines above on the form, which says how much on a page of its own
+  { key: 'tuition', label: 'Tuition to Other Schools', short: 'Tuition', accounts: [], tip: "What the district pays for its students at other districts' schools. It also covers buildings, offices and other costs there. Tuition for special education is under Special Education." },
   { key: 'special', label: 'Special Education', accounts: ['1200'], tip: 'Teaching and tuition for students with disabilities.' },
   { key: 'students', label: 'Student Services', accounts: ['2100'], tip: 'Counselors, nurses, psychologists, and speech and other therapists.' },
   { key: 'buildings', label: 'Buildings', accounts: ['2600'], tip: 'Heat, electricity, custodians, repairs and insurance.' },
@@ -112,20 +114,45 @@ export interface ReportSpending {
  * have their own funds, which property taxes don't pay into. Money moved between the district's own funds isn't
  * spending. Null without any.
  */
-export const generalFundShares = (report: ReportSpending, entryTypes: EntryType[]): Record<string, number> | null => {
+export const generalFundShares = (report: ReportSpending, entryTypes: EntryType[], tuition: number | null = null): Record<string, number> | null => {
+  const { amounts, total } = generalFund(report, entryTypes, tuition);
+  return total > 0 ? Object.fromEntries(Object.entries(amounts).map(([key, amount]) => [key, amount / total])) : null;
+};
+
+const SAVINGS = '5250';
+
+/**
+ * The same in dollars, with the total, and what was put into the district's trust and reserve funds, which isn't in it.
+ * `tuition` is what it paid for regular and vocational programs at other schools, which the lines count as teaching: it's
+ * taken out of that, to a line of its own, or left in when it isn't known.
+ */
+export const generalFund = (report: ReportSpending, entryTypes: EntryType[], tuition: number | null = null): { amounts: Record<string, number>; total: number; savings: number } => {
   const types = new Map(entryTypes.map(type => [type.id, type]));
   const amounts: Record<string, number> = {};
   const benefitsApart = report.doe_form.year >= (BENEFITS_APART[report.doe_form.district_id ?? 0] ?? Infinity);
   let total = 0;
+  let savings = 0;
   (report.expenditures ?? []).forEach(line => {
     const type = types.get(line.entry_type_id);
+    if (type?.account_no === SAVINGS && type.category?.super_category?.name.startsWith('General Fund')) savings += line.value;
     if (!type || !line.value || isTransfer(type) || !type.category?.super_category?.name.startsWith('General Fund')) return;
     const key = benefitsApart && type.account_no === CENTRAL ? 'benefits' : GROUP_OF.get(type.account_no) ?? OTHER.key;
     amounts[key] = (amounts[key] ?? 0) + line.value;
     total += line.value;
   });
-  if (total <= 0) return null;
-  return Object.fromEntries(Object.entries(amounts).map(([key, amount]) => [key, amount / total]));
+  if (tuition !== null) {
+    // A few districts' forms list more tuition than teaching (Eaton's in 2025-26, by 3%): the rest is in other lines
+    amounts.tuition = Math.min(tuition, amounts.teaching ?? 0);
+    amounts.teaching = (amounts.teaching ?? 0) - amounts.tuition;
+  }
+  return { amounts, total, savings };
+};
+
+/** Two sides of a comparison with tuition apart from teaching on both, or on neither where one side's isn't known */
+export const bothAlike = (one: Record<string, number>, other: Record<string, number>): [Record<string, number>, Record<string, number>] => {
+  if ('tuition' in one === 'tuition' in other) return [one, other];
+  const together = ({ tuition = 0, ...rest }: Record<string, number>) => ({ ...rest, teaching: (rest.teaching ?? 0) + tuition });
+  return [together(one), together(other)];
 };
 
 /** Whole dollars that add up to the rounded total: the largest remainders round up */
@@ -422,7 +449,7 @@ export interface SpendingSection {
 export const spendingSections = (rows: SchoolDollar[]): SpendingSection[] => {
   const last = [['benefits', 'Benefits'], ['loans', 'Loans'], ['other', 'Other']].filter(([key]) => rows.some(row => row.key === key)).map(([, name]) => name);
   const sections: [string, string[]][] = [
-    ['Students and Teaching', ['teaching', 'special', 'students', 'libraries']],
+    ['Students and Teaching', ['teaching', 'tuition', 'special', 'students', 'libraries']],
     ['Buildings and Buses', ['buildings', 'buses', 'construction']],
     ['Running the Schools', ['principals', 'district']],
     [last.length > 1 ? `${last.slice(0, -1).join(', ')} and ${last[last.length - 1]}` : last.join(''), ['benefits', 'loans', 'other']],

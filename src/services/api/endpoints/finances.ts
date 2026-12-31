@@ -81,6 +81,13 @@ export const financeApi = {
     getFormCostPerPupilForState: (options: BaseFinanceOptions = {}, forceRefresh = false) =>
         fetchData(buildFinanceUrl('per-pupil/form/state', options), forceRefresh),
 
+    // What a district, or every one, pays other districts and schools for its students, from fiscal year 2016 on
+    getDistrictTuitionPaid: (options: DistrictFinanceOptions, forceRefresh = false) =>
+        fetchData(buildFinanceUrl('tuition-paid/district', options), forceRefresh),
+
+    getStateTuitionPaid: (options: BaseFinanceOptions = {}, forceRefresh = false) =>
+        fetchData(buildFinanceUrl('tuition-paid/state', options), forceRefresh),
+
     // Where school money comes from each year: property tax with SWEPT, state and federal, and the rest
     getDistrictRevenueSources: (options: DistrictFinanceOptions, forceRefresh = false) =>
         fetchData(buildFinanceUrl('revenue-sources/district', options), forceRefresh),

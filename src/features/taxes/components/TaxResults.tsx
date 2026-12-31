@@ -2,20 +2,21 @@ import React, { useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Box, Link, Typography } from '@mui/material';
 import { PAGE_REGISTRY } from '@/routes/pageRegistry';
-import { color, type } from '@/theme/tokens';
+import { type } from '@/theme/tokens';
 import { districtTitle, listNames } from '@/features/district/utils/labels';
 import { formatFiscalYear } from '@/features/district/utils/financialDataProcessing';
 import { studentCountNote } from '@/features/district/utils/studentCount';
 import { formatDollars, formatSchoolYear } from '@/features/state/utils/stateMetrics';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 import { DistrictYears, RevenueSources, TownTax, YEARS_BACK } from '../hooks/useTownTax';
-import { addedProperty, aprilValue, billHistory, BillYear, levelYear, schoolDollars, spendingSections, StateTaxAverage, taxBill, taxesRaised, villageTaxes } from '../utils/taxDollars';
+import { addedProperty, aprilValue, billHistory, BillYear, bothAlike, combinedSpending, levelYear, schoolDollars, StateTaxAverage, taxBill, taxesRaised, villageTaxes } from '../utils/taxDollars';
 import { billReason, billStory, change, compactDollars, otherMoney, realChange, schoolStory, ThenNow } from '../utils/tenYears';
 import BillSplit from './BillSplit';
 import Change from './Change';
 import Chapter from './Chapter';
 import FactTable, { Fact } from './FactTable';
 import SpendingList from './SpendingList';
+import { benefitsNote, spendingNotes, tuitionTip } from '../utils/spendingNotes';
 import Tip from './Tip';
 
 const budgetPath = (districtId: number) => PAGE_REGISTRY.district.financials.urlPatterns[0].replace(':id', String(districtId)).replace(':tab?', 'expenditures');
@@ -66,7 +67,13 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
   const paysFor = formatSchoolYear(town.tax_year + 1);
   const known = districts.length > 0 && districts.every(district => district.spending !== null);
   const spending = known ? districts.map(district => ({ share: district.share, spending: district.spending! })) : [];
-  const rows = known ? schoolDollars(bill.schools, spending) : [];
+  const rows = (known ? schoolDollars(bill.schools, spending) : [])
+    .map(row => (row.key === 'tuition' && districts.length === 1 ? { ...row, tip: tuitionTip(districts[0], spending[0].spending) } : row));
+  // Beside another year's or the state's, with tuition apart on both sides or neither
+  const besides = (dollars: number, other: Record<string, number>) => {
+    const [own, theirs] = bothAlike(combinedSpending(spending), other);
+    return schoolDollars(bill.schools, [{ share: 1, spending: own }], { dollars, spending: theirs });
+  };
   // Districts whose report for the year isn't in: their spending is the year before's
   const behind = districts.filter(district => district.year !== null && district.year < reportYear);
   const spentIn = Math.min(reportYear, ...districts.map(district => district.year ?? reportYear));
@@ -81,7 +88,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
   const before: BillYear | null = history.find(entry => entry.year === since) ?? null;
   const inflate = (dollars: number) => calculateInflationAdjustedAmount(dollars, since, town.tax_year);
   const schoolsThen = before && earlier ? { dollars: inflate(before.schools), spending: earlier.spending } : null;
-  const rowsThen = known && schoolsThen ? schoolDollars(bill.schools, spending, schoolsThen) : [];
+  const rowsThen = known && schoolsThen ? besides(schoolsThen.dollars, schoolsThen.spending) : [];
 
   // The town's districts, in the school year they all have and ten before
   const [thenLabel, nowLabel] = [formatFiscalYear(schools.year - YEARS_BACK)!, formatFiscalYear(schools.year)!];
@@ -216,25 +223,19 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
   const homeSources = similar === null || !wide ? null : aprilValue(homeValues, levelYear(years, town.tax_year)) ? <>Market home values from {zillow}</>
     : <>Market home values from {zillow} for the state and the Census for {name}</>;
   // In real dollars: the state's side is that home's school taxes, spent as all its districts spend theirs
-  const rowsState = known && stateSpending && stateSchools !== null ? schoolDollars(bill.schools, spending, { dollars: stateSchools, spending: stateSpending.spending }) : [];
+  const rowsState = known && stateSpending && stateSchools !== null ? besides(stateSchools, stateSpending.spending) : [];
   const hasState = stateTaxFacts.length > 0 || rowsState.length > 0 || schools.districts.some(district => fundingFacts(district).length > 0);
   const listed = (key: string) => rowsState.find(row => row.key === key)?.tip ?? '';
 
-  const teaching = spendingSections(rows).find(section => section.rows.some(row => row.key === 'teaching'));
+  // What the numbers don't show by themselves. A town whose taxes go to two districts has none yet.
+  const [sole] = districts.length === 1 ? districts : [];
+  const notes = !known ? [] : sole?.noteFacts ? spendingNotes(sole.noteFacts) : apart ? [benefitsNote(apart.name)] : [];
   const assumptions = [
     paysFor === schoolYear
       ? `Spending in each category is from the ${formatFiscalYear(spentIn)} school year, as reported to the state (DOE-25).`
       : `${formatFiscalYear(town.tax_year + 1)} spending will be split the same way as ${formatFiscalYear(spentIn)}, the latest year reported to the state (DOE-25).`,
     'Property taxes pay for the same share of every category.',
     'School lunches, federal grants and money put into savings are not included.',
-    ...(apart && teaching ? [`Most districts don't break out staff benefits, but ${apart.name} does, so its ${Math.round((100 * teaching.dollars) / bill.schools)}% for Students and Teaching looks low.`] : []),
-  ];
-  // Phones have no list of assumptions, so they're a few sentences at the end
-  const notes = [
-    paysFor === schoolYear ? `The ${town.tax_year} tax rate pays for the ${paysFor} school year.`
-      : `The ${town.tax_year} tax rate pays for the ${paysFor} school year, whose spending reports aren't in yet, so this uses ${schoolYear}'s.`,
-    'This assumes each tax dollar is spent like the rest of the school budget, which also gets state aid and other money.',
-    "School lunches, federal grants and money put into savings aren't included.",
   ];
 
   return (
@@ -264,10 +265,13 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
               The site has no spending report for {listNames(missing.map(district => districtTitle(district.name)))}, so it can&apos;t show what the schools&apos; part pays for.
             </Typography>
           )}
-          {known && wide && (
+          {known && (
             <Box sx={{ ...noteSx, mt: 2.5 }}>
-              <Typography component="h3" sx={{ fontSize: '0.875rem', lineHeight: '20px', fontWeight: 600, color: 'text.primary', mb: 0.5 }}>Key Assumptions</Typography>
-              <Box component="ol" sx={{ m: 0, pl: 2.5, '& li': { py: 0.25 } }}>{assumptions.map(assumption => <li key={assumption}>{assumption}</li>)}</Box>
+              <Typography component="h3" sx={{ fontSize: '0.875rem', lineHeight: '20px', fontWeight: 600, color: 'text.primary', mb: 0.5 }}>Notes</Typography>
+              <Box component="ul" sx={{ m: 0, pl: 2.5, '& li': { py: 0.25 } }}>
+                {notes.map(note => <li key={note}>{note}</li>)}
+                <li><Tip tip={<Box component="ol" sx={{ m: 0, pl: 2.25, '& li + li': { mt: 0.75 } }}>{assumptions.map(assumption => <li key={assumption}>{assumption}</li>)}</Box>}>Key Assumptions</Tip></li>
+              </Box>
             </Box>
           )}
           {districts.some(district => district.spending) && (
@@ -300,7 +304,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
                   compare={{
                     title: 'How School Spending Has Changed', subtitle: 'What your taxes paid for then vs. now, after inflation', own: String(town.tax_year), other: String(since),
                     otherFirst: true, changeLabel: 'Change', total: { other: Math.round(schoolsThen!.dollars) },
-                    tips: { benefits: `In ${since}, ${apart?.name ?? name} counted these in teaching and other lines.` },
+                    tips: { benefits: `In ${since}, ${apart?.name ?? name} counted these in teaching and other lines.`, tuition: rowsThen.find(row => row.key === 'tuition')?.tip ?? '' },
                   }}
                 />
                 {apart && schoolsThen!.spending.benefits === undefined && (
@@ -346,7 +350,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
                     title: 'Your School Taxes vs. State', subtitle: <>What your <Dollars>{formatDollars(bill.schools)}</Dollars> in school taxes pays for vs. <Dollars>{formatDollars(stateSchools)}</Dollars> for {similar === null ? <>the same home at the state&apos;s average tax rate</> : <>a <Tip tip={similarTip}>similar home</Tip> at the state average</>}</>, own: name, other: 'State Avg', otherOnPhones: 'State',
                     otherFirst: false, changeLabel: 'Difference', changeOnPhones: 'Diff.',
                     total: { other: Math.round(stateSchools!), tip: similarTip },
-                    tips: { benefits: 'Most districts count these in teaching and the other lines.', construction: listed('construction'), other: listed('other') },
+                    tips: { benefits: 'Most districts count these in teaching and the other lines.', tuition: listed('tuition'), construction: listed('construction'), other: listed('other') },
                   }}
                 />
                 {apart && (
@@ -356,12 +360,6 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
             )}
           </Box>
         </Chapter>
-      )}
-
-      {known && !wide && (
-        <Box component="section" aria-label="Notes" sx={{ pt: 2, borderTop: `1px solid ${color.rule}` }}>
-          <Typography sx={noteSx}>{notes.join(' ')}</Typography>
-        </Box>
       )}
     </Box>
   );
