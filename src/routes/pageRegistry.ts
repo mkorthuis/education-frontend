@@ -48,6 +48,7 @@ const Contact = lazy(() => import('@/pages/Contact'));
 const FAQ = lazy(() => import('@/pages/FAQ'));
 const About = lazy(() => import('@/pages/About'));
 const DataSources = lazy(() => import('@/pages/DataSources'));
+const PropertyTaxes = lazy(() => import('@/features/taxes/pages/PropertyTaxes'));
 // District components
 const AcademicAchievement = lazy(() => import('@/features/district/components/AcademicAchievement'));
 const Outcomes = lazy(() => import('@/features/district/components/Outcomes'));
@@ -118,6 +119,15 @@ export const PAGE_REGISTRY: PageRegistry = {
       // A shared conversation's link carries its last answer's id: /ask/k3J9xQ2mWb (see askRoute)
       urlPatterns: ['/ask', '/ask/:chat'],
       displayName: 'Ask a Question',
+      order: 5,
+      enabled: true,
+    },
+    propertyTaxes: {
+      id: 'general.propertyTaxes',
+      component: PropertyTaxes,
+      urlPatterns: ['/property-taxes'],
+      displayName: 'Where Do Your Property Taxes Go?',
+      shortName: 'Property Taxes',
       order: 5,
       enabled: true,
     },

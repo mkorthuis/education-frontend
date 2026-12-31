@@ -76,6 +76,7 @@ const GENERAL_DESCRIPTIONS: Record<string, string> = {
   districts: "All of New Hampshire's public school districts, with each one's enrollment, test results, graduation, spending, staff and safety.",
   schools: "All of New Hampshire's public schools, public charter schools among them, and its private schools, with each one's enrollment, safety and other figures.",
   ask: "Ask a question about New Hampshire's public schools in your own words. Answers use this site's data, with charts and links to the sources.",
+  propertyTaxes: "Pick your New Hampshire town and enter your home's value to see how much of your property tax goes to schools, the town and the county, and what the schools' part pays for.",
   datasources: 'Where every figure on NH Education Facts comes from: New Hampshire Department of Education reports and federal sources.',
   privacy: 'How NH Education Facts collects and uses information about visitors.',
   terms: 'The terms for using NH Education Facts.',

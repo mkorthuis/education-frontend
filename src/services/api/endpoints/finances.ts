@@ -70,6 +70,10 @@ export const financeApi = {
     getDistrictSpecialEducationAid: (districtId: number, forceRefresh = false) =>
         fetchData(buildFinanceUrl('special-education-aid/district', { district_id: districtId }), forceRefresh),
 
+    // Property tax: a town's tax rates and school taxes each tax year, with the cooperative it shares them with
+    getTownPropertyTax: (options: { town_id: number; year?: string }, forceRefresh = false) =>
+        fetchData(buildFinanceUrl('property-tax/town', options), forceRefresh),
+
     // The state share page's model: the state's school revenue, every state's share, each town's school taxes
     getStateShareModel: (forceRefresh = false) =>
         fetchData(buildFinanceUrl('state-share/model'), forceRefresh)
