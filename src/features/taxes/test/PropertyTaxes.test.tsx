@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { BrowserRouter, useLocation } from 'react-router-dom';
-import { store } from '@/store/store';
+import { askForTown, store } from '@/store/store';
 import { enrollmentApi } from '@/services/api/endpoints/enrollments';
 import { financeApi } from '@/services/api/endpoints/finances';
+import { locationApi } from '@/services/api/endpoints/locations';
 import PropertyTaxes from '../pages/PropertyTaxes';
-import { addedProperty, billHistory, bothAlike, combinedSpending, generalFund, generalFundShares, roundToTotal, schoolDollars, spendingSections, stateTaxAverage, taxBill, taxDistricts, taxesRaised, TownTaxYear, typicalAssessed, villageTaxes, withNewestRates } from '../utils/taxDollars';
+import { addedProperty, billHistory, bothAlike, combinedSpending, generalFund, generalFundShares, roundToTotal, schoolDollars, spendingSections, stateTaxAverage, taxBill, taxDistricts, schoolTaxesRaised, TownTaxYear, typicalAssessed, villageTaxes, withNewestRates } from '../utils/taxDollars';
 import { NoteFacts, spendingNotes, tuitionTip } from '../utils/spendingNotes';
-import { billReason, billStory, change, compactDollars, otherMoney, schoolStory } from '../utils/tenYears';
+import { schoolTaxReason, schoolTaxStory, change, compactDollars, otherMoney, schoolStory } from '../utils/tenYears';
 
 const type = (id: number, account: string, name: string, superCategory = 'General Fund - Elementary Expenditures') => ({
   id, name, page: '', line: '', account_no: account, category: { id: 1, name: '', super_category: { id: 1, name: superCategory } },
@@ -105,8 +106,8 @@ describe('Tax dollars', () => {
     expect(addedProperty(years, 2022, 2025)).toBeCloseTo(1.02 * 1.03 - 1, 6);
     expect(addedProperty([...years.slice(0, 2), year(2024, null), years[3]], 2022, 2025)).toBeNull();
     // Utilities' property pays the local taxes, not the statewide one
-    expect(taxesRaised({ ...CONWAY, assessed_valuation: 1000e6, assessed_valuation_with_utilities: 1100e6 })).toBeCloseTo(1.11 * 1e6 + 10.43 * 1.1e6, 0);
-    expect(taxesRaised(null)).toBeNull();
+    expect(schoolTaxesRaised({ ...CONWAY, assessed_valuation: 1000e6, assessed_valuation_with_utilities: 1100e6 })).toBeCloseTo(1.11 * 1e6 + 7.12 * 1.1e6, 0);
+    expect(schoolTaxesRaised(null)).toBeNull();
   });
 
   it('puts spending in sections, named for what they hold, comparing only like with like', () => {
@@ -217,14 +218,14 @@ describe('The ten-year story', () => {
   });
 
   it("says why a bill differs from a similar home's", () => {
-    expect(billReason('Jackson', { value: 0.27, rate: -0.46, bill: -0.31 })).toBe('Homes in Jackson are worth more than average, but the tax rate is 46% lower, so your bill is 31% lower than');
-    expect(billReason('Conway', { value: -0.11, rate: -0.34, bill: -0.41 })).toBe('Homes in Conway are worth less than average and the tax rate is 34% lower, so your bill is 41% lower than');
-    expect(billReason('Bow', { value: 0.01, rate: 0.2, bill: 0.21 })).toBe('Homes in Bow are worth about the average, and the tax rate is 20% higher, so your bill is 21% higher than');
-    expect(billReason('Berlin', { value: -0.5, rate: 1, bill: 0.005 })).toBe('Homes in Berlin are worth less than average, but the tax rate is 100% higher, so your bill is about the same as');
+    expect(schoolTaxReason('Jackson', { value: 0.27, rate: -0.46, taxes: -0.31 })).toBe('Homes in Jackson are worth more than average, but the school tax rate is 46% lower, so your school taxes are 31% lower than');
+    expect(schoolTaxReason('Conway', { value: -0.11, rate: -0.34, taxes: -0.41 })).toBe('Homes in Conway are worth less than average and the school tax rate is 34% lower, so your school taxes are 41% lower than');
+    expect(schoolTaxReason('Bow', { value: 0.01, rate: 0.2, taxes: 0.21 })).toBe('Homes in Bow are worth about the average, and the school tax rate is 20% higher, so your school taxes are 21% higher than');
+    expect(schoolTaxReason('Berlin', { value: -0.5, rate: 1, taxes: 0.005 })).toBe('Homes in Berlin are worth less than average, but the school tax rate is 100% higher, so your school taxes are about the same as');
     // What decides the bill comes last
-    expect(billReason('Auburn', { value: 0.39, rate: -0.15, bill: 0.18 })).toBe('The tax rate in Auburn is 15% lower, but homes are worth more than average, so your bill is 18% higher than');
-    expect(billReason('Acworth', { value: -0.29, rate: 0.1, bill: -0.22 })).toBe('The tax rate in Acworth is 10% higher, but homes are worth less than average, so your bill is 22% lower than');
-    expect(billReason('Millsfield', { value: null, rate: -0.5, bill: -0.5 })).toBe('In Millsfield, the tax rate is 50% lower, so your bill is 50% lower than');
+    expect(schoolTaxReason('Auburn', { value: 0.39, rate: -0.15, taxes: 0.18 })).toBe('The school tax rate in Auburn is 15% lower, but homes are worth more than average, so your school taxes are 18% higher than');
+    expect(schoolTaxReason('Acworth', { value: -0.29, rate: 0.1, taxes: -0.22 })).toBe('The school tax rate in Acworth is 10% higher, but homes are worth less than average, so your school taxes are 22% lower than');
+    expect(schoolTaxReason('Millsfield', { value: null, rate: -0.5, taxes: -0.5 })).toBe('In Millsfield, the school tax rate is 50% lower, so your school taxes are 50% lower than');
   });
 
   it("says what a district's other money is from its own report", () => {
@@ -236,13 +237,13 @@ describe('The ten-year story', () => {
     expect(otherMoney({ other: 100, tuition: 0, tuition_from_districts: 0, meal_sales: 0, interest: 0, gifts: 0 }, 'Bow')).toBe('Fees, rent, refunds and other small sources.');
   });
 
-  it("gives a reason for the bill only where the town's figures show it", () => {
-    const bill = { town: 'Conway', since: 2016, bill: { then: 5108, now: 4892 }, raised: { then: 38.2, now: 41.5 }, added: 0.139, schoolsRelyMore: true };
-    expect(billStory(bill)).toBe('Even so, we estimate your bill is 4% lower than in 2016 after inflation. Conway has about 14% more property to tax, so the cost is spread wider.');
-    expect(billStory({ ...bill, raised: { then: 40, now: 36 }, added: 0, schoolsRelyMore: false })).toBe('We estimate your bill is 4% lower than in 2016 after inflation. The taxes Conway raises have grown less than prices.');
-    expect(billStory({ ...bill, bill: { then: 4000, now: 5000 } })).toBe('We estimate your bill is 25% higher than in 2016 after inflation. The taxes Conway raises for its schools, town and county have grown faster than prices, even with about 14% more property to share them.');
-    expect(billStory({ ...bill, bill: { then: 4000, now: 4010 } })).toBe('We estimate your bill is about the same as in 2016 after inflation.');
-    expect(billStory({ ...bill, raised: null, added: null })).toBe('Even so, we estimate your bill is 4% lower than in 2016 after inflation.');
+  it("gives a reason for the school taxes only where the town's figures show it", () => {
+    const taxes = { town: 'Conway', since: 2016, taxes: { then: 5108, now: 4892 }, raised: { then: 24.2, now: 26.4 }, added: 0.139, schoolsRelyMore: true };
+    expect(schoolTaxStory(taxes)).toBe('Even so, we estimate your school taxes are 4% lower than in 2016 after inflation. Conway has about 14% more property to tax, so the cost is spread wider.');
+    expect(schoolTaxStory({ ...taxes, raised: { then: 40, now: 36 }, added: 0, schoolsRelyMore: false })).toBe('We estimate your school taxes are 4% lower than in 2016 after inflation. The school taxes Conway raises have grown less than prices.');
+    expect(schoolTaxStory({ ...taxes, taxes: { then: 4000, now: 5000 } })).toBe('We estimate your school taxes are 25% higher than in 2016 after inflation. The school taxes Conway raises have grown faster than prices, even with about 14% more property to share them.');
+    expect(schoolTaxStory({ ...taxes, taxes: { then: 4000, now: 4010 } })).toBe('We estimate your school taxes are about the same as in 2016 after inflation.');
+    expect(schoolTaxStory({ ...taxes, raised: null, added: null })).toBe('Even so, we estimate your school taxes are 4% lower than in 2016 after inflation.');
     expect(change({ then: 0, now: 5 })).toBeNull();
     expect([compactDollars(373000), compactDollars(6654089), compactDollars(999600)]).toEqual(['$373K', '$6.7M', '$1.0M']);
   });
@@ -288,6 +289,9 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     vi.spyOn(financeApi, 'getDistrictTuitionPaid').mockResolvedValue([]);
     vi.spyOn(financeApi, 'getStateTuitionPaid').mockResolvedValue([]);
     vi.spyOn(financeApi, 'getSpendingNotes').mockResolvedValue([]);
+    // For the tabs under the site's header
+    vi.spyOn(locationApi, 'getDistrictById').mockImplementation(async (id: number) => ({ id, name: 'Conway' }));
+    vi.spyOn(locationApi, 'getSchoolsByDistrictId').mockResolvedValue([{ id: 1, name: 'Kennett High School' }]);
     vi.spyOn(financeApi, 'getStateRevenueSources').mockResolvedValue([SOURCES(2026, 72.2e6, 22.4e6, 5.4e6)]);
     vi.spyOn(financeApi, 'getTownHomeValues').mockResolvedValue([{ month: '2026-11-30', value: 445445 }]);
     vi.spyOn(financeApi, 'getStateHomeValues').mockResolvedValue([{ month: '2026-11-30', value: 501325 }]);
@@ -321,7 +325,7 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     const changed = within(await screen.findByRole('region', { name: "What's Changed Over 10 Years?" }, SLOW));
     expect(changed.getByText("Conway has fewer students, but each one costs more. With less state and federal aid, property taxes now cover 63% of the schools' budget, up from 49%.")).toBeInTheDocument();
     // $200,000 at $18 per $1,000 then: $3,600, or $4,890 in 2025's dollars. The town's value doubled, a revaluation, so no property was added
-    expect(changed.getByText(/^Even so, we estimate your bill is 6% lower than in 2015 after inflation\./)).toHaveTextContent('In actual dollars, your bill rose from $3,600 to $4,616.');
+    expect(changed.getByText(/^We estimate your school taxes are about the same as in 2015 after inflation\./)).toHaveTextContent('In actual dollars, your school taxes rose from $2,400 to $3,292.');
     expect(cellsOf(changed.getByRole('table', { name: 'Student Population Changes' })).slice(1)).toEqual([
       ['1,322', '1,022', '↓ down 23%', '–No comparison'], ['$15,527', '$28,329', '↑ up 82%', '↑ up 31%'],
     ]);
@@ -374,7 +378,7 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     ]);
     await userEvent.hover(state.getByText('× Tax Rate per $1,000'));
     expect(await screen.findByText("At market value, so towns can be compared. One reason Conway's is lower is that it has more property to tax: about $4.0 million for each public school student, and the state has $2.0 million.")).toBeInTheDocument();
-    expect(state.getByText(/^In Conway/)).toHaveTextContent('In Conway, the tax rate is 47% lower, so your bill is 47% lower than for the same home at the state average.');
+    expect(state.getByText(/^In Conway/)).toHaveTextContent('In Conway, the school tax rate is 28% lower, so your school taxes are 28% lower than for the same home at the state average.');
   });
 
   it('compares with a similar home: as far from the typical home in the state as this one is from the town\'s', async () => {
@@ -388,7 +392,7 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     // Each line leads to the next: $500,000 at $9.232 per $1,000 is $4,616, and $600,000 at $17.308 is $10,385
     expect(facts.slice(0, 3)).toEqual(['Your HomeSimilar Home, State AvgDifference', 'Home Value (Market)$500,000$600,000↓ down 17%', '× Tax Rate per $1,000$9.23$17.31↓ down 47%']);
     expect(facts[3]).toMatch(/^= Your Bill\$4,616\$10,385↓ down 56%$/);
-    expect(state.getByText(/^Homes in Conway/)).toHaveTextContent(/^Homes in Conway are worth less than average and the tax rate is \d+% lower, so your bill is 56% lower than for a similar home at the state average\.$/);
+    expect(state.getByText(/^Homes in Conway/)).toHaveTextContent(/^Homes in Conway are worth less than average and the school tax rate is \d+% lower, so your school taxes are \d+% lower than for a similar home at the state average\.$/);
     expect(state.getByRole('link', { name: 'Zillow' })).toHaveAttribute('href', 'https://www.zillow.com/research/data/');
     expect(state.getByText(/^Market home values from/)).toHaveTextContent('Market home values from Zillow');
     expect(facts[4]!.split('↓')[0]).toBe('Your School Taxes$3,292$5,488');
@@ -438,6 +442,30 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     expect(scrolledTo(900)).toMatch(/^translateX\(-?0px\)$/);
   });
 
+  it('lists the notes there are, with the assumptions last', async () => {
+    vi.mocked(financeApi.getSpendingNotes).mockResolvedValue([{ kind: 'note', year: 2026, text: 'Buildings is higher than usual because of a new roof.' }]);
+    show('/property-taxes?town=113&home=400000');
+    const spending = within(await screen.findByRole('region', { name: 'Your $3,292 of School Taxes Pay For' }, SLOW));
+    const list = spending.getByRole('heading', { name: 'Notes' }).nextElementSibling as HTMLElement;
+    expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual(['Buildings is higher than usual because of a new roof.', 'Key Assumptions']);
+  });
+
+  it('asks for a town when a tab is pressed without one, until one is picked', async () => {
+    show('/property-taxes');
+    const box = await screen.findByRole('combobox', { name: 'Town' }, SLOW);
+    const message = "Pick a town first to open its school district's pages.";
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    act(() => { store.dispatch(askForTown()); });
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(box).toHaveFocus();
+    await userEvent.type(box, 'Conway');
+    await userEvent.click(await screen.findByRole('option', { name: 'Conway' }));
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    // Then the tabs have its district's pages
+    await waitFor(() => expect(store.getState().page.district).toMatchObject({ id: 113, name: 'Conway' }), SLOW);
+    expect(store.getState().page.district.availablePages.find(page => page.name === 'Financials')).toMatchObject({ path: '/district/113/financials', enabled: true });
+  });
+
   it('puts tuition on a line of its own, then and now and beside the state', async () => {
     // $30 of 2026's $60 for teaching, $10 of 2016's $50, and $5 of the state's $50
     vi.mocked(financeApi.getDistrictTuitionPaid).mockResolvedValue([{ year: 2016, regular: 10, vocational: 0 }, { year: 2026, regular: 28, vocational: 2 }]);
@@ -472,7 +500,8 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     const spending = within(await screen.findByRole('region', { name: 'Your $3,292 of School Taxes Pay For' }, SLOW));
     expect(spending.queryByRole('table')).not.toBeInTheDocument();
     expect(spending.getAllByRole('listitem').slice(0, 4).map(row => row.textContent)).toEqual(['Teaching$1,975', 'Special Education$823', 'Buildings$494', 'Total$3,292']);
-    // The assumptions are a note that opens, here as on wide screens
+    // The assumptions open, here as on wide screens, and stand alone in a town without notes
+    expect(spending.queryByRole('heading', { name: 'Notes' })).not.toBeInTheDocument();
     await userEvent.hover(spending.getByText('Key Assumptions'));
     expect(within(await screen.findByRole('tooltip')).getAllByRole('listitem').map(item => item.textContent)).toEqual([
       'Spending in each category is from the 25/26 school year, as reported to the state (DOE-25).', 'Property taxes pay for the same share of every category.',
@@ -482,7 +511,7 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     expect(screen.getAllByText('Your School Taxes')).toHaveLength(2);
     expect(screen.queryByText(/In actual dollars/)).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Conway Compared With State' })).toBeInTheDocument();
-    expect(screen.getByText(/we estimate your bill is 6% lower than in 2015 after inflation\./)).toBeInTheDocument();
+    expect(screen.getByText(/We estimate your school taxes are about the same as in 2015 after inflation\./)).toBeInTheDocument();
   });
 
   it("uses the newest tax rate with the last year's districts and spending reports, and says so", async () => {

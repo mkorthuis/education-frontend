@@ -23,7 +23,8 @@ import {
   PageType
 } from '@/store/store';
 import { useNavigate, useLocation, matchPath } from 'react-router-dom';
-import { isGeneralPath, isHomePath, PAGE_REGISTRY } from '@/routes/pageRegistry';
+import { PAGE_REGISTRY } from '@/routes/pageRegistry';
+import { useTownLinks } from '../useSectionTabs';
 
 // State section pages after the overview, but the state share page, in menu order
 const statePages = Object.values(PAGE_REGISTRY.state)
@@ -53,19 +54,17 @@ const MainMenu: React.FC<MainMenuProps> = ({ open, onClose, anchorEl, hasSeconda
   const school = useSelector(selectSchool);
   const district = useSelector(selectDistrict);
   
+  // The property tax page lists the pages of its town's district, once one is picked
+  const townLinks = useTownLinks();
+
   // Get current page type
   const currentPageId = useSelector(selectCurrentPageId);
   const pageType = getPageType(currentPageId);
   
-  // Determine if we're on a page that needs secondary nav
-  const isHomePage = isHomePath(location.pathname);
-  const isGeneralPage = isGeneralPath(location.pathname);
-  const needsSecondaryNav = !isSmallScreen && !isHomePage && !isGeneralPage;
-  
   // Calculate the top position based on whether secondary nav is present
   const secondaryNavHeight = 48; // Height of the secondary nav in pixels
   const appBarHeight = 56; // Fixed app bar height
-  const topPosition = needsSecondaryNav ? appBarHeight + secondaryNavHeight : appBarHeight;
+  const topPosition = hasSecondaryNav ? appBarHeight + secondaryNavHeight : appBarHeight;
   
   // Update menu position when anchor element changes or window resizes
   useEffect(() => {
@@ -202,10 +201,10 @@ const MainMenu: React.FC<MainMenuProps> = ({ open, onClose, anchorEl, hasSeconda
                 </>
               )}
               
-              {/* District Pages (show on district pages or when on school pages) */}
-              {district.id && district.availablePages.length > 0 && (pageType === PageType.DISTRICT || pageType === PageType.SCHOOL) && (
+              {/* District Pages (show on district pages or when on school pages, and for the property tax page's town) */}
+              {district.id && district.availablePages.length > 0 && !townLinks.waiting && (townLinks.here || pageType === PageType.DISTRICT || pageType === PageType.SCHOOL) && (
                 <>
-                  <ListItem disablePadding sx={{ pt: school.id ? 0 : 1.5 }}>
+                  <ListItem disablePadding sx={{ pt: school.id && !townLinks.here ? 0 : 1.5 }}>
                     <ListItemButton 
                       onClick={() => handleNavigate(`/district/${district.id}`)}
                       sx={{ py: 0.5 }}

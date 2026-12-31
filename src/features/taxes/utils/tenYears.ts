@@ -62,13 +62,13 @@ export const schoolStory = ({ town, since, students, cost, taxShare, aid }: Scho
   return sentences.join(' ');
 };
 
-export interface BillStory {
+export interface SchoolTaxStory {
   town: string;
   /** The earlier bill's tax year */
   since: number;
-  /** The home's bill, after inflation */
-  bill: ThenNow;
-  /** All the property tax the town raises, after inflation; null if it can't be had */
+  /** The home's school taxes, after inflation */
+  taxes: ThenNow;
+  /** All the school taxes the town raises, after inflation; null if they can't be had */
   raised: ThenNow | null;
   /** How much more property the town has to tax, beyond revaluations: 0.14 is 14% more */
   added: number | null;
@@ -77,25 +77,25 @@ export interface BillStory {
 }
 
 /**
- * "Even so, we estimate your bill is 4% lower than in 2016 after inflation. Conway has about 14% more property to tax, so
+ * "Even so, we estimate your school taxes are 3% lower than in 2016 after inflation. Conway has about 14% more property to tax, so
  * the cost is spread wider." An estimate, since it takes the home's value to have changed as much as the town's did.
  */
-export const billStory = ({ town, since, bill, raised, added, schoolsRelyMore }: BillStory): string | null => {
-  const changed = change(bill);
+export const schoolTaxStory = ({ town, since, taxes, raised, added, schoolsRelyMore }: SchoolTaxStory): string | null => {
+  const changed = change(taxes);
   if (changed === null) return null;
   const more = added !== null && added >= FLAT ? percent(added) : null;
   const total = raised && change(raised);
-  if (Math.abs(changed) < FLAT_BILL) return `We estimate your bill is about the same as in ${since} after inflation.`;
+  if (Math.abs(changed) < FLAT_BILL) return `We estimate your school taxes are about the same as in ${since} after inflation.`;
   if (changed < 0) {
     const reason = total !== null && total < -FLAT_BILL
-      ? ` The taxes ${town} raises have grown less than prices${more ? `, and it has about ${more} more property to tax` : ''}.`
+      ? ` The school taxes ${town} raises have grown less than prices${more ? `, and it has about ${more} more property to tax` : ''}.`
       : more ? ` ${town} has about ${more} more property to tax, so the cost is spread wider.` : '';
-    return `${schoolsRelyMore ? 'Even so, we' : 'We'} estimate your bill is ${percent(changed)} lower than in ${since} after inflation.${reason}`;
+    return `${schoolsRelyMore ? 'Even so, we' : 'We'} estimate your school taxes are ${percent(changed)} lower than in ${since} after inflation.${reason}`;
   }
   const reason = total !== null && total > FLAT_BILL
-    ? ` The taxes ${town} raises for its schools, town and county have grown faster than prices${more ? `, even with about ${more} more property to share them` : ''}.`
+    ? ` The school taxes ${town} raises have grown faster than prices${more ? `, even with about ${more} more property to share them` : ''}.`
     : '';
-  return `We estimate your bill is ${percent(changed)} higher than in ${since} after inflation.${reason}`;
+  return `We estimate your school taxes are ${percent(changed)} higher than in ${since} after inflation.${reason}`;
 };
 
 /** A district's money from neither taxes nor the state and federal governments, in dollars */
@@ -134,20 +134,21 @@ export const otherMoney = (money: OtherMoney, district: string): string => {
 };
 
 /**
- * Why a home's bill differs from a similar one's at the state average, up to "than for a similar home at the state average":
- * "Homes in Jackson are worth more than average, but the tax rate is 46% lower, so your bill is 31% lower". Each is this
- * home's over the other's, less one: 0.27 is 27% more. `value` is null where the other home is the same one.
+ * Why a home's school taxes differ from a similar one's at the state average, up to "than for a similar home at the state average":
+ * "Homes in Jackson are worth more than average, but the school tax rate is 61% lower, so your school taxes are 50% lower". Each is
+ * this home's over the other's, less one: 0.27 is 27% more. The rate is the schools' part of the tax rate, at market value, so
+ * the first two multiply to the third. `value` is null where the other home is the same one.
  */
-export const billReason = (town: string, { value, rate, bill }: { value: number | null; rate: number; bill: number }): string => {
+export const schoolTaxReason = (town: string, { value, rate, taxes }: { value: number | null; rate: number; taxes: number }): string => {
   const side = (by: number) => (Math.abs(by) < FLAT ? 0 : Math.sign(by));
   const than = (by: number) => (side(by) === 0 ? null : `${percent(by)} ${by > 0 ? 'higher' : 'lower'}`);
   const taxed = than(rate) ?? 'about average';
-  const end = `so your bill is ${than(bill) ? `${than(bill)} than` : 'about the same as'}`;
-  if (value === null) return `In ${town}, the tax rate is ${taxed}, ${end}`;
+  const end = `so your school taxes are ${than(taxes) ? `${than(taxes)} than` : 'about the same as'}`;
+  if (value === null) return `In ${town}, the school tax rate is ${taxed}, ${end}`;
   const worth = ['less than average', 'about the average', 'more than average'][side(value) + 1];
   const opposed = side(value) * side(rate) < 0;
-  // Where the two pull apart, the one that decides the bill comes last
-  if (opposed && side(bill) === side(value)) return `The tax rate in ${town} is ${taxed}, but homes are worth ${worth}, ${end}`;
+  // Where the two pull apart, the one that decides the taxes comes last
+  if (opposed && side(taxes) === side(value)) return `The school tax rate in ${town} is ${taxed}, but homes are worth ${worth}, ${end}`;
   const joined = opposed ? ', but' : side(value) === side(rate) ? ' and' : ', and';
-  return `Homes in ${town} are worth ${worth}${joined} the tax rate is ${taxed}, ${end}`;
+  return `Homes in ${town} are worth ${worth}${joined} the school tax rate is ${taxed}, ${end}`;
 };

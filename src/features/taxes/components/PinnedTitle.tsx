@@ -2,8 +2,8 @@ import React from 'react';
 import { Typography } from '@mui/material';
 import { color, type } from '@/theme/tokens';
 
-// The site's fixed header, which the titles stop under
-export const HEADER = 56;
+// What the titles stop under: the site's fixed header, with the section tabs' 48px below it where there's room for them
+export const HEADER = { xs: 56, md: 104 };
 // A title's height on a wide screen: a 42px line with 8px above and below, and its rule
 export const TITLE = 59;
 

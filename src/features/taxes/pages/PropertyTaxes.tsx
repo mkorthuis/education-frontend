@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom';
 import { Box, CircularProgress, GlobalStyles, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { PAGE_REGISTRY } from '@/routes/pageRegistry';
+import { useAppSelector } from '@/store/hooks';
+import { selectTownWanted } from '@/store/store';
 import { color, radius } from '@/theme/tokens';
 import LoadErrorAlert from '@/components/ui/LoadErrorAlert';
 import StatePage from '@/features/state/components/StatePage';
@@ -11,6 +13,7 @@ import { HEADER, TITLE } from '../components/PinnedTitle';
 import SlidingTitle, { slidesFrom } from '../components/SlidingTitle';
 import TaxControls from '../components/TaxControls';
 import TaxResults from '../components/TaxResults';
+import { useDistrictTabs } from '../hooks/useDistrictTabs';
 import { useNewestRates } from '../hooks/useNewestRates';
 import { useTownTax } from '../hooks/useTownTax';
 import { stateTaxAverage, typicalAssessed, valuePerStudent } from '../utils/taxDollars';
@@ -47,6 +50,10 @@ const PropertyTaxes: React.FC = () => {
   const tax = useTownTax(town?.town_id ?? null, taxYear);
   const loaded = town && tax.data?.town.town_id === town.town_id ? tax.data : null;
   const typical = useMemo(() => (town && loaded ? typicalAssessed(town, loaded.years, loaded.town.tax_year, loaded.homeValues) : null), [town, loaded]);
+
+  // The tabs under the header lead to the pages of the town's own district, or the cooperative it belongs to
+  useDistrictTabs(town?.town_id ?? null, loaded?.districts[0]?.district_id ?? null);
+  const townWanted = useAppSelector(selectTownWanted);
 
   // Changes the link in place, only when it would change (each change counts as a page view)
   const write = useCallback((changes: Record<string, string | null>) => {
@@ -97,16 +104,16 @@ const PropertyTaxes: React.FC = () => {
       onRetry={retry}
       errorMessage="The tax rates couldn't be loaded."
     >
-      {/* This page has no section tabs under the header, so less is kept clear than StatePage does. With more, typing in the
-          pinned choices would scroll the page. */}
-      <GlobalStyles styles={{ html: { scrollPaddingTop: 64 } }} />
+      {/* Only what's under the header and its tabs is kept clear, less than StatePage does: with more, typing in the pinned
+          choices would scroll the page */}
+      <GlobalStyles styles={theme => ({ html: { scrollPaddingTop: HEADER.xs + 8, [theme.breakpoints.up('md')]: { scrollPaddingTop: HEADER.md + 8 } } })} />
       {/* Wide screens: the choices on the left, staying in view with nothing below them, and the results beside them, no wider than they read well */}
       <Box {...slidesFrom} sx={{ display: 'grid', gridTemplateColumns: beside ? 'minmax(260px, 304px) minmax(0, 880px)' : 'minmax(0, 880px)', columnGap: 6, rowGap: 4, alignItems: 'start' }}>
         <Box sx={{ maxWidth: { sm: 360 }, ...(beside && { position: 'sticky', top: HEADER, zIndex: 2 }) }}>
           {/* The title's rule carries on over the choices, which start below it, whichever title is showing */}
           {beside && <Box aria-hidden sx={{ boxSizing: 'border-box', height: TITLE, mr: -6, mb: 2, borderBottom: `1px solid ${color.rule}` }} />}
           <Typography sx={{ mb: 3 }}>Pick your town, enter your home value, and see how your property taxes fund schools.</Typography>
-          <TaxControls towns={towns} town={town} onTown={next => write({ town: next ? String(next.town_id) : null })} homeValue={homeValue} onHomeValue={setHomeValue} />
+          <TaxControls towns={towns} town={town} onTown={next => write({ town: next ? String(next.town_id) : null })} homeValue={homeValue} onHomeValue={setHomeValue} townWanted={town ? 0 : townWanted} />
         </Box>
         <Box ref={results} sx={{ minWidth: 0, minHeight: town && !showing ? height.current : undefined }}>
           {showing ? (
@@ -114,7 +121,7 @@ const PropertyTaxes: React.FC = () => {
           ) : (
             <>
               {title}
-              <Box sx={{ position: 'sticky', top: beside ? HEADER + TITLE + 16 : 72 }}>
+              <Box sx={{ position: 'sticky', top: beside ? HEADER.md + TITLE + 16 : { xs: HEADER.xs + 16, md: HEADER.md + 16 } }}>
                 {status === 'failed' ? (
                   <LoadErrorAlert message="The tax rates couldn't be loaded." onRetry={retry} />
                 ) : !ready ? loading : prompt ? (

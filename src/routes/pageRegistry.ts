@@ -688,7 +688,10 @@ export const extractIdsFromUrl = (url: string): { districtId?: number, schoolId?
 /** Whether a path is the home page */
 export const isHomePath = (pathname: string): boolean => pathname === '/' || pathname === '/home';
 
+/** Whether a path is the property tax page: a general page, but with the tabs of the district of the town picked on it */
+export const hasTownTabs = (pathname: string): boolean => matchPath(PAGE_REGISTRY.general.propertyTaxes.urlPatterns[0], pathname) !== null;
+
 /** Whether a path is one of the general pages (About, the lists, Ask and the like), which, like the
- * home page, have no secondary navigation bar */
+ * home page, have no secondary navigation bar (but for the one above) */
 export const isGeneralPath = (pathname: string): boolean =>
   Object.values(PAGE_REGISTRY.general).some(page => page.urlPatterns[0] !== '/' && page.urlPatterns.some(pattern => matchPath(pattern, pathname)));

@@ -9,8 +9,8 @@ import { studentCountNote } from '@/features/district/utils/studentCount';
 import { formatDollars, formatSchoolYear } from '@/features/state/utils/stateMetrics';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 import { DistrictYears, RevenueSources, TownTax, YEARS_BACK } from '../hooks/useTownTax';
-import { addedProperty, aprilValue, billHistory, BillYear, bothAlike, combinedSpending, levelYear, schoolDollars, StateTaxAverage, taxBill, taxesRaised, villageTaxes } from '../utils/taxDollars';
-import { billReason, billStory, change, compactDollars, otherMoney, realChange, schoolStory, ThenNow } from '../utils/tenYears';
+import { addedProperty, aprilValue, billHistory, BillYear, bothAlike, combinedSpending, levelYear, schoolDollars, StateTaxAverage, taxBill, schoolTaxesRaised, villageTaxes } from '../utils/taxDollars';
+import { schoolTaxReason, schoolTaxStory, change, compactDollars, otherMoney, realChange, schoolStory, ThenNow } from '../utils/tenYears';
 import BillSplit from './BillSplit';
 import Change from './Change';
 import Chapter from './Chapter';
@@ -161,9 +161,9 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
     })(),
     aid: only && both(only.sources, year => year.state_federal),
   });
-  const raised = both({ then: taxesRaised(earlier?.town.dra ?? years.find(entry => entry.tax_year === since)?.dra), now: taxesRaised(town.dra) }, value => value);
-  const billChange = before && billStory({
-    town: name, since, bill: { then: inflate(before.total), now: bill.total },
+  const raised = both({ then: schoolTaxesRaised(earlier?.town.dra ?? years.find(entry => entry.tax_year === since)?.dra), now: schoolTaxesRaised(town.dra) }, value => value);
+  const taxChange = before && schoolTaxStory({
+    town: name, since, taxes: { then: inflate(before.schools), now: bill.schools },
     raised: raised && { then: inflate(raised.then), now: raised.now }, added: addedProperty(years, since, town.tax_year),
     schoolsRelyMore: taxShare !== null && Math.round(taxShare.now) - Math.round(taxShare.then) >= 2,
   });
@@ -203,6 +203,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
     : `${apartFrom === 0 ? `Your home is about ${name}'s typical home, so the similar one is New Hampshire's typical home`
       : `Your home is worth ${worth} than ${name}'s typical home, so the similar one is worth ${worth} than New Hampshire's`}, taxed at the state's average rate.`;
   const marketRate = assessmentRatio ? (town.dra!.total_rate * assessmentRatio) / 100 : null;
+  const schoolRate = assessmentRatio ? ((town.dra!.local_education_rate + town.dra!.state_education_rate) * assessmentRatio) / 100 : null;
   // Why the town's rate differs, where the property behind it does the other way
   const richer = propertyPerStudent !== null && stateTax && stateTax.valuePerStudent > 0 && marketRate !== null
     ? (marketRate < stateTax.marketRate && propertyPerStudent > stateTax.valuePerStudent ? 'more'
@@ -238,6 +239,10 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
     'Property taxes pay for the same share of every category.',
     'School lunches, federal grants and money put into savings are not included.',
   ];
+  // The last of the notes, or by itself in a town without any
+  const keyAssumptions = (
+    <Tip tip={<Box component="ol" sx={{ m: 0, pl: 2.25, '& li + li': { mt: 0.75 } }}>{assumptions.map(assumption => <li key={assumption}>{assumption}</li>)}</Box>}>Key Assumptions</Tip>
+  );
 
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', rowGap: wide ? 2.5 : 2 }}>
@@ -266,12 +271,13 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
               The site has no spending report for {listNames(missing.map(district => districtTitle(district.name)))}, so it can&apos;t show what the schools&apos; part pays for.
             </Typography>
           )}
-          {known && (
+          {known && notes.length === 0 && <Box sx={{ ...noteSx, mt: 2 }}>{keyAssumptions}</Box>}
+          {known && notes.length > 0 && (
             <Box sx={{ ...noteSx, mt: 2.5 }}>
               <Typography component="h3" sx={{ fontSize: '0.875rem', lineHeight: '20px', fontWeight: 600, color: 'text.primary', mb: 0.5 }}>Notes</Typography>
               <Box component="ul" sx={{ m: 0, pl: 2.5, '& li': { py: 0.25 } }}>
                 {notes.map(note => <li key={note}>{note}</li>)}
-                <li><Tip tip={<Box component="ol" sx={{ m: 0, pl: 2.25, '& li + li': { mt: 0.75 } }}>{assumptions.map(assumption => <li key={assumption}>{assumption}</li>)}</Box>}>Key Assumptions</Tip></li>
+                <li>{keyAssumptions}</li>
               </Box>
             </Box>
           )}
@@ -288,10 +294,10 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
       {(population.length > 0 || taxFacts.length > 0) && (
         <Chapter id="ten-years-title" title="What's Changed Over 10 Years?" wide={wide}>
           {story && <Typography sx={{ mb: 1.5 }}>{story}</Typography>}
-          {billChange && (
+          {taxChange && (
             <Typography>
-              {billChange}
-              {wide && ` In actual dollars, your bill ${bill.total >= before!.total ? 'rose' : 'fell'} from ${formatDollars(before!.total)} to ${formatDollars(bill.total)}.`}
+              {taxChange}
+              {wide && ` In actual dollars, your school taxes ${bill.schools >= before!.schools ? 'rose' : 'fell'} from ${formatDollars(before!.schools)} to ${formatDollars(bill.schools)}.`}
             </Typography>
           )}
           <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', rowGap: wide ? 4 : 3, mt: 3 }}>
@@ -336,7 +342,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
                 <FactTable
                   title="Your Property Tax vs. State Averages" columns={homeColumns} lead={0} beside={1} facts={stateTaxFacts} wide={wide}
                   intro={<>
-                    {billReason(name, { value: similar === null ? null : market! / similar - 1, rate: marketRate! / stateTax!.marketRate - 1, bill: bill.total / stateBill! - 1 })}
+                    {schoolTaxReason(name, { value: similar === null ? null : market! / similar - 1, rate: schoolRate! / ((stateTax!.marketRate * stateTax!.schools) / 100) - 1, taxes: bill.schools / stateSchools! - 1 })}
                     {' '}for {similar === null ? 'the' : 'a'} <Tip tip={similarTip}>{otherHome}</Tip> at the state average.
                   </>}
                 />

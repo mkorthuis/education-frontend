@@ -263,11 +263,10 @@ export const addedProperty = (years: TownTaxYear[], from: number, to: number): n
   return times - 1;
 };
 
-/** All the property tax a town raises in a year, for its schools, itself and its county; null without its total value */
-export const taxesRaised = (dra: TownTaxYear['dra'] | undefined): number | null => {
+/** All the property tax a town raises for schools in a year; null without its total value */
+export const schoolTaxesRaised = (dra: TownTaxYear['dra'] | undefined): number | null => {
   if (!dra?.assessed_valuation) return null;
-  const local = dra.local_education_rate + dra.municipal_rate + dra.county_rate;
-  return (local * (dra.assessed_valuation_with_utilities ?? dra.assessed_valuation) + dra.state_education_rate * dra.assessed_valuation) / 1000;
+  return (dra.local_education_rate * (dra.assessed_valuation_with_utilities ?? dra.assessed_valuation) + dra.state_education_rate * dra.assessed_valuation) / 1000;
 };
 
 /**
