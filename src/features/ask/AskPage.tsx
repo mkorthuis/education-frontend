@@ -18,7 +18,6 @@ import { AI_NOTE, DECLINED_MESSAGE, MORE_TIME_LOADING_TEXT, ERRORS, EXAMPLE_QUES
 import { askPathFor, askState, chatAt, contextIn, deepIn, parentIn, placeAt, questionIn, samePlace } from './askRoute';
 import MoreTimeToggle from './MoreTimeToggle';
 import { usePlaceExamples } from './usePlaceExamples';
-import { useReadyQuestions } from './useReadyQuestions';
 import QuestionButtons from './QuestionButtons';
 import { keepNames } from '@/components/ui/Untranslated';
 
@@ -31,8 +30,6 @@ import { keepNames } from '@/components/ui/Untranslated';
 // page shows only its own questions.
 
 const STILL_WORKING_MS = 15000;
-// Questions to try before anything is asked: two rows of three on wide screens
-const MAX_EXAMPLES = 6;
 // Room for the fixed header, and on a district's or school's page the tabs under it from tablets up
 const HEADER_PX = 72;
 const HEADER_WITH_TABS_PX = 128;
@@ -102,9 +99,7 @@ const AskPage: React.FC = () => {
   const headerPx = place ? HEADER_WITH_TABS_PX : HEADER_PX;
   // Questions to try before anything is asked: about the place, once its data has loaded
   const placeExamples = usePlaceExamples(place);
-  // Those with a checked answer already saved come first, and open it at once
-  const readyQuestions = useReadyQuestions(place);
-  const examples = [...readyQuestions.map(ready => ready.question), ...(place ? placeExamples : EXAMPLE_QUESTIONS)].slice(0, MAX_EXAMPLES);
+  const examples = place ? placeExamples : EXAMPLE_QUESTIONS;
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [announcement, setAnnouncement] = useState('');
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -225,12 +220,6 @@ const AskPage: React.FC = () => {
   const submit = (text: string) => {
     const { state } = askState(text, contextFrom(turns), moreTime, latestLink);
     navigate(askPathFor(place, latestLink), { state: { ...state, ...KEEP_SCROLL } });
-  };
-
-  const tryExample = (text: string) => {
-    const ready = readyQuestions.find(({ question: asked }) => asked === text);
-    if (ready) navigate(askPathFor(place, ready.chat));
-    else submit(text);
   };
 
   const retry = (turn: AskTurn) => {
@@ -375,7 +364,7 @@ const AskPage: React.FC = () => {
         {!hasTurns && examples.length > 0 && (
           <>
             <Typography id="ask-examples" variant="body1" sx={{ mt: 3, mb: 1 }}>Or try one of these:</Typography>
-            <QuestionButtons labelledBy="ask-examples" questions={examples} onAsk={tryExample} columns={3} />
+            <QuestionButtons labelledBy="ask-examples" questions={examples} onAsk={submit} columns={3} />
           </>
         )}
 

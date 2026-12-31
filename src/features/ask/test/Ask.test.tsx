@@ -629,34 +629,6 @@ describe('Asking from a district or school page', () => {
     store.dispatch(setMoreTime(false));
   });
 
-  it('opens a ready question\'s saved answer at once, without asking it again', async () => {
-    const londonderry: AskPlace = { kind: 'district', id: 319 };
-    const question = /^How much does Hooksett pay for its students to attend Londonderry High School/;
-    conversation.mockReset().mockResolvedValue([{
-      share_id: '4iZoC4bPr1', question: 'How much does Hooksett pay for its students to attend Londonderry High School, and how does that compare with what each student costs?',
-      deep: false, place: londonderry, asked_on: '2026-12-30', answer: answer({ answer: ['Hooksett pays a base tuition.'] }),
-    }]);
-    renderAt('/district/319/ask');
-    await userEvent.click(await screen.findByRole('button', { name: question }));
-    expect(await screen.findByText('Hooksett pays a base tuition.')).toBeInTheDocument();
-    expect(conversation.mock.calls[0][0]).toBe('4iZoC4bPr1');
-    expect(ask).not.toHaveBeenCalled();
-    expect(screen.getByText('Address: /district/319/ask/4iZoC4bPr1')).toBeInTheDocument();
-  });
-
-  it('has ready questions only for real districts, each with an answer\'s link', async () => {
-    const { default: ready } = await import('../readyQuestions.json');
-    Object.entries(ready).forEach(([districtId, questions]) => {
-      expect(districtId).toMatch(/^\d+$/);
-      expect(questions.length).toBeGreaterThan(0);
-      questions.forEach(({ question, chat }) => {
-        expect(question).toMatch(/\?$/);
-        expect(chat).toMatch(/^[A-Za-z0-9]{1,16}$/);
-      });
-      expect(new Set(questions.map(({ question }) => question)).size).toBe(questions.length);
-    });
-  });
-
   it("asks its own page's questions about the district, follow-ups too, and keeps them to that page", async () => {
     ask.mockResolvedValueOnce(answer({ answer: ['Concord graduated 73%.'], follow_ups: [] }));
     const { unmount } = renderAt({ pathname: '/district/111/ask', state: { question: "What's the graduation rate?", context: [], deep: false } });
