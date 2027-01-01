@@ -1,4 +1,3 @@
-import { Suspense } from 'react';
 import { CssBaseline, ThemeProvider } from "@mui/material";
 import ErrorBoundary from "./components/ErrorBoundary/ErrorBoundary";
 import { RouterProvider } from "react-router-dom";
@@ -11,14 +10,12 @@ const App = () => {
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <div className="App" style={{ width: '100%' }}>
-          <Suspense fallback={<div>Loading...</div>}>
-            <RouterProvider 
-              router={router} 
-              future={{
-                v7_startTransition: true
-              }}
-            />
-          </Suspense>
+          <RouterProvider 
+            router={router} 
+            future={{
+              v7_startTransition: true
+            }}
+          />
         </div>
       </ThemeProvider>
     </ErrorBoundary>
