@@ -98,7 +98,10 @@ const GROUP_OF = new Map(SPENDING_GROUPS.flatMap(group => group.accounts.map(acc
 /** A DOE-25 report's spending lines, as /finance/report gives them */
 export interface ReportSpending {
   doe_form: { year: number; district_id?: number };
-  expenditures: { value: number; entry_type_id: number }[] | null;
+  /** `fund_type_id` is what it was spent on, such as salaries or purchased services; statewide totals don't say */
+  expenditures: { value: number; entry_type_id: number; fund_type_id?: number }[] | null;
+  /** What it paid other districts and schools for its students, which is in the lines too; null for years before it was read */
+  tuition_paid?: { program: string; amount: number }[] | null;
 }
 
 /** Each kind of spending's share (0 to 1) of what a report's general fund spent (see generalFund); null without any */
@@ -106,20 +109,24 @@ export const sharesOf = ({ amounts, total }: { amounts: Record<string, number>; 
   (total > 0 ? Object.fromEntries(Object.entries(amounts).map(([key, amount]) => [key, amount / total])) : null);
 
 const SAVINGS = '5250';
+// Regular and vocational programs, whose purchased services are where tuition for them belongs
+const TUITION_ACCOUNTS = ['1100', '1300'];
 
 /**
  * What a district spent from its general fund by kind, in dollars, the total, and what it put into its trust and reserve
  * funds, which isn't in either. School lunches and federal grants have their own funds, which property taxes don't pay into,
  * and money moved between the district's own funds isn't spending.
- * `tuition` is what it paid for regular and vocational programs at other schools, which the lines count as teaching: it's
- * taken out of that, to a line of its own, or left in when it isn't known.
+ * The lines count tuition for regular and vocational programs at other schools as teaching: it's taken out of that, to a
+ * line of its own, or left in when it isn't known. `purchased` is the fund type of purchased services, which tuition is part
+ * of. Some districts record part of theirs under special education, so no more is taken out than the services bought for teaching.
  */
-export const generalFund = (report: ReportSpending, entryTypes: EntryType[], tuition: number | null = null): { amounts: Record<string, number>; total: number; savings: number } => {
+export const generalFund = (report: ReportSpending, entryTypes: EntryType[], purchased?: number): { amounts: Record<string, number>; total: number; savings: number } => {
   const types = new Map(entryTypes.map(type => [type.id, type]));
   const amounts: Record<string, number> = {};
   const benefitsApart = reportsBenefitsApart(report.doe_form.district_id, report.doe_form.year);
   let total = 0;
   let savings = 0;
+  let services = 0;
   (report.expenditures ?? []).forEach(line => {
     const type = types.get(line.entry_type_id);
     if (type?.account_no === SAVINGS && type.category?.super_category?.name.startsWith('General Fund')) savings += line.value;
@@ -127,10 +134,11 @@ export const generalFund = (report: ReportSpending, entryTypes: EntryType[], tui
     const key = benefitsApart && type.account_no === CENTRAL ? 'benefits' : GROUP_OF.get(type.account_no) ?? OTHER.key;
     amounts[key] = (amounts[key] ?? 0) + line.value;
     total += line.value;
+    if (line.fund_type_id === purchased && TUITION_ACCOUNTS.includes(type.account_no)) services += line.value;
   });
-  if (tuition !== null) {
-    // A few districts' forms list more tuition than teaching (Eaton's in 2025-26, by 3%): the rest is in other lines
-    amounts.tuition = Math.min(tuition, amounts.teaching ?? 0);
+  if (report.tuition_paid) {
+    const tuition = report.tuition_paid.filter(paid => paid.program !== 'special').reduce((sum, paid) => sum + paid.amount, 0);
+    amounts.tuition = Math.max(0, Math.min(tuition, amounts.teaching ?? 0, purchased === undefined ? Infinity : services));
     amounts.teaching = (amounts.teaching ?? 0) - amounts.tuition;
   }
   return { amounts, total, savings };

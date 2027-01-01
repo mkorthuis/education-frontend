@@ -74,30 +74,14 @@ export const financeApi = {
     getTownPropertyTax: (options: { town_id?: number; year?: string }, forceRefresh = false) =>
         fetchData(buildFinanceUrl('property-tax/town', options), forceRefresh),
 
-    // Cost per student as districts' own DOE-25 forms work it out, for years the state hasn't published yet
-    getFormCostPerPupilForDistrict: (options: DistrictFinanceOptions, forceRefresh = false) =>
-        fetchData(buildFinanceUrl('per-pupil/form/district', options), forceRefresh),
-
-    getFormCostPerPupilForState: (options: BaseFinanceOptions = {}, forceRefresh = false) =>
-        fetchData(buildFinanceUrl('per-pupil/form/state', options), forceRefresh),
-
-    // What a district, or every one, pays other districts and schools for its students, from fiscal year 2016 on
-    getDistrictTuitionPaid: (options: DistrictFinanceOptions, forceRefresh = false) =>
-        fetchData(buildFinanceUrl('tuition-paid/district', options), forceRefresh),
-
-    getStateTuitionPaid: (options: BaseFinanceOptions = {}, forceRefresh = false) =>
-        fetchData(buildFinanceUrl('tuition-paid/state', options), forceRefresh),
+    // What every district's report says together, of those that are in, by year: where the money comes from, tuition paid and,
+    // for years the state hasn't published, cost per student
+    getStateFinanceData: (options: BaseFinanceOptions = {}, forceRefresh = false) =>
+        fetchData(buildFinanceUrl('report/state', options), forceRefresh),
 
     // What a district's report can't say about its spending, written by hand
     getSpendingNotes: (options: DistrictFinanceOptions, forceRefresh = false) =>
         fetchData(buildFinanceUrl('spending-notes', options), forceRefresh),
-
-    // Where school money comes from each year: property tax with SWEPT, state and federal, and the rest
-    getDistrictRevenueSources: (options: DistrictFinanceOptions, forceRefresh = false) =>
-        fetchData(buildFinanceUrl('revenue-sources/district', options), forceRefresh),
-
-    getStateRevenueSources: (options: BaseFinanceOptions = {}, forceRefresh = false) =>
-        fetchData(buildFinanceUrl('revenue-sources/state', options), forceRefresh),
 
     // The typical home's market value by month, from Zillow's Home Value Index (credit Zillow wherever it's shown)
     getTownHomeValues: (options: { town_id?: number; year?: string } = {}, forceRefresh = false) =>
