@@ -74,7 +74,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
   );
 
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', rowGap: wide ? 2.5 : 2 }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', rowGap: wide ? 2.5 : 2, pb: wide ? 4 : 3 }}>
       <Box>
         {title}
         <Box component="section" aria-labelledby="tax-bill-title">
@@ -85,7 +85,7 @@ const TaxResults: React.FC<TaxResultsProps> = ({ title, data, assessed, newestYe
           <BillSplit bill={bill} stateTax={stateTax} wide={wide} />
         </Box>
 
-        <Box component="section" aria-labelledby="school-spending-title" sx={{ mt: wide ? 6 : 5 }}>
+        <Box component="section" aria-labelledby="school-spending-title" sx={{ mt: wide ? 3 : 2.5 }}>
           <Typography id="school-spending-title" component="h2" sx={{ ...headingSx, mb: wide ? 1.5 : 1 }}>Your {formatDollars(bill.schools)} of School Taxes Pay For</Typography>
           {districts.length > 1 && (
             <Typography sx={{ mb: 1.5 }}>

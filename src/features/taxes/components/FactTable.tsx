@@ -14,14 +14,12 @@ export interface Fact {
 
 interface FactTableProps {
   title: string;
-  /** A sentence between the title and the table */
-  intro?: React.ReactNode;
   /** The columns after the rows' names, each with its width in percent on a wide screen and on a phone */
   columns: { label: string; wide: number; phone: number }[];
   /** Which of the first two columns is the one to read first: today's, or the town's. The other is in grey. */
   lead: 0 | 1;
   facts: Fact[];
-  /** Tablets and up: the title sits in the table's heading row, unless there's an intro */
+  /** Tablets and up: the title sits in the table's heading row */
   wide: boolean;
 }
 
@@ -30,14 +28,13 @@ const line = `1px solid ${color.rule}`;
 const tint = (side?: 'left' | 'right') => ({ backgroundColor: TAX_COLORS.schoolsTint, ...(side && { boxShadow: `${side === 'left' ? -8 : 8}px 0 0 ${TAX_COLORS.schoolsTint}` }) });
 
 /** A few figures side by side, two years' or the town's and the state's, with how they differ */
-const FactTable: React.FC<FactTableProps> = ({ title, intro, columns, lead, facts, wide }) => {
+const FactTable: React.FC<FactTableProps> = ({ title, columns, lead, facts, wide }) => {
   const beside = 1 - lead;
   const left = 100 - columns.reduce((sum, column) => sum + (wide ? column.wide : column.phone), 0);
   const cell = { p: 0, pl: wide ? 1.5 : 0.75, textAlign: 'right' } as const;
   return (
     <Box>
-      {(!wide || intro) && <Typography component="h3" sx={{ ...type.chartTitle, ...(!wide && { fontSize: '1rem' }), lineHeight: '24px', mb: intro ? 0.5 : 1 }}>{title}</Typography>}
-      {intro && <Typography sx={{ mb: 1.5, ...(!wide && { fontSize: '0.875rem', lineHeight: '20px' }) }}>{intro}</Typography>}
+      {!wide && <Typography component="h3" sx={{ ...type.chartTitle, fontSize: '1rem', lineHeight: '24px', mb: 1 }}>{title}</Typography>}
       <Box
         component="table"
         aria-label={title}
@@ -46,7 +43,7 @@ const FactTable: React.FC<FactTableProps> = ({ title, intro, columns, lead, fact
         <thead>
           <tr>
             <Box component="th" scope="col" sx={{ width: `${left}%`, p: 0, pb: wide ? 1 : 0.5, borderBottom: line, textAlign: 'left', verticalAlign: 'bottom', ...type.chartTitle, lineHeight: '24px' }}>
-              {wide && !intro ? title : null}
+              {wide ? title : null}
             </Box>
             {columns.map(column => (
               <Box component="th" scope="col" key={column.label} sx={{ ...cell, width: `${wide ? column.wide : column.phone}%`, pb: wide ? 1 : 0.5, borderBottom: line, verticalAlign: 'bottom', fontSize: '0.875rem', lineHeight: '20px', fontWeight: 600 }}>

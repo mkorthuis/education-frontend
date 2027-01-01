@@ -8,7 +8,7 @@ import PinnedTitle, { TITLE } from './PinnedTitle';
  * takes the place of the last one under the site's header. Links and tips reached by keyboard are kept clear of it.
  */
 const Chapter: React.FC<{ id: string; title: string; wide: boolean; children: React.ReactNode }> = ({ id, title, wide, children }) => (
-  <Box component="section" aria-labelledby={id} sx={{ pt: wide ? 5 : 2, borderTop: `4px solid ${color.border}`, '& a, & [tabindex]': { scrollMarginTop: `${TITLE + 5}px` } }}>
+  <Box component="section" aria-labelledby={id} sx={{ pt: wide ? 5 : 3.5, borderTop: `4px solid ${color.border}`, '& a, & [tabindex]': { scrollMarginTop: `${TITLE + 5}px` } }}>
     <PinnedTitle id={id} component="h2" wide={wide}>{title}</PinnedTitle>
     {children}
   </Box>

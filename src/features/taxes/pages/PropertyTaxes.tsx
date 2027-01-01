@@ -98,7 +98,7 @@ const PropertyTaxes: React.FC = () => {
       {/* Wide screens: the choices on the left, staying in view with nothing below them, and the results beside them, no wider
           than they read well. There, the title and the choices show from the start, and what's loading is under the title. */}
       {!beside && waiting ? waiting : (
-        <Box {...slidesFrom} sx={{ display: 'grid', gridTemplateColumns: beside ? 'minmax(260px, 304px) minmax(0, 880px)' : 'minmax(0, 880px)', columnGap: 6, rowGap: 4, alignItems: 'start' }}>
+        <Box {...slidesFrom} sx={{ display: 'grid', gridTemplateColumns: beside ? 'minmax(260px, 304px) minmax(0, 880px)' : 'minmax(0, 880px)', columnGap: 6, rowGap: wide ? 4 : 2.5, alignItems: 'start' }}>
           <Box sx={{ maxWidth: { sm: 360 }, ...(beside && { position: 'sticky', top: HEADER, zIndex: 2 }) }}>
             {/* The title's rule carries on over the choices, which start below it, whichever title is showing */}
             {beside && <Box aria-hidden sx={{ boxSizing: 'border-box', height: TITLE, mr: -6, mb: 2, borderBottom: `1px solid ${color.rule}` }} />}

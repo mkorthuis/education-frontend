@@ -10,7 +10,7 @@ import { locationApi } from '@/services/api/endpoints/locations';
 import PropertyTaxes from '../pages/PropertyTaxes';
 import { addedProperty, bothAlike, combinedSpending, earlierBill, generalFund, roundToTotal, schoolDollars, sharesOf, spendingSections, stateTaxAverage, taxBill, taxDistricts, schoolTaxesRaised, TownTaxYear, typicalAssessed, villageTaxes, withNewestRates } from '../utils/taxDollars';
 import { NoteFacts, spendingNotes, tuitionTip } from '../utils/spendingNotes';
-import { schoolTaxReason, schoolTaxStory, change, compactDollars, otherMoney, schoolStory } from '../utils/tenYears';
+import { schoolsVsState, schoolTaxReason, schoolTaxStory, change, compactDollars, otherMoney, schoolStory } from '../utils/tenYears';
 
 const type = (id: number, account: string, name: string, superCategory = 'General Fund - Elementary Expenditures') => ({
   id, name, page: '', line: '', account_no: account, category: { id: 1, name: '', super_category: { id: 1, name: superCategory } },
@@ -218,6 +218,15 @@ describe('The ten-year story', () => {
     expect(schoolStory({ ...facts, students: null, cost: null, taxShare: null })).toBe('');
   });
 
+  it("sets a town's schools beside the state's in words", () => {
+    expect(schoolsVsState('Conway', { cost: { own: 28329, state: 23811 }, taxShare: { own: 62.4, state: 72.2 } }))
+      .toBe("Conway's cost per student is 19% higher than the state average. Property taxes cover 62% of the schools' budget, compared with 72% statewide.");
+    expect(schoolsVsState('Bow', { cost: { own: 20000, state: 23811 }, taxShare: { own: 71.4, state: 72.2 } }))
+      .toBe("Bow's cost per student is 16% lower than the state average. Property taxes cover 71% of the schools' budget, about the same as statewide.");
+    expect(schoolsVsState('Hill', { cost: { own: 23900, state: 23811 }, taxShare: null })).toBe("Hill's cost per student is about the same as the state average.");
+    expect(schoolsVsState('Exeter', { cost: null, taxShare: null })).toBe('');
+  });
+
   it("says why a bill differs from a similar home's", () => {
     expect(schoolTaxReason('Jackson', { value: 0.27, rate: -0.46, taxes: -0.31 })).toBe('Homes in Jackson are worth more than average, but the school tax rate is 46% lower, so your school taxes are 31% lower than');
     expect(schoolTaxReason('Conway', { value: -0.11, rate: -0.34, taxes: -0.41 })).toBe('Homes in Conway are worth less than average and the school tax rate is 34% lower, so your school taxes are 41% lower than');
@@ -366,7 +375,7 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     // $500,000 of market value at $17.308 per $1,000
     expect(rowsOf(state.getByRole('table', { name: 'Your Property Tax vs. State Averages' }))).toEqual([
       // No typical home to go by here, so it's the same one
-      'Your HomeSame Home, State AvgDifference', 'Home Value (Market)$500,000$500,0000%', '× Tax Rate per $1,000$9.23$17.31↓ down 47%', '= Your Bill$4,616$8,654↓ down 47%', 'Your School Taxes$3,292$4,573↓ down 28%',
+      'Your Property Tax vs. State AveragesYour HomeSame Home, State AvgDifference', 'Home Value (Market)$500,000$500,0000%', '× Tax Rate per $1,000$9.23$17.31↓ down 47%', '= Your Bill$4,616$8,654↓ down 47%', 'Your School Taxes$3,292$4,573↓ down 28%',
     ]);
     expect(state.getByText(/^What your/)).toHaveTextContent("What your $3,292 in school taxes pays for vs. $4,573 for the same home at the state's average tax rate");
     // The same home's school taxes there, spent as the state's districts spend theirs (half, 30% and 20%): real dollars, adding up to the table above's
@@ -379,7 +388,11 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     ]);
     await userEvent.hover(state.getByText('× Tax Rate per $1,000'));
     expect(await screen.findByText("At market value, so towns can be compared. One reason Conway's is lower is that it has more property to tax: about $4.0 million for each public school student, and the state has $2.0 million.")).toBeInTheDocument();
-    expect(state.getByText(/^In Conway/)).toHaveTextContent('In Conway, the school tax rate is 28% lower, so your school taxes are 28% lower than for the same home at the state average.');
+    // In words above the tables, as the ten years are
+    const words = state.getByText(/^Conway's cost/);
+    expect(words).toHaveTextContent(/^Conway's cost per student is 19% higher than the state average\. Property taxes cover 6\d% of the schools' budget, compared with 72% statewide\.$/);
+    expect(words.nextElementSibling).toHaveTextContent('In Conway, the school tax rate is 28% lower, so your school taxes are 28% lower than for the same home at the state average.');
+    expect(words.compareDocumentPosition(state.getByRole('table', { name: 'Education Funding' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('compares with a similar home: as far from the typical home in the state as this one is from the town\'s', async () => {
@@ -391,7 +404,7 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     const state = within(await screen.findByRole('region', { name: 'Conway Compared With State Averages' }, SLOW));
     const facts = rowsOf(state.getByRole('table', { name: 'Your Property Tax vs. State Averages' }));
     // Each line leads to the next: $500,000 at $9.232 per $1,000 is $4,616, and $600,000 at $17.308 is $10,385
-    expect(facts.slice(0, 3)).toEqual(['Your HomeSimilar Home, State AvgDifference', 'Home Value (Market)$500,000$600,000↓ down 17%', '× Tax Rate per $1,000$9.23$17.31↓ down 47%']);
+    expect(facts.slice(0, 3)).toEqual(['Your Property Tax vs. State AveragesYour HomeSimilar Home, State AvgDifference', 'Home Value (Market)$500,000$600,000↓ down 17%', '× Tax Rate per $1,000$9.23$17.31↓ down 47%']);
     expect(facts[3]).toMatch(/^= Your Bill\$4,616\$10,385↓ down 56%$/);
     expect(state.getByText(/^Homes in Conway/)).toHaveTextContent(/^Homes in Conway are worth less than average and the school tax rate is \d+% lower, so your school taxes are \d+% lower than for a similar home at the state average\.$/);
     expect(state.getByRole('link', { name: 'Zillow' })).toHaveAttribute('href', 'https://www.zillow.com/research/data/');
@@ -511,7 +524,7 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getAllByText('Your School Taxes')).toHaveLength(2);
     expect(screen.queryByText(/In actual dollars/)).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Conway Compared With State' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Compared With The State' })).toBeInTheDocument();
     expect(screen.getByText(/We estimate your school taxes are about the same as in 2015 after inflation\./)).toBeInTheDocument();
   });
 

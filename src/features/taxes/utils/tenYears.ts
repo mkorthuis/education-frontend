@@ -99,6 +99,21 @@ export const schoolTaxStory = ({ town, since, taxes, raised, added, schoolsRelyM
   return `We estimate your school taxes are ${percent(changed)} higher than in ${since} after inflation.${reason}`;
 };
 
+/**
+ * A town's schools beside the state's: "Conway's cost per student is 19% higher than the state average. Property taxes cover 62% of
+ * the schools' budget, compared with 72% statewide." Each part is said where both figures are in; the shares are 0 to 100.
+ */
+export const schoolsVsState = (town: string, { cost, taxShare }: { cost: { own: number; state: number } | null; taxShare: { own: number; state: number } | null }): string => {
+  const sentences: string[] = [];
+  const by = cost && change({ then: cost.state, now: cost.own });
+  if (by !== null) sentences.push(`${town}'s cost per student is ${Math.abs(by) < FLAT ? 'about the same as' : `${percent(by)} ${by > 0 ? 'higher' : 'lower'} than`} the state average.`);
+  if (taxShare) {
+    const [own, state] = [Math.round(taxShare.own), Math.round(taxShare.state)];
+    sentences.push(`Property taxes cover ${own}% of the schools' budget, ${Math.abs(own - state) < 2 ? 'about the same as' : `compared with ${state}%`} statewide.`);
+  }
+  return sentences.join(' ');
+};
+
 /** A district's money from neither taxes nor the state and federal governments, in dollars */
 interface OtherMoney {
   other: number;
