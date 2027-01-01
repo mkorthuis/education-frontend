@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLinkParams } from '@/hooks/useLinkParams';
 import { Box, Typography } from '@mui/material';
 import { PAGE_REGISTRY } from '@/routes/pageRegistry';
 import { color, radius, type } from '@/theme/tokens';
@@ -26,7 +26,7 @@ const LINK_DELAY = 500;
 
 const StateShare: React.FC = () => {
   const { status, data, retry } = useStateShareModel();
-  const [params, setParams] = useSearchParams();
+  const [params, update] = useLinkParams();
 
   const presets = useMemo(() => (data ? sharePresets(data.baseline, data.national) : null), [data]);
   const fallbackShare = presets?.find(preset => preset.key === 'us')?.value ?? 45;
@@ -38,13 +38,6 @@ const StateShare: React.FC = () => {
   // A town by its id, as the page writes it, or by its name in a link someone wrote (town=Claremont)
   const townParam = params.get('town');
   const townId = Number(townParam) || data?.towns.find(t => !t.part_of && t.name.toLowerCase() === townParam?.trim().toLowerCase())?.town_id || null;
-  // Changes the link in place, only when it would change (each change counts as a page view)
-  const update = useCallback((changes: Record<string, string | null>) => {
-    const current = new URLSearchParams(window.location.search);
-    const next = new URLSearchParams(current);
-    Object.entries(changes).forEach(([key, value]) => (value === null ? next.delete(key) : next.set(key, value)));
-    if (next.toString() !== current.toString()) setParams(next, { replace: true });
-  }, [setParams]);
 
   // The page runs the model on the default assumptions; the Excel model lets them be changed
   const model = useMemo(() => (data ? defaultAssumptions(data.baseline, share, scenario) : null), [data, share, scenario]);

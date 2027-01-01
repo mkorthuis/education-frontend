@@ -15,9 +15,10 @@ import pageReducer, {
   createSyncLocationWithPageMiddleware,
   selectDistrict,
   selectSchool,
-  selectCurrentPage,
+  selectTownWanted,
   selectCurrentPageId,
   updateCurrentPage,
+  askForTown,
   getPageType,
   PageType
 } from '@/store/slices/pageSlice';
@@ -26,9 +27,10 @@ import pageReducer, {
 export {
   selectDistrict,
   selectSchool,
-  selectCurrentPage,
+  selectTownWanted,
   selectCurrentPageId,
   updateCurrentPage,
+  askForTown,
   getPageType,
   PageType
 };

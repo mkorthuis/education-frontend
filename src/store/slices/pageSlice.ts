@@ -2,6 +2,8 @@ import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
 import { RootState } from '@/store/store';
 import { PAGE_REGISTRY, PageEntry } from '@/routes/pageRegistry';
 import { 
+  type District,
+  type School,
   fetchAllDistrictData,
   fetchAllSchoolData
 } from '@/store/slices/locationSlice';
@@ -35,6 +37,8 @@ export interface PageState {
     availablePages: PageInfo[];
   };
   currentPageId: string; // Just store the ID instead of the whole entry
+  /** Counts the clicks on a section tab before a town is picked, on the page that has a town to pick; 0 once one is */
+  townWanted: number;
 }
 
 // Helper function to replace path parameters
@@ -76,7 +80,8 @@ const initialState: PageState = {
     name: '',
     availablePages: []
   },
-  currentPageId: PAGE_REGISTRY.general.home.id
+  currentPageId: PAGE_REGISTRY.general.home.id,
+  townWanted: 0
 };
 
 // Create slice
@@ -100,6 +105,12 @@ export const pageSlice = createSlice({
     },
     setCurrentPage: (state, action: PayloadAction<{ pageId: string }>) => {
       state.currentPageId = action.payload.pageId;
+    },
+    askForTown: (state) => {
+      state.townWanted += 1;
+    },
+    townPicked: (state) => {
+      state.townWanted = 0;
     }
   }
 });
@@ -108,7 +119,9 @@ export const pageSlice = createSlice({
 export const { 
   setDistrict, 
   setSchool, 
-  setCurrentPage
+  setCurrentPage,
+  askForTown,
+  townPicked
 } = pageSlice.actions;
 
 // Helper function to convert a PageEntry to PageInfo with an entity ID
@@ -124,6 +137,18 @@ const pageEntryToPageInfo = (entry: PageEntry, entityId: number): PageInfo => {
   };
 };
 
+/** A district's pages, for its tabs: which it has depends on its schools */
+export const districtPages = (district: District, schools: School[]): PageInfo[] => {
+  // The registry's enabled and tooltip functions take the district with its schools
+  const withSchools = { ...district, schools };
+  return Object.values(PAGE_REGISTRY.district).map(entry => {
+    const pageInfo = pageEntryToPageInfo(entry, district.id);
+    if (typeof entry.enabled === 'function') pageInfo.enabled = entry.enabled(withSchools);
+    if (typeof entry.tooltip === 'function') pageInfo.tooltip = entry.tooltip(withSchools);
+    return pageInfo;
+  });
+};
+
 // Thunk to update district pages after all data is loaded
 export const updateDistrictPages = createAsyncThunk(
   'page/updateDistrictPages',
@@ -134,34 +159,11 @@ export const updateDistrictPages = createAsyncThunk(
     
     if (!currentDistrict) return;
     
-    // Create a complete district object with schools for enabled functions
-    const districtWithSchools = {
-      ...currentDistrict,
-      schools: currentSchools || []
-    };
-    
-    // Convert registry entries to page info objects
-    const districtPages: PageInfo[] = Object.values(PAGE_REGISTRY.district).map(entry => {
-      const pageInfo = pageEntryToPageInfo(entry, currentDistrict.id);
-      
-      // Handle conditional enabling, passing the enhanced district object
-      if (typeof entry.enabled === 'function') {
-        pageInfo.enabled = entry.enabled(districtWithSchools);
-      }
-      
-      // Handle conditional tooltips, passing the enhanced district object
-      if (typeof entry.tooltip === 'function') {
-        pageInfo.tooltip = entry.tooltip(districtWithSchools);
-      }
-      
-      return pageInfo;
-    });
-    
     // Update the district pages
     dispatch(setDistrict({
       id: currentDistrict.id,
       name: currentDistrict.name,
-      availablePages: districtPages
+      availablePages: districtPages(currentDistrict, currentSchools || [])
     }));
   }
 );
@@ -311,7 +313,7 @@ export const getPageType = (pageId: string): PageType => {
 // Selectors
 export const selectDistrict = (state: RootState) => state.page.district;
 export const selectSchool = (state: RootState) => state.page.school;
+export const selectTownWanted = (state: RootState) => state.page.townWanted;
 export const selectCurrentPageId = (state: RootState) => state.page.currentPageId;
-export const selectCurrentPage = (state: RootState) => getPageEntryById(state.page.currentPageId);
 
 export default pageSlice.reducer; 

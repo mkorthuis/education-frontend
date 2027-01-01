@@ -32,6 +32,9 @@ export interface StudentCountNote {
 
 const leavesOut = (state: string): StudentCountNote => ({ note: `Students attending ${state} schools not included in NH DOE's enrollment report` });
 
+/** The note as a sentence of its own: "Students attending Vermont schools aren't included in NH DOE's enrollment report." */
+export const countSentence = ({ note }: StudentCountNote): string => `${note.replace(' not included', " aren't included")}.`;
+
 const NOTES: Record<number, StudentCountNote> = {
   39: leavesOut('Vermont'), // Bath
   91: { ...leavesOut('Maine'), hideChange: true }, // Chatham

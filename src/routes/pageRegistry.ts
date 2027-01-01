@@ -26,6 +26,8 @@ export type PageEntry = {
    * serves its place's overview page at its address, and the app shows the page
    */
   prerender?: boolean;
+  /** A general page with a town to pick: it has the tabs of the town's district (see useTownLinks) */
+  townTabs?: boolean;
 };
 
 export type PageCategory = {
@@ -48,6 +50,7 @@ const Contact = lazy(() => import('@/pages/Contact'));
 const FAQ = lazy(() => import('@/pages/FAQ'));
 const About = lazy(() => import('@/pages/About'));
 const DataSources = lazy(() => import('@/pages/DataSources'));
+const PropertyTaxes = lazy(() => import('@/features/taxes/pages/PropertyTaxes'));
 // District components
 const AcademicAchievement = lazy(() => import('@/features/district/components/AcademicAchievement'));
 const Outcomes = lazy(() => import('@/features/district/components/Outcomes'));
@@ -120,6 +123,16 @@ export const PAGE_REGISTRY: PageRegistry = {
       displayName: 'Ask a Question',
       order: 5,
       enabled: true,
+    },
+    propertyTaxes: {
+      id: 'general.propertyTaxes',
+      component: PropertyTaxes,
+      urlPatterns: ['/property-taxes'],
+      displayName: 'How Your Property Taxes Fund Local Schools',
+      shortName: 'Property Taxes',
+      order: 5,
+      enabled: true,
+      townTabs: true,
     },
     datasources: {
       id: 'general.datasources',
@@ -678,7 +691,11 @@ export const extractIdsFromUrl = (url: string): { districtId?: number, schoolId?
 /** Whether a path is the home page */
 export const isHomePath = (pathname: string): boolean => pathname === '/' || pathname === '/home';
 
+/** Whether a path is a general page's with the tabs of the district of the town picked on it */
+export const hasTownTabs = (pathname: string): boolean =>
+  Object.values(PAGE_REGISTRY.general).some(page => page.townTabs && page.urlPatterns.some(pattern => matchPath(pattern, pathname)));
+
 /** Whether a path is one of the general pages (About, the lists, Ask and the like), which, like the
- * home page, have no secondary navigation bar */
+ * home page, have no secondary navigation bar (but for the one above) */
 export const isGeneralPath = (pathname: string): boolean =>
   Object.values(PAGE_REGISTRY.general).some(page => page.urlPatterns[0] !== '/' && page.urlPatterns.some(pattern => matchPath(pattern, pathname)));

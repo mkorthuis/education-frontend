@@ -8,18 +8,20 @@ import {
   styled,
   Tooltip
 } from '@mui/material';
-import { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useLocation, matchPath } from 'react-router-dom';
+import { forwardRef, useMemo } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { 
   selectSchool, 
   selectDistrict, 
-  selectCurrentPage,
   selectCurrentPageId,
+  askForTown,
   getPageType,
   PageType
 } from '@/store/store';
 import { PAGE_REGISTRY } from '@/routes/pageRegistry';
+import { APP_BAR, SECTION_TABS } from '../headerHeight';
+import { useTownLinks } from '../useSectionTabs';
 import { keepNames } from '@/components/ui/Untranslated';
 
 // Custom styled Tab for better appearance
@@ -31,6 +33,14 @@ const NavTab = styled(Tab)(({ theme }) => ({
     color: theme.palette.custom.secondaryNav.text,
   },
 }));
+
+/** A tab that needs a town first: it can be pressed, which asks for one, and says so on hover and focus */
+const WaitingTab = forwardRef<HTMLDivElement, React.ComponentProps<typeof Tab> & { tip: string }>(({ tip, ...props }, ref) => (
+  <Tooltip title={tip} describeChild arrow>
+    <NavTab ref={ref} {...props} sx={{ opacity: 0.6 }} />
+  </Tooltip>
+));
+WaitingTab.displayName = 'WaitingTab';
 
 // Define the type for navigation items
 type NavItem = {
@@ -50,14 +60,15 @@ const SecondaryNav = () => {
   const location = useLocation();
   const dispatch = useDispatch();
   const isMediumOrLarger = useMediaQuery(theme.breakpoints.up('md'));
-  const [value, setValue] = useState(0);
   
   // Get school and district data from pageReducer
   const school = useSelector(selectSchool);
   const district = useSelector(selectDistrict);
-  const currentPage = useSelector(selectCurrentPage);
   const currentPageId = useSelector(selectCurrentPageId);
   const pageType = getPageType(currentPageId);
+
+  // The property tax page has the tabs of the district of the town picked on it
+  const { here: townTabs, waiting, needsTown } = useTownLinks();
 
   // Get the current section from URL (e.g., "academic" from "/district/142/academic/")
   const currentSection = useMemo(() => {
@@ -75,6 +86,12 @@ const SecondaryNav = () => {
 
   // Determine which navigation items to use based on page type
   const navItems = useMemo(() => {
+    if (waiting) {
+      return Object.values(PAGE_REGISTRY.district).map(page => ({
+        label: page.shortName || page.displayName, path: '', enabled: true, tooltip: '', section: page.id
+      }));
+    }
+
     // If we're on a school page, show school navigation
     if (pageType === PageType.SCHOOL && school.id) {
       return school.availablePages
@@ -94,7 +111,7 @@ const SecondaryNav = () => {
     } 
     
     // If we're on a district page, show district navigation
-    if (pageType === PageType.DISTRICT && district.id) {
+    if ((townTabs || pageType === PageType.DISTRICT) && district.id) {
       return district.availablePages
         .map(page => {
           // Extract section from path (e.g., "academic" from "/district/123/academic")
@@ -126,7 +143,7 @@ const SecondaryNav = () => {
     
     // If no appropriate navigation, return empty array
     return [] as NavItem[];
-  }, [school, district, pageType]);
+  }, [school, district, pageType, townTabs, waiting]);
 
   // Calculate the active tab index based on the current section
   const activeTabIndex = useMemo(() => {
@@ -144,7 +161,10 @@ const SecondaryNav = () => {
   }, [navItems, currentSection]);
 
   const handleChange = (event: React.SyntheticEvent, newValue: number) => {
-    setValue(newValue);
+    if (waiting) {
+      dispatch(askForTown());
+      return;
+    }
     if (navItems.length > 0) {
       const navItem = navItems[newValue];
       
@@ -167,8 +187,8 @@ const SecondaryNav = () => {
       sx={{ 
         width: '100%',
         position: 'fixed',
-        top: 56, // Position below the main AppBar (fixed at 56px height)
-        height: 48,
+        top: APP_BAR,
+        height: SECTION_TABS,
         zIndex: theme.zIndex.appBar,
         bgcolor: 'transparent',
       }}
@@ -184,7 +204,8 @@ const SecondaryNav = () => {
         }}
       >
         <Tabs
-          value={activeTabIndex}
+          // The property tax page isn't one of its town's district's pages
+          value={townTabs ? false : activeTabIndex}
           onChange={handleChange}
           variant="scrollable"
           scrollButtons="auto"
@@ -207,7 +228,9 @@ const SecondaryNav = () => {
           }}
         >
           {navItems.map((item, index) => (
-            item.tooltip ? (
+            waiting ? (
+              <WaitingTab key={`waiting-${index}`} label={keepNames(item.label)} tip={needsTown ? 'Pick a town first' : ''} />
+            ) : item.tooltip ? (
               <Tooltip key={`nav-${index}-${item.label}`} title={item.tooltip} arrow>
                 <span>
                   <NavTab 

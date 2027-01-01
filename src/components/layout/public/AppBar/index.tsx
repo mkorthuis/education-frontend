@@ -8,6 +8,7 @@ import MainMenu from '../Navigation/MainMenu';
 import SecondaryNav from './SecondaryNav';
 import { isHomePath } from '@/routes/pageRegistry';
 import PlaceSearch from '@/features/search/PlaceSearch';
+import { APP_BAR } from '../headerHeight';
 import { useHasSectionTabs } from '../useSectionTabs';
 
 /**
@@ -44,7 +45,7 @@ const AppBar: React.FC = () => {
           bar doesn't shift sideways when the scrollbar disappears */}
       <Box className="mui-fixed" sx={{ 
         width: '100%', 
-        height: 56, 
+        height: APP_BAR, 
         position: 'fixed',
         top: 0,
         zIndex: theme.zIndex.appBar + 50,
@@ -130,7 +131,7 @@ const AppBar: React.FC = () => {
           backgroundColor: theme.palette.primary.main,
           color: theme.palette.primary.contrastText,
           position: 'fixed',
-          top: '56px',
+          top: APP_BAR,
           zIndex: theme.zIndex.appBar - 1,
         }}>
           <PlaceSearch id="mobile-place-search" compact autoFocus onSelect={() => setShowMobileSearch(false)} />
