@@ -8,7 +8,7 @@ import { enrollmentApi } from '@/services/api/endpoints/enrollments';
 import { financeApi } from '@/services/api/endpoints/finances';
 import { locationApi } from '@/services/api/endpoints/locations';
 import PropertyTaxes from '../pages/PropertyTaxes';
-import { addedProperty, billHistory, bothAlike, combinedSpending, generalFund, generalFundShares, roundToTotal, schoolDollars, spendingSections, stateTaxAverage, taxBill, taxDistricts, schoolTaxesRaised, TownTaxYear, typicalAssessed, villageTaxes, withNewestRates } from '../utils/taxDollars';
+import { addedProperty, bothAlike, combinedSpending, earlierBill, generalFund, roundToTotal, schoolDollars, sharesOf, spendingSections, stateTaxAverage, taxBill, taxDistricts, schoolTaxesRaised, TownTaxYear, typicalAssessed, villageTaxes, withNewestRates } from '../utils/taxDollars';
 import { NoteFacts, spendingNotes, tuitionTip } from '../utils/spendingNotes';
 import { schoolTaxReason, schoolTaxStory, change, compactDollars, otherMoney, schoolStory } from '../utils/tenYears';
 
@@ -48,17 +48,17 @@ describe('Tax dollars', () => {
   });
 
   it("counts what a district spends from its general fund, not grants or money moved between its funds", () => {
-    const shares = generalFundShares(report(2026, { 1: 60, 2: 20, 3: 15, 4: 500, 5: 300, 6: 5 }), TYPES as any)!;
+    const shares = sharesOf(generalFund(report(2026, { 1: 60, 2: 20, 3: 15, 4: 500, 5: 300, 6: 5 }), TYPES as any));
     expect(shares).toEqual({ teaching: 0.6, special: 0.2, buildings: 0.15, other: 0.05 });
-    expect(generalFundShares(report(2026, { 4: 500 }), TYPES as any)).toBeNull();
+    expect(sharesOf(generalFund(report(2026, { 4: 500 }), TYPES as any))).toBeNull();
   });
 
   it('gives staff benefits their own line where a district reports them as a central cost, from the year it began', () => {
-    const conway = (year: number) => generalFundShares({ doe_form: { year, district_id: 113 }, expenditures: [{ entry_type_id: 1, value: 80 }, { entry_type_id: 7, value: 20 }] }, TYPES as any)!;
+    const conway = (year: number) => sharesOf(generalFund({ doe_form: { year, district_id: 113 }, expenditures: [{ entry_type_id: 1, value: 80 }, { entry_type_id: 7, value: 20 }] }, TYPES as any))!;
     expect(conway(2026)).toEqual({ teaching: 0.8, benefits: 0.2 });
     expect(conway(2023)).toEqual({ teaching: 0.8, district: 0.2 });
     // Not $0 for the state, whose districts count them in the other lines
-    const rows = schoolDollars(1000, [{ share: 1, spending: conway(2026) }], { dollars: 1000, spending: { teaching: 0.9, district: 0.1 } });
+    const rows = schoolDollars(1000, conway(2026), { dollars: 1000, spending: { teaching: 0.9, district: 0.1 } });
     expect(rows.map(row => [row.label, row.dollars, row.compareDollars])).toEqual([['Teaching', 800, 900], ['Staff Benefits', 200, null], ['District Offices and Technology', 0, 100]]);
   });
 
@@ -69,7 +69,7 @@ describe('Tax dollars', () => {
     expect(state.schools).toBeCloseTo((100 * (0.25 * 0.8 * 8.23 + 0.75 * 10)) / 17.308, 6);
     expect(state.valuePerStudent).toBe(2e6);
     expect(state.schools + state.town + state.county).toBeCloseTo(100, 6);
-    const rows = schoolDollars(1000, [{ share: 1, spending: { teaching: 0.7, buildings: 0.3 } }], { dollars: 1000, spending: { teaching: 0.6, buildings: 0.2, buses: 0.195, other: 0.005 } });
+    const rows = schoolDollars(1000, { teaching: 0.7, buildings: 0.3 }, { dollars: 1000, spending: { teaching: 0.6, buildings: 0.2, buses: 0.195, other: 0.005 } });
     // Buses and the rest, which the town's district has none of, so both sides add up
     expect(rows.map(row => [row.label, row.dollars, row.compareDollars])).toEqual([['Teaching', 700, 600], ['Buildings', 300, 200], ['Buses', 0, 195], ['Other', 0, 5]]);
   });
@@ -77,11 +77,11 @@ describe('Tax dollars', () => {
   it("puts next year's rates on the towns that have them, moving the assessment ratio where a town revalued", () => {
     const year = (tax_year: number, town_id: number, value: number) => taxYear({ town_id, tax_year, dra: { ...CONWAY_2015, assessed_valuation: value } });
     const [conway, berlin, penacook] = withNewestRates([TOWN, OTHER_TOWN, PART], 2025, [year(2025, 113, 2000e6), year(2026, 113, 2500e6), year(2025, 1, 1000e6), year(2026, 1, 1020e6)]);
-    expect([conway.tax_year, conway.total_rate, conway.revalued, conway.equalization_ratio]).toEqual([2026, 18, true, 100]);
-    expect([berlin.tax_year, berlin.revalued, berlin.equalization_ratio]).toEqual([2026, false, 100]);
+    expect([conway.tax_year, conway.total_rate, conway.equalization_ratio]).toEqual([2026, 18, 100]);
+    expect([berlin.tax_year, berlin.equalization_ratio]).toEqual([2026, 100]);
     // New building counts as more property for each student; a revaluation doesn't
     expect([conway.equalized_valuation, berlin.equalized_valuation]).toEqual([4000e6, 1020e6]);
-    expect(penacook).toEqual({ ...PART, tax_year: 2025, revalued: false });
+    expect(penacook).toEqual({ ...PART, tax_year: 2025 });
   });
 
   it("figures a typical home's newest assessed value from the survey's middle year, through the revaluations since", () => {
@@ -112,23 +112,24 @@ describe('Tax dollars', () => {
 
   it('puts spending in sections, named for what they hold, comparing only like with like', () => {
     const town = { teaching: 0.5, special: 0.1, buildings: 0.2, benefits: 0.15, loans: 0.05 };
-    const rows = schoolDollars(1000, [{ share: 1, spending: town }], { dollars: 1000, spending: { teaching: 0.7, buildings: 0.1, buses: 0.1, loans: 0.1 } });
+    const rows = schoolDollars(1000, town, { dollars: 1000, spending: { teaching: 0.7, buildings: 0.1, buses: 0.1, loans: 0.1 } });
     expect(spendingSections(rows).map(section => [section.title, section.dollars, section.compareDollars, section.compareExact === null])).toEqual([
       ['Students and Teaching', 600, 700, false], ['Buildings and Buses', 200, 200, false], ['Benefits and Loans', 200, 100, true],
     ]);
-    expect(spendingSections(schoolDollars(1000, [{ share: 1, spending: { teaching: 0.9, loans: 0.1 } }])).map(section => section.title)).toEqual(['Students and Teaching', 'Loans']);
+    expect(spendingSections(schoolDollars(1000, { teaching: 0.9, loans: 0.1 })).map(section => section.title)).toEqual(['Students and Teaching', 'Loans']);
   });
 
   it('follows one home back through revaluations, but not through ordinary growth in the town', () => {
     const year = (tax_year: number, value: number | null, dra = {}) => taxYear({ tax_year, dra: { ...CONWAY, ...dra, assessed_valuation: value } });
-    const history = billHistory([
+    const years = [
       year(2026, 9000e6), year(2025, 2000e6), year(2024, 1960e6), year(2023, 980e6, { municipal_rate: 5 }), taxYear({ tax_year: 2022, dra: null }), year(2021, 970e6), year(2020, null), year(2019, 960e6),
-    ], 2025, 400000);
-    // Up 2% in 2025, new building; doubled in 2024, a revaluation; nothing after the page's year, without rates, or before a year with no
-    // town value to follow the home through
-    expect(history.map(row => [row.year, row.town])).toEqual([[2021, 500], [2023, 1000], [2024, 1000], [2025, 1000]]);
-    expect(history[history.length - 1]).toEqual({ year: 2025, assessed: 400000, ...taxBill(CONWAY, 400000) });
-    expect(history[0].assessed).toBe(200000);
+    ];
+    const then = (since: number) => earlierBill(years, 2025, 400000, since);
+    expect(then(2025)).toEqual({ assessed: 400000, ...taxBill(CONWAY, 400000) });
+    // Up 2% in 2025, new building; doubled in 2024, a revaluation
+    expect([2024, 2023, 2021].map(since => [then(since)?.assessed, then(since)?.town])).toEqual([[400000, 1000], [200000, 1000], [200000, 500]]);
+    // Not a year without rates, nor one past a year with no town value to follow the home through
+    expect([then(2022), then(2020), then(2019)]).toEqual([null, null, null]);
   });
 
   it('divides school taxes between a town\'s own district and its cooperative', () => {
@@ -140,7 +141,7 @@ describe('Tax dollars', () => {
     // A town wholly in a cooperative, which the tax data lists only as one (Randolph)
     const randolph = taxYear({ district_id: null, district_name: null, doe: { cooperative_district_id: 203, cooperative_district_name: 'Gorham Randolph Shelburne Cooperative', local_education_tax: 1000, cooperative_shares: [] } });
     expect(taxDistricts(randolph)).toEqual([{ district_id: 203, name: 'Gorham Randolph Shelburne Cooperative', share: 1 }]);
-    const rows = schoolDollars(1000, [{ share: 0.4, spending: { teaching: 1 } }, { share: 0.6, spending: { teaching: 0.5, buildings: 0.5 } }]);
+    const rows = schoolDollars(1000, combinedSpending([{ share: 0.4, spending: { teaching: 1 } }, { share: 0.6, spending: { teaching: 0.5, buildings: 0.5 } }]));
     expect(rows.map(row => [row.label, row.dollars])).toEqual([['Teaching', 700], ['Buildings', 300]]);
     expect(combinedSpending([{ share: 0.5, spending: { teaching: 1 } }, { share: 0.5, spending: { teaching: 0.5, buildings: 0.5 } }])).toEqual({ teaching: 0.75, buildings: 0.25 });
   });
@@ -280,7 +281,7 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     // No statewide totals yet for the year asked first
     vi.spyOn(financeApi, 'getStateExpenditure').mockResolvedValueOnce([]).mockResolvedValue([{ entry_type_id: 1, value: 50 }, { entry_type_id: 2, value: 30 }, { entry_type_id: 3, value: 20 }]);
     vi.spyOn(financeApi, 'getFinanceData').mockImplementation(async ({ year }: any) => [year === '2016' ? report(2016, { 1: 50, 2: 25, 3: 25 }) : report(2026, { 1: 60, 2: 25, 3: 15 })]);
-    vi.spyOn(enrollmentApi, 'getTownEnrollment').mockImplementation(async ({ year }: any) => (year === 2016 ? [{ enrollment: 700 }, { enrollment: 622 }] : [{ enrollment: 1022 }]));
+    vi.spyOn(enrollmentApi, 'getTownEnrollment').mockResolvedValue([{ year: 2016, enrollment: 700 }, { year: 2016, enrollment: 622 }, { year: 2026, enrollment: 1022 }]);
     vi.spyOn(financeApi, 'getPerPupilExpendituresForDistrict').mockResolvedValue([{ year: 2025, total: 26469 }, { year: 2016, total: 15527 }]);
     vi.spyOn(financeApi, 'getPerPupilExpendituresForState').mockResolvedValue([]);
     vi.spyOn(financeApi, 'getFormCostPerPupilForDistrict').mockResolvedValue([{ year: 2026, total: 28329.77, adm_total: 1319.31 }]);

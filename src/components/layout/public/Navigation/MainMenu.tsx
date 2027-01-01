@@ -24,6 +24,7 @@ import {
 } from '@/store/store';
 import { useNavigate, useLocation, matchPath } from 'react-router-dom';
 import { PAGE_REGISTRY } from '@/routes/pageRegistry';
+import { APP_BAR, SECTION_TABS } from '../headerHeight';
 import { useTownLinks } from '../useSectionTabs';
 
 // State section pages after the overview, but the state share page, in menu order
@@ -62,9 +63,7 @@ const MainMenu: React.FC<MainMenuProps> = ({ open, onClose, anchorEl, hasSeconda
   const pageType = getPageType(currentPageId);
   
   // Calculate the top position based on whether secondary nav is present
-  const secondaryNavHeight = 48; // Height of the secondary nav in pixels
-  const appBarHeight = 56; // Fixed app bar height
-  const topPosition = hasSecondaryNav ? appBarHeight + secondaryNavHeight : appBarHeight;
+  const topPosition = hasSecondaryNav ? APP_BAR + SECTION_TABS : APP_BAR;
   
   // Update menu position when anchor element changes or window resizes
   useEffect(() => {

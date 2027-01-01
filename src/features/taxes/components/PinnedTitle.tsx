@@ -1,9 +1,10 @@
 import React from 'react';
 import { Typography } from '@mui/material';
+import { APP_BAR, SECTION_TABS } from '@/components/layout/public/headerHeight';
 import { color, type } from '@/theme/tokens';
 
-// What the titles stop under: the site's fixed header, with the section tabs' 48px below it where there's room for them
-export const HEADER = { xs: 56, md: 104 };
+// What the titles stop under: the site's fixed header, with the section tabs below it where there's room for them
+export const HEADER = { xs: APP_BAR, md: APP_BAR + SECTION_TABS };
 // A title's height on a wide screen: a 42px line with 8px above and below, and its rule
 export const TITLE = 59;
 

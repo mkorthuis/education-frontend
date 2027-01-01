@@ -8,7 +8,7 @@ import {
   styled,
   Tooltip
 } from '@mui/material';
-import { forwardRef, useState, useMemo } from 'react';
+import { forwardRef, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { 
@@ -20,6 +20,7 @@ import {
   PageType
 } from '@/store/store';
 import { PAGE_REGISTRY } from '@/routes/pageRegistry';
+import { APP_BAR, SECTION_TABS } from '../headerHeight';
 import { useTownLinks } from '../useSectionTabs';
 import { keepNames } from '@/components/ui/Untranslated';
 
@@ -59,7 +60,6 @@ const SecondaryNav = () => {
   const location = useLocation();
   const dispatch = useDispatch();
   const isMediumOrLarger = useMediaQuery(theme.breakpoints.up('md'));
-  const [value, setValue] = useState(0);
   
   // Get school and district data from pageReducer
   const school = useSelector(selectSchool);
@@ -165,7 +165,6 @@ const SecondaryNav = () => {
       dispatch(askForTown());
       return;
     }
-    setValue(newValue);
     if (navItems.length > 0) {
       const navItem = navItems[newValue];
       
@@ -188,8 +187,8 @@ const SecondaryNav = () => {
       sx={{ 
         width: '100%',
         position: 'fixed',
-        top: 56, // Position below the main AppBar (fixed at 56px height)
-        height: 48,
+        top: APP_BAR,
+        height: SECTION_TABS,
         zIndex: theme.zIndex.appBar,
         bgcolor: 'transparent',
       }}

@@ -26,6 +26,8 @@ export type PageEntry = {
    * serves its place's overview page at its address, and the app shows the page
    */
   prerender?: boolean;
+  /** A general page with a town to pick: it has the tabs of the town's district (see useTownLinks) */
+  townTabs?: boolean;
 };
 
 export type PageCategory = {
@@ -130,6 +132,7 @@ export const PAGE_REGISTRY: PageRegistry = {
       shortName: 'Property Taxes',
       order: 5,
       enabled: true,
+      townTabs: true,
     },
     datasources: {
       id: 'general.datasources',
@@ -688,8 +691,9 @@ export const extractIdsFromUrl = (url: string): { districtId?: number, schoolId?
 /** Whether a path is the home page */
 export const isHomePath = (pathname: string): boolean => pathname === '/' || pathname === '/home';
 
-/** Whether a path is the property tax page: a general page, but with the tabs of the district of the town picked on it */
-export const hasTownTabs = (pathname: string): boolean => matchPath(PAGE_REGISTRY.general.propertyTaxes.urlPatterns[0], pathname) !== null;
+/** Whether a path is a general page's with the tabs of the district of the town picked on it */
+export const hasTownTabs = (pathname: string): boolean =>
+  Object.values(PAGE_REGISTRY.general).some(page => page.townTabs && page.urlPatterns.some(pattern => matchPath(pattern, pathname)));
 
 /** Whether a path is one of the general pages (About, the lists, Ask and the like), which, like the
  * home page, have no secondary navigation bar (but for the one above) */

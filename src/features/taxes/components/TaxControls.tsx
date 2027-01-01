@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Autocomplete, Box, InputAdornment, TextField } from '@mui/material';
+import { Autocomplete, Box, TextField } from '@mui/material';
 import { color, radius } from '@/theme/tokens';
-import { formatAmount, parseAmount } from '@/features/state/components/share/ShareControls';
+import { AmountField } from '@/features/state/components/share/ShareControls';
 import { ShareTown } from '@/features/state/utils/stateShareModel';
 import { DatedTown } from '../utils/taxDollars';
 
@@ -35,16 +35,7 @@ const TaxControls: React.FC<TaxControlsProps> = ({ towns, town, onTown, homeValu
         renderOption={(props, option) => <li {...props} key={option.town_id}>{option.name}</li>}
         renderInput={params => <TextField {...params} label="Town" placeholder="Type a town or city" size="small" inputRef={townField} error={townWanted > 0} helperText={townWanted > 0 ? "Pick a town first to open its school district's pages." : undefined} />}
       />
-      <TextField
-        label="Home Value (Assessed)"
-        value={homeValue}
-        onChange={event => onHomeValue(formatAmount(parseAmount(event.target.value)))}
-        disabled={!town}
-        size="small"
-        fullWidth
-        inputProps={{ inputMode: 'numeric' }}
-        InputProps={{ startAdornment: <InputAdornment position="start">$</InputAdornment> }}
-      />
+      <AmountField label="Home Value (Assessed)" value={homeValue} onChange={onHomeValue} disabled={!town} />
     </Box>
   );
 };

@@ -7,23 +7,23 @@ import { SchoolDollar, SpendingSection, spendingSections } from '../utils/taxDol
 import { TAX_COLORS } from '../utils/taxColors';
 import { change } from '../utils/tenYears';
 import Change from './Change';
-import Tip from './Tip';
+import Tip from '@/components/ui/Tip';
 
 /** What the schools' part of the bill is set beside: the earlier year's, or the state average's */
-export interface SpendingCompare {
+interface SpendingCompare {
   title: string;
   subtitle: React.ReactNode;
-  /** The column headings: this home's, and the other side's, shorter on phones */
+  /** The column headings: this home's, and the other side's */
   own: string;
   other: string;
-  otherOnPhones?: string;
   /** Which comes first. An earlier year does, and a change is counted from it; a state average comes second. */
   otherFirst: boolean;
   changeLabel: string;
-  changeOnPhones?: string;
   total: { other: number; tip?: string };
-  /** Said of a kind of spending's name; the main list has said what each covers */
-  tips?: Record<string, string>;
+  /** Why staff benefits aren't on both sides */
+  benefitsTip: string;
+  /** The kinds that say what they cover here: the main list may not have them, and has said it of the rest */
+  explained: string[];
 }
 
 interface SpendingListProps {
@@ -73,10 +73,11 @@ const SpendingList: React.FC<SpendingListProps> = ({ rows, total, compare, wide 
       <Typography sx={{ fontSize: '0.875rem', lineHeight: '20px', color: 'text.secondary', mb: wide ? 0 : 1 }}>{compare.subtitle}</Typography>
     </>
   );
-  const tipFor = (row: SchoolDollar) => (compare ? compare.tips?.[row.key] : row.tip);
-  // This home's figure and the other side's, in the comparison's order
-  const pair = <T,>(own: T, other: T): T[] => (compare?.otherFirst ? [other, own] : [own, other]);
+  const tipFor = (row: SchoolDollar) => (!compare || compare.explained.includes(row.key) ? row.tip : row.key === 'benefits' ? compare.benefitsTip : undefined);
+  // This home's figure and the other side's, in the comparison's order; without one, this home's alone
+  const pair = <T,>(own: T, other: T): T[] => (!compare ? [own] : compare.otherFirst ? [other, own] : [own, other]);
   const isOwn = (index: number) => !compare || (index === 0) !== compare.otherFirst;
+  const sideSx = (index: number) => ({ fontWeight: isOwn(index) ? 600 : 400, color: isOwn(index) ? 'inherit' : 'text.secondary' });
 
   if (!wide) {
     const columns = compare ? 'minmax(0, 1fr) 50px 52px 52px' : 'minmax(0, 1fr) 72px';
@@ -86,22 +87,21 @@ const SpendingList: React.FC<SpendingListProps> = ({ rows, total, compare, wide 
         {heading}
         {compare && (
           <Box aria-hidden sx={{ ...grid, pb: 0.5, borderBottom: line, textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 600 }}>
-            {/* The first figure's heading can be wider than its column (a town's name) */}
-            <Box component="span" sx={{ gridColumn: '1 / 3', fontWeight: isOwn(0) ? 600 : 400, color: isOwn(0) ? 'inherit' : 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              <Swatch other={!isOwn(0)} />{pair(compare.own, compare.otherOnPhones ?? compare.other)[0]}
-            </Box>
-            <Box component="span" sx={{ fontWeight: isOwn(1) ? 600 : 400, color: isOwn(1) ? 'inherit' : 'text.secondary' }}>
-              <Swatch other={!isOwn(1)} />{pair(compare.own, compare.otherOnPhones ?? compare.other)[1]}
-            </Box>
-            <span>{compare.changeOnPhones ?? compare.changeLabel}</span>
+            {pair(compare.own, compare.other).map((label, index) => (
+              // The first figure's heading can be wider than its column (a town's name)
+              <Box component="span" key={label} sx={{ ...sideSx(index), ...(index === 0 && { gridColumn: '1 / 3', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>
+                <Swatch other={!isOwn(index)} />{label}
+              </Box>
+            ))}
+            <span>{compare.changeLabel}</span>
           </Box>
         )}
         <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
           {rows.map(row => (
             <Box component="li" key={row.key} sx={{ ...grid, py: 0.75 }}>
               <span><Tip tip={tipFor(row)}>{row.short ?? row.label}</Tip></span>
-              {(compare ? pair<number | null>(row.dollars, row.compareDollars) : [row.dollars]).map((dollars, index) => (
-                <Box component="span" key={index} sx={{ textAlign: 'right', fontWeight: isOwn(index) ? 600 : 400, color: isOwn(index) ? 'inherit' : 'text.secondary' }}>
+              {pair<number | null>(row.dollars, row.compareDollars).map((dollars, index) => (
+                <Box component="span" key={index} sx={{ textAlign: 'right', ...sideSx(index) }}>
                   {dollars === null ? '–' : amount(dollars, isOwn(index) ? row.percent : 0)}
                 </Box>
               ))}
@@ -111,8 +111,8 @@ const SpendingList: React.FC<SpendingListProps> = ({ rows, total, compare, wide 
           ))}
           <Box component="li" sx={{ ...grid, mt: 0.75, pt: 1.25, borderTop: line, fontWeight: 600 }}>
             <span><Tip tip={compare?.total.tip}>Total</Tip></span>
-            {(compare ? pair(total, compare.total.other) : [total]).map((dollars, index) => (
-              <Box component="span" key={index} sx={{ textAlign: 'right', fontWeight: isOwn(index) ? 600 : 400, color: isOwn(index) ? 'inherit' : 'text.secondary' }}>{formatDollars(dollars)}</Box>
+            {pair(total, compare?.total.other ?? 0).map((dollars, index) => (
+              <Box component="span" key={index} sx={{ textAlign: 'right', ...sideSx(index) }}>{formatDollars(dollars)}</Box>
             ))}
             {compare && <Box component="span" sx={{ textAlign: 'right' }}><Change by={difference(total, compare.total.other)} /></Box>}
           </Box>
@@ -161,8 +161,8 @@ const SpendingList: React.FC<SpendingListProps> = ({ rows, total, compare, wide 
                 <Box component="td" aria-hidden={folds || undefined} sx={{ p: 0, pl: 2, ...cell, fontWeight: 600 }}>
                   {folds ? <Bars row={section} most={most} compare={compare} height={8} /> : `${Math.round((100 * section.dollars) / total)}%`}
                 </Box>
-                {(compare ? pair(section.dollars, section.compareDollars ?? 0) : [section.dollars]).map((dollars, index) => (
-                  <Box component="td" key={index} sx={{ ...right, ...cell, fontWeight: isOwn(index) ? 600 : 400, color: isOwn(index) ? 'inherit' : 'text.secondary' }}>{formatDollars(dollars)}</Box>
+                {pair(section.dollars, section.compareDollars ?? 0).map((dollars, index) => (
+                  <Box component="td" key={index} sx={{ ...right, ...cell, ...sideSx(index) }}>{formatDollars(dollars)}</Box>
                 ))}
                 {compare && <Box component="td" sx={{ ...right, ...cell, fontWeight: 600 }}><Change by={difference(section.exact, section.compareExact)} /></Box>}
               </Box>
@@ -172,7 +172,7 @@ const SpendingList: React.FC<SpendingListProps> = ({ rows, total, compare, wide 
                   <tr key={row.key}>
                     <Box component="th" scope="row" sx={{ p: 0, ...space, ...indent, textAlign: 'left', fontWeight: 400 }}><Tip tip={tipFor(row)}>{row.label}</Tip></Box>
                     <Box component="td" aria-hidden sx={{ p: 0, pl: 2, ...space }}><Bars row={row} most={most} compare={compare} height={8} /></Box>
-                    {(compare ? pair<number | null>(row.dollars, row.compareDollars) : [row.dollars]).map((dollars, side) => (
+                    {pair<number | null>(row.dollars, row.compareDollars).map((dollars, side) => (
                       <Box component="td" key={side} sx={{ ...right, ...space, color: compare && isOwn(side) ? 'inherit' : 'text.secondary' }}>{dollars === null ? '–' : amount(dollars, isOwn(side) ? row.percent : 0)}</Box>
                     ))}
                     {compare && <Box component="td" sx={{ ...right, ...space }}><Change by={difference(row.exact, row.compareExact)} /></Box>}
@@ -187,8 +187,8 @@ const SpendingList: React.FC<SpendingListProps> = ({ rows, total, compare, wide 
             {['Total', null].map((label, index) => (
               <Box component={label ? 'th' : 'td'} scope={label ? 'row' : undefined} key={index} sx={{ p: 0, pt: 1.25, borderTop: line, textAlign: 'left', fontWeight: 600, ...(label && indent) }}>{label && <Tip tip={compare?.total.tip}>{label}</Tip>}</Box>
             ))}
-            {(compare ? pair(total, compare.total.other) : [total]).map((dollars, index) => (
-              <Box component="td" key={index} sx={{ ...right, pt: 1.25, borderTop: line, fontWeight: isOwn(index) ? 600 : 400, color: isOwn(index) ? 'inherit' : 'text.secondary' }}>{formatDollars(dollars)}</Box>
+            {pair(total, compare?.total.other ?? 0).map((dollars, index) => (
+              <Box component="td" key={index} sx={{ ...right, pt: 1.25, borderTop: line, ...sideSx(index) }}>{formatDollars(dollars)}</Box>
             ))}
             {compare && <Box component="td" sx={{ ...right, pt: 1.25, borderTop: line, fontWeight: 600 }}><Change by={difference(total, compare.total.other)} /></Box>}
           </tr>

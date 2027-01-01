@@ -2,6 +2,7 @@ import { Box, Container } from "@mui/material";
 import { Outlet } from "react-router-dom";
 import Footer from "./Footer/index";
 import BackToDistrict from "./BackToDistrict";
+import { APP_BAR, SECTION_TABS } from "./headerHeight";
 import { useHasSectionTabs } from "./useSectionTabs";
 
 interface MainLayoutProps {
@@ -16,7 +17,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   const needsSecondaryNav = useHasSectionTabs();
   
   // Calculate padding based on whether secondary nav is needed
-  const topPadding = needsSecondaryNav ? 104 : 56; // 56px AppBar + 48px SecondaryNav if needed
+  const topPadding = needsSecondaryNav ? APP_BAR + SECTION_TABS : APP_BAR;
   
   return (
     <Box
@@ -27,10 +28,10 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       }}
     >
       {/* Spacing for fixed AppBar */}
-      <Box sx={{ height: 56 }} />
+      <Box sx={{ height: APP_BAR }} />
       
       {/* Extra spacing for SecondaryNav on desktop (only if needed) */}
-      {needsSecondaryNav && <Box sx={{ height: 48 }} />}
+      {needsSecondaryNav && <Box sx={{ height: SECTION_TABS }} />}
       
       {/* Page Content */}
       <Container 

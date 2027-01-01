@@ -71,7 +71,7 @@ const Term: React.FC<{ term: string; explanation: string }> = ({ term, explanati
 };
 
 /** A dollar amount, shown with commas as it's typed */
-const AmountField: React.FC<{ label: string; value: string; onChange: (value: string) => void; disabled?: boolean }> = ({ label, value, onChange, disabled }) => (
+export const AmountField: React.FC<{ label: string; value: string; onChange: (value: string) => void; disabled?: boolean }> = ({ label, value, onChange, disabled }) => (
   <TextField
     label={label}
     value={value}

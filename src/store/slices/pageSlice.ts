@@ -315,6 +315,5 @@ export const selectDistrict = (state: RootState) => state.page.district;
 export const selectSchool = (state: RootState) => state.page.school;
 export const selectTownWanted = (state: RootState) => state.page.townWanted;
 export const selectCurrentPageId = (state: RootState) => state.page.currentPageId;
-export const selectCurrentPage = (state: RootState) => getPageEntryById(state.page.currentPageId);
 
 export default pageSlice.reducer; 

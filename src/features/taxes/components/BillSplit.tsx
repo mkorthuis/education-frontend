@@ -4,7 +4,7 @@ import { radius } from '@/theme/tokens';
 import { formatDollars } from '@/features/state/utils/stateMetrics';
 import { StateTaxAverage, TaxBill } from '../utils/taxDollars';
 import { TAX_COLORS } from '../utils/taxColors';
-import Tip from './Tip';
+import Tip from '@/components/ui/Tip';
 
 const Square: React.FC<{ fill: string }> = ({ fill }) => (
   <Box component="span" aria-hidden sx={{ flex: 'none', width: 12, height: 12, borderRadius: '2px', backgroundColor: fill }} />

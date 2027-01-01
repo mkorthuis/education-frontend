@@ -1,3 +1,4 @@
+import { listNames } from '@/features/district/utils/labels';
 import { calculateInflationAdjustedAmount } from '@/utils/calculations';
 
 // What changed in ten years, in numbers and in a few plain sentences that hold for any town: its bill can be up or
@@ -26,7 +27,7 @@ const FLAT_BILL = 0.01;
 export const compactDollars = (dollars: number): string =>
   (Math.abs(dollars) >= 999500 ? `$${(dollars / 1e6).toFixed(1)}M` : `$${Math.round(dollars / 1000)}K`);
 
-export interface SchoolStory {
+interface SchoolStory {
   town: string;
   /** Ten years before, as the page labels it: "15/16" */
   since: string;
@@ -62,7 +63,7 @@ export const schoolStory = ({ town, since, students, cost, taxShare, aid }: Scho
   return sentences.join(' ');
 };
 
-export interface SchoolTaxStory {
+interface SchoolTaxStory {
   town: string;
   /** The earlier bill's tax year */
   since: number;
@@ -99,7 +100,7 @@ export const schoolTaxStory = ({ town, since, taxes, raised, added, schoolsRelyM
 };
 
 /** A district's money from neither taxes nor the state and federal governments, in dollars */
-export interface OtherMoney {
+interface OtherMoney {
   other: number;
   tuition: number;
   tuition_from_districts: number;
@@ -124,10 +125,7 @@ export const otherMoney = (money: OtherMoney, district: string): string => {
     .map(({ name, dollars }) => ({ name, share: Math.round((100 * dollars) / money.other) }))
     .filter(part => part.share >= 5)
     .sort((a, b) => b.share - a.share);
-  const list = (some: typeof parts) => {
-    const said = some.map(part => `${part.name} (${part.share}%)`);
-    return said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}` : said.join('');
-  };
+  const list = (some: typeof parts) => listNames(some.map(part => `${part.name} (${part.share}%)`));
   if (!parts.length) return 'Fees, rent, refunds and other small sources.';
   if (parts[0].share > 50) return `Mostly ${list(parts.slice(0, 1))}.${parts.length > 1 ? ` The rest includes ${list(parts.slice(1))}.` : ''}`;
   return `Includes ${list(parts)}.`;

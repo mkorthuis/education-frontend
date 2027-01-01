@@ -1,7 +1,8 @@
 import React from 'react';
 import {
-  Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography, useMediaQuery, useTheme,
+  Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
+import Tip from '@/components/ui/Tip';
 import { color, radius } from '@/theme/tokens';
 import {
   groupShares, rentChange, ShareAssumptions, SMALL_REVENUE, SourceResult, StatewideResult, TownResult,
@@ -61,11 +62,7 @@ const Heading: React.FC<{ id: string; children: React.ReactNode }> = ({ id, chil
 /** A label that explains itself on hover, keyboard focus or tap */
 export const Explained: React.FC<{ label: string; tip?: string; strong?: boolean }> = ({ label, tip, strong }) => (
   <Typography variant="body2" sx={{ fontWeight: strong ? 600 : 400 }}>
-    {tip ? (
-      <Tooltip title={<Typography variant="body2" sx={{ p: 0.5 }}>{tip}</Typography>} arrow enterTouchDelay={0} leaveTouchDelay={6000} slotProps={{ tooltip: { sx: { maxWidth: 340 } } }}>
-        <Box component="span" tabIndex={0} sx={{ borderBottom: `1px dotted ${color.textMuted}`, cursor: 'help' }}>{label}</Box>
-      </Tooltip>
-    ) : label}
+    <Tip tip={tip}>{label}</Tip>
   </Typography>
 );
 

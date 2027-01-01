@@ -10,8 +10,6 @@ export const STATE_NAME = 'New Hampshire';
 interface StatePageProps {
   /** The page's title; a node for a page with a shorter title on phones */
   displayName: React.ReactNode;
-  /** The page shows its title itself, among its children */
-  ownTitle?: boolean;
   /** Shown after the title ("for New Hampshire"); the overview's title already says it */
   entityName?: string;
   status: PageLoadStatus;
@@ -35,7 +33,6 @@ interface StatePageProps {
 /** Title, intro, key figures and loading/error handling shared by every State page. */
 const StatePage: React.FC<StatePageProps> = ({
   displayName,
-  ownTitle = false,
   entityName = STATE_NAME,
   status,
   onRetry,
@@ -54,17 +51,15 @@ const StatePage: React.FC<StatePageProps> = ({
     <>
       {/* Keeps keyboard focus and in-page jumps clear of the fixed header and section tabs */}
       <GlobalStyles styles={{ html: { scrollPaddingTop: 128 } }} />
-      {!ownTitle && (
-        <SectionTitle
-          displayName={displayName}
-          entityName={entityName}
-          pageTitle
-          showEntityOnPhone={false}
-          onDownload={onDownload}
-          downloadReady={status === 'ready'}
-          downloadLabel={downloadLabel}
-        />
-      )}
+      <SectionTitle
+        displayName={displayName}
+        entityName={entityName}
+        pageTitle
+        showEntityOnPhone={false}
+        onDownload={onDownload}
+        downloadReady={status === 'ready'}
+        downloadLabel={downloadLabel}
+      />
       <Box
         sx={besideIntro
           ? {

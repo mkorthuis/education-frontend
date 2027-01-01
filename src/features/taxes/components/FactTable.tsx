@@ -2,11 +2,11 @@ import React from 'react';
 import { Box, Typography } from '@mui/material';
 import { color, type } from '@/theme/tokens';
 import { TAX_COLORS } from '../utils/taxColors';
-import Tip from './Tip';
+import Tip from '@/components/ui/Tip';
 
 export interface Fact {
   label: string;
-  tip?: string | null;
+  tip?: string;
   cells: React.ReactNode[];
   /** The line to notice: tinted the schools' green, and in bold */
   highlight?: boolean;
@@ -18,10 +18,8 @@ interface FactTableProps {
   intro?: React.ReactNode;
   /** The columns after the rows' names, each with its width in percent on a wide screen and on a phone */
   columns: { label: string; wide: number; phone: number }[];
-  /** Which column is the one to read first: today's, or the town's */
-  lead: number;
-  /** Which column is beside it for comparison, in grey */
-  beside: number;
+  /** Which of the first two columns is the one to read first: today's, or the town's. The other is in grey. */
+  lead: 0 | 1;
   facts: Fact[];
   /** Tablets and up: the title sits in the table's heading row, unless there's an intro */
   wide: boolean;
@@ -32,7 +30,8 @@ const line = `1px solid ${color.rule}`;
 const tint = (side?: 'left' | 'right') => ({ backgroundColor: TAX_COLORS.schoolsTint, ...(side && { boxShadow: `${side === 'left' ? -8 : 8}px 0 0 ${TAX_COLORS.schoolsTint}` }) });
 
 /** A few figures side by side, two years' or the town's and the state's, with how they differ */
-const FactTable: React.FC<FactTableProps> = ({ title, intro, columns, lead, beside, facts, wide }) => {
+const FactTable: React.FC<FactTableProps> = ({ title, intro, columns, lead, facts, wide }) => {
+  const beside = 1 - lead;
   const left = 100 - columns.reduce((sum, column) => sum + (wide ? column.wide : column.phone), 0);
   const cell = { p: 0, pl: wide ? 1.5 : 0.75, textAlign: 'right' } as const;
   return (
