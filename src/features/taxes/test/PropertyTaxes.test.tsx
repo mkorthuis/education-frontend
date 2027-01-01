@@ -21,9 +21,10 @@ const TYPES = [
   type(5, '1100', 'Regular Programs', 'Special Revenue Fund - Elementary Expenditures'),
   type(6, '1800', 'Community Service Programs'), type(7, '2800', 'Central'),
 ];
-const report = (year: number, values: Record<number, number>) => ({
-  doe_form: { year }, expenditures: Object.entries(values).map(([id, value]) => ({ entry_type_id: Number(id), value })),
+const report = (year: number, values: Record<number, number>, more = {}) => ({
+  doe_form: { year }, expenditures: Object.entries(values).map(([id, value]) => ({ entry_type_id: Number(id), value })), ...more,
 });
+const tuition = (regular: number, vocational = 0) => ({ tuition_paid: [{ program: 'regular', amount: regular }, { program: 'vocational', amount: vocational }, { program: 'special', amount: 1 }] });
 // Conway's 2025 rates
 const CONWAY = { municipal_rate: 2.5, county_rate: 0.81, local_education_rate: 7.12, state_education_rate: 1.11, total_rate: 11.54, assessed_valuation: 2000e6 };
 // Ten years before: half the value in town, so a home assessed at half as much, and a higher rate
@@ -181,9 +182,15 @@ describe('Notes on what school taxes pay for', () => {
 
 describe('Tuition apart from teaching', () => {
   it('comes out of teaching, and never more than there is', () => {
-    expect(generalFund(report(2026, { 1: 60, 2: 25, 3: 15 }), TYPES, 20)).toMatchObject({ amounts: { teaching: 40, tuition: 20, special: 25 }, total: 100 });
-    expect(generalFund(report(2026, { 1: 60, 2: 40 }), TYPES, 70).amounts).toEqual({ teaching: 0, tuition: 60, special: 40 });
-    expect(generalFund(report(2026, { 1: 60, 2: 40 }), TYPES).amounts).toEqual({ teaching: 60, special: 40 });
+    expect(generalFund(report(2026, { 1: 60, 2: 25, 3: 15 }, tuition(15, 5)), TYPES)).toMatchObject({ amounts: { teaching: 40, tuition: 20, special: 25 }, total: 100 });
+    expect(generalFund(report(2026, { 1: 60, 2: 40 }, tuition(70)), TYPES).amounts).toEqual({ teaching: 0, tuition: 60, special: 40 });
+    // Only what was bought for teaching, not its salaries: the rest of the tuition is under special education
+    const lines = [{ entry_type_id: 1, value: 42, fund_type_id: 3 }, { entry_type_id: 1, value: 18, fund_type_id: 1 }, { entry_type_id: 2, value: 40, fund_type_id: 3 }];
+    const recorded = { doe_form: { year: 2026 }, expenditures: lines, ...tuition(50) };
+    expect(generalFund(recorded, TYPES, 3).amounts).toEqual({ teaching: 18, tuition: 42, special: 40 });
+    expect(generalFund({ ...recorded, expenditures: [{ ...lines[0], value: -5 }, ...lines.slice(1)] }, TYPES, 3).amounts).toMatchObject({ teaching: 13, tuition: 0 });
+    // Not zero where the year's wasn't read
+    expect(generalFund(report(2026, { 1: 60, 2: 40 }, { tuition_paid: null }), TYPES).amounts).toEqual({ teaching: 60, special: 40 });
   });
 
   it('is apart on both sides of a comparison or neither', () => {
@@ -273,7 +280,15 @@ const rates = (...rows: TownTaxYear[]) => async ({ town_id, year }: { town_id?: 
 
 // The first renders can take more than the default waits while the rest of the suite runs
 const SLOW = { timeout: 8000 };
-const SOURCES = (year: number, property_tax: number, state_federal: number, other: number, building_aid = 0) => ({ year, property_tax, state_federal, other, building_aid, tuition: other, tuition_from_districts: other, meal_sales: 0, interest: 0, gifts: 0, total: property_tax + state_federal + other });
+const SOURCES = (property_tax: number, state_federal: number, other: number, building_aid = 0) => ({ property_tax, state_federal, other, building_aid, tuition: other, tuition_from_districts: other, meal_sales: 0, interest: 0, gifts: 0, total: property_tax + state_federal + other });
+// Conway's two reports, with what each form works out besides its lines
+const REPORT_2016 = { revenue_sources: SOURCES(16.6e6, 6.65e6, 10.4e6, 1.06e6), tuition_paid: [] };
+const REPORT_2026 = { revenue_sources: SOURCES(27.3e6, 4.36e6, 12e6), tuition_paid: [], cost_per_pupil: { total: 28329.77, adm_total: 1319.31 } };
+// Every district's together: 2025-26's isn't in the statewide totals of spending yet, so those are 2024-25's
+const STATE_2025 = { year: 2025, revenue_sources: SOURCES(70e6, 25e6, 5e6), tuition_paid: [] };
+const STATE_2026 = { year: 2026, revenue_sources: SOURCES(72.2e6, 22.4e6, 5.4e6), tuition_paid: [], cost_per_pupil: { total: 23811.64 } };
+const reports = (then = {}, now = {}) => async ({ year }: any) =>
+  [year === '2016' ? report(2016, { 1: 50, 2: 25, 3: 25 }, { ...REPORT_2016, ...then }) : report(2026, { 1: 60, 2: 25, 3: 15 }, { ...REPORT_2026, ...now })];
 // Phones get a shorter page: a wide screen is asked for
 const screenIs = (wide: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({
   matches: wide, media: query, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
@@ -286,23 +301,19 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     screenIs(true);
     vi.spyOn(financeApi, 'getStateShareModel').mockResolvedValue(MODEL);
     vi.spyOn(financeApi, 'getTownPropertyTax').mockImplementation(rates(taxYear({ tax_year: 2015, dra: CONWAY_2015 }), taxYear()));
+    vi.spyOn(financeApi, 'getFundTypes').mockResolvedValue({ expenditure_fund_types: [] });
     vi.spyOn(financeApi, 'getEntryTypes').mockResolvedValue({ expenditure_entry_types: TYPES });
     // No statewide totals yet for the year asked first
     vi.spyOn(financeApi, 'getStateExpenditure').mockResolvedValueOnce([]).mockResolvedValue([{ entry_type_id: 1, value: 50 }, { entry_type_id: 2, value: 30 }, { entry_type_id: 3, value: 20 }]);
-    vi.spyOn(financeApi, 'getFinanceData').mockImplementation(async ({ year }: any) => [year === '2016' ? report(2016, { 1: 50, 2: 25, 3: 25 }) : report(2026, { 1: 60, 2: 25, 3: 15 })]);
+    vi.spyOn(financeApi, 'getFinanceData').mockImplementation(reports());
     vi.spyOn(enrollmentApi, 'getTownEnrollment').mockResolvedValue([{ year: 2016, enrollment: 700 }, { year: 2016, enrollment: 622 }, { year: 2026, enrollment: 1022 }]);
     vi.spyOn(financeApi, 'getPerPupilExpendituresForDistrict').mockResolvedValue([{ year: 2025, total: 26469 }, { year: 2016, total: 15527 }]);
     vi.spyOn(financeApi, 'getPerPupilExpendituresForState').mockResolvedValue([]);
-    vi.spyOn(financeApi, 'getFormCostPerPupilForDistrict').mockResolvedValue([{ year: 2026, total: 28329.77, adm_total: 1319.31 }]);
-    vi.spyOn(financeApi, 'getFormCostPerPupilForState').mockResolvedValue([{ year: 2026, total: 23811.64 }]);
-    vi.spyOn(financeApi, 'getDistrictRevenueSources').mockResolvedValue([SOURCES(2016, 16.6e6, 6.65e6, 10.4e6, 1.06e6), SOURCES(2026, 27.3e6, 4.36e6, 12e6)]);
-    vi.spyOn(financeApi, 'getDistrictTuitionPaid').mockResolvedValue([]);
-    vi.spyOn(financeApi, 'getStateTuitionPaid').mockResolvedValue([]);
     vi.spyOn(financeApi, 'getSpendingNotes').mockResolvedValue([]);
     // For the tabs under the site's header
     vi.spyOn(locationApi, 'getDistrictById').mockImplementation(async (id: number) => ({ id, name: 'Conway' }));
     vi.spyOn(locationApi, 'getSchoolsByDistrictId').mockResolvedValue([{ id: 1, name: 'Kennett High School' }]);
-    vi.spyOn(financeApi, 'getStateRevenueSources').mockResolvedValue([SOURCES(2026, 72.2e6, 22.4e6, 5.4e6)]);
+    vi.spyOn(financeApi, 'getStateFinanceData').mockResolvedValue([STATE_2025, STATE_2026]);
     vi.spyOn(financeApi, 'getTownHomeValues').mockResolvedValue([{ month: '2026-11-30', value: 445445 }]);
     vi.spyOn(financeApi, 'getStateHomeValues').mockResolvedValue([{ month: '2026-11-30', value: 501325 }]);
   });
@@ -482,8 +493,8 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
 
   it('puts tuition on a line of its own, then and now and beside the state', async () => {
     // $30 of 2026's $60 for teaching, $10 of 2016's $50, and $5 of the state's $50
-    vi.mocked(financeApi.getDistrictTuitionPaid).mockResolvedValue([{ year: 2016, regular: 10, vocational: 0 }, { year: 2026, regular: 28, vocational: 2 }]);
-    vi.mocked(financeApi.getStateTuitionPaid).mockResolvedValue([{ year: 2025, regular: 5, vocational: 0 }]);
+    vi.mocked(financeApi.getFinanceData).mockImplementation(reports(tuition(10), tuition(28, 2)));
+    vi.mocked(financeApi.getStateFinanceData).mockResolvedValue([{ ...STATE_2025, ...tuition(5) }, STATE_2026]);
     show('/property-taxes?town=113&home=400000');
     const spending = within(await screen.findByRole('region', { name: 'Your $3,292 of School Taxes Pay For' }, SLOW));
     expect(rowsOf(spending.getByRole('table')).slice(0, 4)).toEqual(['Students and Teaching85%$2,798', 'Teaching$988', 'Tuition to Other Schools$987', 'Special Education$823']);
@@ -571,7 +582,7 @@ describe('How Your Property Taxes Fund Local Schools', { timeout: 20000 }, () =>
     cleanup();
 
     vi.mocked(financeApi.getFinanceData).mockReset().mockRejectedValue(missing);
-    for (const call of ['getPerPupilExpendituresForDistrict', 'getFormCostPerPupilForDistrict', 'getDistrictRevenueSources', 'getStateRevenueSources', 'getTownHomeValues', 'getStateHomeValues'] as const) {
+    for (const call of ['getPerPupilExpendituresForDistrict', 'getStateFinanceData', 'getTownHomeValues', 'getStateHomeValues'] as const) {
       vi.mocked(financeApi[call] as any).mockRejectedValue(missing);
     }
     vi.mocked(enrollmentApi.getTownEnrollment).mockRejectedValue(missing);

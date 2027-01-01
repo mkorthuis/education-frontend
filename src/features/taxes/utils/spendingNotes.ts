@@ -4,13 +4,6 @@ import { compactDollars } from './tenYears';
 // Some are worked out here from the district's DOE-25, each said only where the figures call for it. What the report can't
 // say is written by hand in the backend, with its source: assets/spending-notes/spending-notes.csv there.
 
-/** What a district paid other districts and schools for its students in a year (/finance/tuition-paid) */
-export interface TuitionPaid {
-  year: number;
-  regular: number;
-  vocational: number;
-}
-
 /** A row written by hand (/finance/spending-notes) */
 export interface WrittenNote {
   /** note: a sentence; tuition: where the students it pays tuition for go */
